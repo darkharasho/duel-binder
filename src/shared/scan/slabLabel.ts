@@ -148,8 +148,10 @@ export function parseSlabLabel(raw: string): SlabRead {
   const psaWords = psaLabel && PSA_WORDS.some(([re]) => re.test(text))
   const byWord = company === 'CGC' || company === 'BGS' ? wordGrade(raw, company) : undefined
   // PGS and ADA print the number above the word ("9.5 / GEM MINT", "10 / GEM-MT"), with PGS's
-  // four subgrades beside it.
-  const numberFirst = company === 'PGS' || company === 'ADA' ? loneGrade(text) : undefined
+  // four subgrades beside it. ADA's label also prints the card's edition ("1st Edition" reads as
+  // "1"), so its number counts only beside its word.
+  const numberFirst =
+    company === 'PGS' ? loneGrade(text) : company === 'ADA' ? besideWord(text) : undefined
   const grade =
     psa ?? byWord ?? numberFirst ?? (company !== 'PSA' && !psaWords ? otherGrade(text) : undefined)
   if (grade !== undefined) {
@@ -224,6 +226,24 @@ function otherGrade(text: string): number | undefined {
     if (n !== undefined) return n
   }
   return undefined
+}
+
+/**
+ * The grade number beside a grade word: up to 3 tokens before it (the number over the word,
+ * read on the line above) or right after it. Undefined when none, or two different ones, do.
+ */
+function besideWord(text: string): number | undefined {
+  const found = new Set<number>()
+  for (const m of text.matchAll(GRADE_WORDS)) {
+    const before = tokens(text.slice(0, m.index)).slice(-3)
+    for (let i = 0; i < before.length; i++) {
+      const t = before[i].text
+      if (t === '1' && before[i + 1]?.text === '0') found.add(10)
+      else if (GRADE_NUMBER.test(t)) found.add(Number(t))
+    }
+    numbersAfter(text, m.index! + m[0].length, 2).forEach((n) => found.add(n))
+  }
+  return found.size === 1 ? [...found][0] : undefined
 }
 
 /** A subgrade's name and number on a label: "Centering 9.5", "Edges 10". */

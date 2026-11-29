@@ -4,9 +4,21 @@ import { AUTHENTIC, parseSubgrades, type GradedCopy } from '@shared/graded'
 import { gameDef } from '@shared/games'
 
 /** Graders with a label of their own; any other company gets the plain slab. */
-export type SlabKind = 'PSA' | 'BGS' | 'CGC' | 'SGC' | 'TAG' | 'ACE' | 'AGS' | 'plain'
+export type SlabKind =
+  'PSA' | 'BGS' | 'CGC' | 'SGC' | 'TAG' | 'ACE' | 'AGS' | 'PGS' | 'ADA' | 'PCG' | 'plain'
 
-const KINDS: readonly SlabKind[] = ['PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'ACE', 'AGS']
+const KINDS: readonly SlabKind[] = [
+  'PSA',
+  'BGS',
+  'CGC',
+  'SGC',
+  'TAG',
+  'ACE',
+  'AGS',
+  'PGS',
+  'ADA',
+  'PCG'
+]
 
 export const slabKind = (company: string): SlabKind => {
   const c = company.trim().toUpperCase()
@@ -36,7 +48,10 @@ const OWN: Partial<Record<SlabKind, Record<string, string>>> = {
   CGC: { '9.5': 'MINT+', '8': 'NM/MINT', '7': 'NEAR MINT', '6': 'EX/NM', '4': 'VG/EX' },
   TAG: { '9.5': 'MINT+', '8': 'NM MINT', '7': 'NEAR MINT', '6': 'EX NM' },
   SGC: { '9.5': 'MINT+', '6': 'EX-NM' },
-  AGS: { '10': 'GEM-MT', '9.5': 'MINT+' }
+  AGS: { '10': 'GEM-MT', '9.5': 'MINT+' },
+  PGS: { '9.5': 'GEM MINT' },
+  ADA: { '10': 'GEM-MT' },
+  PCG: { '10': 'GEM MT' }
 }
 
 /** Shorter words for SGC's round badge. */

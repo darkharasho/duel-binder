@@ -214,7 +214,10 @@ function seedGraded(
     { company: 'BGS', grade: '9.5', subgrades: '9.5 9.5 10 9' },
     { company: 'CGC', grade: '9' },
     { company: 'TAG', grade: '10' },
-    { company: 'AGS', grade: '9.5' }
+    { company: 'AGS', grade: '9.5' },
+    { company: 'PGS', grade: '9.5', subgrades: '9.5 9.5 9.5 10' },
+    { company: 'ADA', grade: '10' },
+    { company: 'PCG', grade: '10' }
   ]
   shuffle([...owned], rand)
     .slice(0, slabs.length)

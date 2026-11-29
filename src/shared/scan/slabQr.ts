@@ -15,14 +15,21 @@ const HOSTS: [RegExp, string][] = [
   [/(^|\.)cgccards\.com$/, 'CGC'],
   [/(^|\.)beckett\.com$/, 'BGS'],
   [/(^|\.)gosgc\.com$/, 'SGC'],
-  [/(^|\.)robograding\.com$/, 'AGS']
+  [/(^|\.)robograding\.com$/, 'AGS'],
+  [/(^|\.)pgscard\.com$/, 'PGS'],
+  [/(^|\.)pcgcard\.(cn|com)$/, 'PCG']
 ]
 
 /** A cert number: digits, with a leading letter or two on some graders' (TAG's "Y1267951"). */
 const CERT = /^[A-Z]{0,2}\d{5,14}$/i
+/** PGS's report codes mix letters and digits all through ("DHRQKT9P8DBN"). */
+const PGS_CERT = /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{8,16}$/i
+
+const isCert = (company: string, v: string): boolean =>
+  CERT.test(v) || (company === 'PGS' && PGS_CERT.test(v))
 
 /** Query keys graders put the cert under. */
-const CERT_KEYS = ['cert', 'certnumber', 'cert_number', 'certno', 'item_id', 'id']
+const CERT_KEYS = ['cert', 'certnumber', 'cert_number', 'certno', 'item_id', 'id', 'query']
 
 /**
  * The company and cert a slab QR's text links to, or null when it isn't a grader's link we know
@@ -41,10 +48,10 @@ export function parseSlabQr(text: string): SlabQr | null {
   const company = HOSTS.find(([re]) => re.test(host))?.[1]
   if (!company) return null
   for (const [k, v] of url.searchParams)
-    if (CERT_KEYS.includes(k.toLowerCase()) && CERT.test(v))
+    if (CERT_KEYS.includes(k.toLowerCase()) && isCert(company, v))
       return { company, cert: v.toUpperCase() }
   const segments = url.pathname.split('/').filter(Boolean)
-  const cert = segments.reverse().find((s) => CERT.test(s))
+  const cert = segments.reverse().find((s) => isCert(company, s))
   return cert ? { company, cert: cert.toUpperCase() } : null
 }
 
@@ -53,12 +60,14 @@ const REPORTS: Partial<Record<string, (cert: string) => string>> = {
   TAG: (c) => `https://tagd.co/${c}`,
   PSA: (c) => `https://www.psacard.com/cert/${c}`,
   CGC: (c) => `https://www.cgccards.com/certlookup/${c}/`,
-  AGS: (c) => `https://robograding.com/card/${c}`
+  AGS: (c) => `https://robograding.com/card/${c}`,
+  PGS: (c) => `https://www.pgscard.com/grading/reports/${c}`,
+  PCG: (c) => `https://card.pcgcard.cn/card?type=1&query=${c}`
 }
 
 /** The grader's public page for a slab's cert, or null for a grader or cert we can't link. */
 export function slabReportUrl(company: string, cert: string): string | null {
   const c = cert.trim()
   const report = REPORTS[company]
-  return report && CERT.test(c) ? report(encodeURIComponent(c)) : null
+  return report && isCert(company, c) ? report(encodeURIComponent(c)) : null
 }

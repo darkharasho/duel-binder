@@ -72,7 +72,8 @@ const isReverse = (rarity: string): boolean =>
 export function finishOf(item: ScanDraft): string | null {
   if (item.game !== 'pkm' || item.flag !== null || item.guess) return null
   const mine = item.options.filter((o) => o.cardId === item.cardId)
-  if (!mine.some((o) => isReverse(o.rarity))) return null
+  // A card with one printing has no other finish: a Gem Pack's ball versions are cards apart.
+  if (mine.length < 2 || !mine.some((o) => isReverse(o.rarity))) return null
   if (item.rarity && isReverse(item.rarity)) return item.rarity
   return item.rarity === 'Normal' || item.rarity === 'Holofoil' ? 'plain' : null
 }
@@ -174,7 +175,20 @@ export function createShowingTracker(
       const key = showingKey(outcome.item)
       if (key === shown) {
         const finish = finishOf(outcome.item)
-        if (finish === null || shownFinish === null || finish === shownFinish) {
+        // A frame naming no finish says nothing about its finish: a run of another finish goes on.
+        // It still ends a run of another card, as any frame of the card shown does.
+        if (finish === null) {
+          if (!streakOf?.startsWith(`${key}:`)) clearStreak()
+          return null
+        }
+        // Counted when no finish was named: the first one named is the card's, not another copy.
+        if (shownFinish === null) {
+          shownFinish = finish
+          finishesCounted.add(finish)
+          clearStreak()
+          return null
+        }
+        if (finish === shownFinish) {
           clearStreak()
           return null
         }

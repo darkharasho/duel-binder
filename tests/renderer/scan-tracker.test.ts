@@ -318,6 +318,28 @@ describe('Gem Pack versions', () => {
     ).toEqual([1])
   })
 
+  it('counts a card once as its pattern read wavers between two ball versions', () => {
+    // Each version is a card of its own, its one printing a Poke Ball or Master Ball Pattern.
+    const ball = (cardId: number, rarity: string): ScanOutcome => ({
+      kind: 'recognized',
+      item: {
+        ...draft(cardId),
+        game: 'pkm',
+        name: 'Furret',
+        setCode: `CBB7C 080${cardId}`,
+        rarity,
+        options: [
+          { ...version(1), rarity: 'Poke Ball Pattern' },
+          { ...version(2), rarity: 'Master Ball Pattern' }
+        ]
+      }
+    })
+    const t = createShowingTracker({ stableFrames: 2, finishFrames: 4 })
+    const poke = ball(1, 'Poke Ball Pattern')
+    const master = ball(2, 'Master Ball Pattern')
+    expect(run(t, [poke, poke, master, master, master, master, master])).toEqual([1])
+  })
+
   it('counts the named version first and the stand-in after it as one card', () => {
     const t = createShowingTracker({ stableFrames: 2 })
     expect(run(t, [gem(5), gem(5), gem(1, 'pick-printing'), gem(1, 'pick-printing')])).toEqual([5])
@@ -460,6 +482,18 @@ describe("an Ascended Heroes card's two reverses", () => {
       'Energy Symbol Pattern',
       'Poke Ball Pattern'
     ])
+  })
+
+  it('counts the ball reverse after an energy reverse whose first count named no pattern', () => {
+    // On the phone about half the frames name a pattern: the first count is often left to pick,
+    // and frames naming nothing fall between those naming the next reverse.
+    const unsure: ScanOutcome = {
+      kind: 'recognized',
+      item: { ...(read(normal) as { item: ScanDraft }).item, flag: 'pick-printing' }
+    }
+    const shown = [unsure, unsure, read(energy), unsure, read(energy)]
+    const swapped = [read(ball), unsure, read(ball), read(ball), unsure, read(ball)]
+    expect(printed([...shown, ...swapped])).toEqual(['Normal', 'Poke Ball Pattern'])
   })
 
   it('counts a Normal and then a pattern reverse as two', () => {

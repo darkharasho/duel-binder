@@ -33,6 +33,7 @@ import type { FingerprintStatus, OcrBand, ScanPrinting } from '@shared/scan/type
 import type { PokemonLanguage, ScanStatus } from '@shared/scanWindow'
 import { api } from '@/lib/api'
 import { isPhone } from '@/lib/platform'
+import { ascPair } from './ascVersion'
 import { centreCrop, type CropRect } from './crop'
 import { shiftQuad } from './vision/framing'
 import type { EngineFactory, FrameSignals, RawSignals, ScanEngine } from './engine'
@@ -821,7 +822,11 @@ export function useScanLoop(opts: ScanLoopOptions): ScanLoop {
         l.slabBand = null
       }
       l.version =
-        typeof rowId === 'string' && draft.game === 'pkm' && draft.flag === 'pick-printing'
+        typeof rowId === 'string' &&
+        draft.game === 'pkm' &&
+        (draft.flag === 'pick-printing' ||
+          // An Ascended Heroes card counted on its Normal: later frames may name its pattern.
+          (draft.flag === 'check-rarity' && ascPair(draft.cardId, draft.options) !== null))
           ? { rowId, key: showingKey(draft), printingId: null, frames: 0 }
           : null
       if (typeof rowId !== 'string' || !engine.tiltReading) return

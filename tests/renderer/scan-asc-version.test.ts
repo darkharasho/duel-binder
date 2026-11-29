@@ -118,6 +118,28 @@ describe('applyAscPattern', () => {
     })
   })
 
+  it('leaves an unnamed card on its Normal, to check, as it was drafted', () => {
+    const got = applyAscPattern(draftOf(ODDISH, { flag: 'check-rarity' }), rawOf(cues(FAINT)))
+    expect(got).toMatchObject({ printingId: 1, flag: 'check-rarity' })
+  })
+
+  it("drops a slab's leftover row too, naming nothing", () => {
+    const got = applyAscPattern(draftOf(ODDISH), rawOf(cues(ENERGY), { slab: true }))
+    expect(got).toMatchObject({ printingId: 1, flag: 'pick-printing' })
+    expect(got.options.map((o) => o.printingId)).toEqual([1, 2, 3])
+  })
+
+  it('moves a holo rare set to the leftover row to its Holofoil', () => {
+    const rare = [
+      opt(41, 'Holofoil'),
+      opt(42, 'Energy Symbol Pattern'),
+      opt(43, 'Poke Ball Pattern'),
+      opt(44, 'Reverse Holofoil')
+    ]
+    const item = { ...draftOf(rare), printingId: 44, rarity: 'Reverse Holofoil' }
+    expect(applyAscPattern(item, rawOf(cues(FAINT)))).toMatchObject({ printingId: 41 })
+  })
+
   it('reads only the scores of the matched art', () => {
     const other = rawOf(cues(ENERGY, REVERSE_BODY, IMAGE + 1))
     expect(applyAscPattern(draftOf(ODDISH), other)).toMatchObject({
@@ -125,10 +147,9 @@ describe('applyAscPattern', () => {
     })
   })
 
-  it('leaves a slab, or art found only by the holder search, alone', () => {
-    const item = draftOf(ODDISH)
-    expect(applyAscPattern(item, rawOf(cues(ENERGY), { slab: true }))).toBe(item)
-    expect(applyAscPattern(item, rawOf(cues(ENERGY), { artVia: 'holder' }))).toBe(item)
+  it('names no pattern on art found only by the holder search', () => {
+    const got = applyAscPattern(draftOf(ODDISH), rawOf(cues(ENERGY), { artVia: 'holder' }))
+    expect(got).toMatchObject({ printingId: 1, flag: 'pick-printing' })
   })
 
   it('leaves a card with no Energy Symbol Pattern and its ball alone', () => {

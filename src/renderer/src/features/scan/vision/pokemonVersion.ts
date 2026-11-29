@@ -8,7 +8,8 @@ import {
   VERSION_REFERENCE_RATIO
 } from '@shared/scan/thresholds'
 import { bodyStats, type BodyStats } from '@shared/scan/reverseHolo'
-import { gemScores, type GemScores } from '@shared/scan/gemPattern'
+import { ascRefOf, ascScores, type AscScores } from '@shared/scan/ascPattern'
+import { gemScores, shrink, type GemScores } from '@shared/scan/gemPattern'
 import type { RgbaImage } from '@shared/scan/types'
 import { texture } from './foil'
 
@@ -25,14 +26,35 @@ export interface VersionCues {
   body: BodyStats
   /** How well the Gem Pack patterns' templates match: which version of a Gem Pack card it is. */
   gem?: GemScores
+  /**
+   * Ascended Heroes' reverse pattern scores (ascPattern.ts), by the matched art's image id: each
+   * is read against that art's plain window. Only art with a reference has any.
+   */
+  asc?: Record<number, AscScores>
 }
+
+/** How many of the matched artworks are read for an Ascended Heroes pattern: the likeliest. */
+const ASC_ART_DEPTH = 3
 
 /**
  * The foil cues of an upright, straightened card (842x1228), measured like Yu-Gi-Oh's surface
  * (vision/foil.ts), all as the median fine texture; null for a game with no foil boxes.
  */
-export function pokemonVersionCues(card: RgbaImage, profile: ScanProfile): VersionCues | null {
+export function pokemonVersionCues(
+  card: RgbaImage,
+  profile: ScanProfile,
+  artIds: readonly number[] = []
+): VersionCues | null {
   if (!profile.foil) return null
+  const asc: Record<number, AscScores> = {}
+  let small: ReturnType<typeof shrink> | null = null
+  for (const id of artIds.slice(0, ASC_ART_DEPTH)) {
+    const ref = ascRefOf(id)
+    if (!ref) continue
+    small ??= shrink(card)
+    const s = ascScores(small, ref.ref, ref.type)
+    if (s) asc[id] = s
+  }
   const strips = profile.foil.frame.map((box) => texture(card, box).floor)
   return {
     frame: strips.reduce((a, b) => a + b, 0) / strips.length,
@@ -40,7 +62,8 @@ export function pokemonVersionCues(card: RgbaImage, profile: ScanProfile): Versi
     reference: texture(card, profile.foil.reference).floor,
     firstEdition: 'unknown',
     body: bodyStats(card),
-    gem: gemScores(card)
+    gem: gemScores(card),
+    ...(Object.keys(asc).length ? { asc } : {})
   }
 }
 

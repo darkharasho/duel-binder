@@ -374,7 +374,7 @@ describe('a Normal and its Reverse Holofoil', () => {
   const printed = (t: ReturnType<typeof createShowingTracker>, outcomes: ScanOutcome[]) =>
     outcomes.flatMap((o, i) => {
       const d = t.push(i * 100, o)
-      return d ? [d.rarity] : []
+      return d?.rarity ? [d.rarity] : []
     })
 
   it('counts both when swapped one for the other without the view clearing', () => {
@@ -451,7 +451,7 @@ describe("an Ascended Heroes card's two reverses", () => {
     const t = createShowingTracker({ stableFrames: 2, finishFrames: 4 })
     return outcomes.flatMap((o, i) => {
       const d = t.push(i * 100, o)
-      return d ? [d.rarity] : []
+      return d?.rarity ? [d.rarity] : []
     })
   }
 

@@ -15,6 +15,7 @@
 //                                 (English or Japanese; photos in other languages are left out)
 //   SCAN_PKM_CROP=1               scan each photo at the app's framing: the live scan's centre crop
 //                                 (810x1080 of a 1080p frame), not the whole photo
+//   SCAN_PKM_UPRIGHT=<dir>        also write each photo's upright card there as <photo name>.png
 //   SCAN_PKM_DIR=~/scan-capture npm test -- --silent=false tests/main/scan-pkm-real.test.ts
 // (--silent=false shows the per-photo and summary tables when the tests pass.)
 // Wrong is another card, another language, a version named as sure that isn't the photo's, a
@@ -24,7 +25,7 @@
 // photos and the owner's alone. The latter is the owner's goal and fails for now.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import Database from 'better-sqlite3'
 import { decode } from 'jpeg-js'
 import { PNG } from 'pngjs'
@@ -53,7 +54,7 @@ import {
 } from '../../src/main/repo/scan'
 import { localScope } from '../../src/main/repo/scope'
 import { resolveSignals, type ResolveContext } from '../../src/renderer/src/features/scan/resolve'
-import { analyze } from '../../src/renderer/src/features/scan/vision/analyze'
+import { analyze, type AnalyzedFrame } from '../../src/renderer/src/features/scan/vision/analyze'
 import { findCandidates } from '../../src/renderer/src/features/scan/vision/candidates'
 import { loadCv, type CV } from '../../src/renderer/src/features/scan/vision/cv'
 import { appFrame } from './scan-app-frame'
@@ -129,6 +130,8 @@ const EDGE = process.env.SCAN_PKM_EDGE !== '0'
 const LIVE = process.env.SCAN_PKM_LIVE === '1'
 /** A set picked in the scanner, by name ("30th Celebration"): its art only, and its printings. */
 const SET = process.env.SCAN_PKM_SET || null
+/** Also write each photo's upright card there as <photo name>.png, for template building. */
+const UPRIGHT = process.env.SCAN_PKM_UPRIGHT ? home(process.env.SCAN_PKM_UPRIGHT) : null
 const preset = (t: Truth): 'en' | 'ja' => (t.language === 'ja' ? 'ja' : 'en')
 if (DIR && !READY)
   console.warn(`Pokémon real-photo gate skipped: no truth file at ${TRUTH} (see the test's header)`)
@@ -241,11 +244,21 @@ describe.skipIf(!READY)('the Pokémon scanner on real photos', () => {
             profile,
             !(LIVE && again),
             first,
-            !LIVE
+            !LIVE,
+            !!UPRIGHT
           ),
         (im) => findCandidates(cv, im, profile)
       )
       cues[t.file] = signals.version
+      const upright = (signals as AnalyzedFrame).upright
+      if (UPRIGHT && upright) {
+        const png = new PNG({ width: upright.width, height: upright.height })
+        png.data = Buffer.from(upright.data)
+        writeFileSync(
+          join(UPRIGHT, `${basename(t.file).replace(/\.[^.]+$/, '')}.png`),
+          PNG.sync.write(png)
+        )
+      }
       // As the scan engine reads them: empty bands dropped, the code band as a collector number.
       const codeBands = signals.codeBands.filter(hasPixels)
       const nameBands = signals.nameBands.filter(hasPixels)

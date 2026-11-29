@@ -24,7 +24,8 @@ type Slab = Pick<
 /**
  * A slab drawn after its grader's real case and label: PSA's red frame, Beckett's crest and metal
  * label with subgrades, CGC's black header, SGC's tuxedo, TAG's print on clear plastic, ACE's art
- * label, AGS's gold or navy frame; any other grader gets a plain one. CSS only, in container units, so it scales with its
+ * label, AGS's gold or navy frame, PGS's gold foil with subgrades, ADA's black label, PCG's engraved
+ * metal plate under the card; any other grader gets a plain one. CSS only, in container units, so it scales with its
  * width. `thumb` is for sizes too small to read: the grader's colours and the grade.
  */
 export function SlabArt({
@@ -58,21 +59,27 @@ export function SlabArt({
     thumb && 'slab-thumb'
   )
 
+  const strip = <div className={cn('slab-strip', metal && `slab-${metal}`)}>{t.grade}</div>
+
   if (thumb)
     return (
       <div data-testid="slab" data-grader={kind} className={cn('@container', className)}>
         <div className={look}>
-          <div className={cn('slab-strip', metal && `slab-${metal}`)}>{t.grade}</div>
+          {kind !== 'PCG' && strip}
           {kind === 'SGC' ? <div className="slab-well">{art}</div> : well}
+          {kind === 'PCG' && strip}
         </div>
       </div>
     )
 
+  // PCG's metal plate sits under the card; every other grader's label is above it.
+  const label = <Label kind={kind} t={t} slab={slab} metal={metal} well={well} />
   return (
     <div data-testid="slab" data-grader={kind} className={cn('@container', className)}>
       <div className={look}>
-        <Label kind={kind} t={t} slab={slab} metal={metal} well={well} />
+        {kind !== 'PCG' && label}
         {kind === 'SGC' ? null : well}
+        {kind === 'PCG' && label}
         {(kind === 'BGS' || kind === 'TAG' || kind === 'AGS') && (
           <div className={cn('slab-emboss', kind === 'AGS' && 'text-right')}>
             {kind === 'BGS' ? 'BECKETT' : kind}
@@ -267,6 +274,78 @@ function Label({
           </div>
         </div>
       )
+    case 'PGS': {
+      const subs = parseSubgrades(slab.subgrades)
+      return (
+        <div className="slab-label">
+          <div className="slab-panel">
+            <div className="min-w-0">
+              {line(t.yearGame)}
+              {line(t.name, 'slab-name')}
+              {line(t.rarity)}
+              {subs ? (
+                <div className="slab-subs">
+                  {/* As the label pairs them: Centering, Corners, then Surface, Edges. */}
+                  {[0, 1, 3, 2].map((i) => (
+                    <span key={SUBGRADE_NAMES[i]} className="contents">
+                      <span>{SUBGRADE_NAMES[i]}</span>
+                      <b>{subs[i]}</b>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                line(t.number)
+              )}
+            </div>
+            <div className="slab-overall">
+              <span className="slab-mark">PGS</span>
+              <div className="slab-n">{t.grade}</div>
+              <small>{t.word}</small>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    case 'ADA':
+      return (
+        <div className="slab-label">
+          <div className="slab-head">
+            <span className="slab-mark">ADA</span>
+            <span className="slab-co">ACCURATE DEGREE &amp; ASSURANCE</span>
+          </div>
+          <div className="slab-body">
+            <div className="slab-info min-w-0">
+              {line(t.name)}
+              {line(t.yearGame)}
+              {line(t.setName)}
+              {line(t.number.slice(1))}
+            </div>
+            <div className="slab-qrcol">
+              <div className="slab-qr" aria-hidden>
+                <FakeQr seed={slab.cert || slab.card.name} />
+              </div>
+              {slab.cert && <span className="slab-mono">{slab.cert}</span>}
+            </div>
+            <div className="slab-g">
+              <div className="slab-n">{t.grade}</div>
+              <small>{t.word}</small>
+            </div>
+          </div>
+        </div>
+      )
+    case 'PCG': {
+      const year = /^\d{4}\b/.exec(t.yearGame)?.[0]
+      return (
+        <div className="slab-label">
+          {line(t.name)}
+          {line(t.setName)}
+          {line(
+            [year, `${t.word} ${t.grade}`.trim(), t.number.slice(1)].filter(Boolean).join(' / ')
+          )}
+          {slab.cert && line(`Number: ${slab.cert}`, 'slab-mono')}
+        </div>
+      )
+    }
     default:
       return (
         <div className="slab-label">

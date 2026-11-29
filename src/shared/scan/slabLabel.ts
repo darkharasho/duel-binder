@@ -10,6 +10,8 @@ export interface SlabRead {
   /** The label's qualifier when it prints one we know: "Pristine" or "Black Label". */
   label?: string
   cert?: string
+  /** Subgrades as stored ("centering corners edges surface"), when a PGS label shows all four. */
+  subgrades?: string
 }
 
 /** Companies told by name; a logo OCR misreads ("P5A") is matched by its usual misreads too. */
@@ -22,6 +24,9 @@ const COMPANIES: [string, RegExp][] = [
   ['TAG', /\bTAG\b(?!\s*-?\s*TEAM)/],
   ['ACE', /\bACE\b(?! ?SPEC)/],
   ['AGS', /\bAGS\b/],
+  // PGS's slanted logo reads as "PGS", "P6S" or "PAS"; "PAS" only beside its subgrades (below).
+  ['PGS', /\bP[G6]S\b/],
+  ['ADA', /\bADA\b|\bACCURATE\s*DEGREE\b/],
   ['ARS', /\bARS\b/],
   ['PCG', /\bPCG\b/],
   ['CCIC', /\bCCIC\b/]
@@ -98,7 +103,7 @@ function wordGrade(raw: string, company: 'CGC' | 'BGS'): number | undefined {
  * "PRISTINE 10"), longest first so "GEM MINT" isn't read as "MINT".
  */
 const GRADE_WORDS =
-  /\b(PRISTINE|GEM\s*MINT|GEM\s*MT|NM\s*\/\s*MINT\+?|NM\s*-\s*MT\+?|NEAR\s*MINT\+?|MINT\+?|EX\s*\/\s*NM\+?|EX\s*-\s*MT\+?|VG\s*\/\s*EX\+?|VG\s*-\s*EX\+?|EXCELLENT\+?|VERY\s*GOOD\+?|GOOD\+?|FAIR|POOR|NM\+?|EX\+?|VG\+?|PR|FR)\b/g
+  /\b(PRISTINE|GEM\s*MINT|GEM\s*-?\s*MT|NM\s*\/\s*MINT\+?|NM\s*-\s*MT\+?|NEAR\s*MINT\+?|MINT\+?|EX\s*\/\s*NM\+?|EX\s*-\s*MT\+?|VG\s*\/\s*EX\+?|VG\s*-\s*EX\+?|EXCELLENT\+?|VERY\s*GOOD\+?|GOOD\+?|FAIR|POOR|NM\+?|EX\+?|VG\+?|PR|FR)\b/g
 
 /** A grade as printed: 1 to 10, with an optional half. "1O" and "l0" are 10 misread. */
 const GRADE_NUMBER = /^(10|[1-9](\.5)?)$/
@@ -122,7 +127,10 @@ export function parseSlabLabel(raw: string): SlabRead {
   // CGC's label names the game with its year in brackets, "Pokémon (2017)": PSA's starts with
   // the year, "2012 POKEMON". A CGC label whose logo didn't read is told so.
   const cgcLayout = /\bPOK[EÉ]MON\s*\(\d{4}\)/.test(text)
-  const company = COMPANIES.find(([, re]) => re.test(text))?.[0] ?? (cgcLayout ? 'CGC' : undefined)
+  const subgrades = labelSubgrades(text)
+  const company =
+    COMPANIES.find(([, re]) => re.test(text))?.[0] ??
+    (cgcLayout ? 'CGC' : subgrades && /\bPAS\b/.test(text) ? 'PGS' : undefined)
   if (company) out.company = company
 
   // The cert: the longest run of 7 to 12 digits (a year or a card number is shorter).
@@ -139,7 +147,11 @@ export function parseSlabLabel(raw: string): SlabRead {
   // grader's reading of it would take the wrong number.
   const psaWords = psaLabel && PSA_WORDS.some(([re]) => re.test(text))
   const byWord = company === 'CGC' || company === 'BGS' ? wordGrade(raw, company) : undefined
-  const grade = psa ?? byWord ?? (company !== 'PSA' && !psaWords ? otherGrade(text) : undefined)
+  // PGS and ADA print the number above the word ("9.5 / GEM MINT", "10 / GEM-MT"), with PGS's
+  // four subgrades beside it.
+  const numberFirst = company === 'PGS' || company === 'ADA' ? loneGrade(text) : undefined
+  const grade =
+    psa ?? byWord ?? numberFirst ?? (company !== 'PSA' && !psaWords ? otherGrade(text) : undefined)
   if (grade !== undefined) {
     out.grade = gradeText(grade)
     // PSA's words are its own: a label read with them and no logo is PSA's.
@@ -147,6 +159,7 @@ export function parseSlabLabel(raw: string): SlabRead {
   } else if (/\bAUTHENTIC\b/.test(text)) {
     out.grade = 'Authentic'
   }
+  if (company === 'PGS' && subgrades) out.subgrades = subgrades
   if (/\bBLACK\s*LABEL\b/.test(text)) out.label = 'Black Label'
   else if (/\bPRISTINE\b/.test(text)) out.label = 'Pristine'
   return out
@@ -211,4 +224,38 @@ function otherGrade(text: string): number | undefined {
     if (n !== undefined) return n
   }
   return undefined
+}
+
+/** A subgrade's name and number on a label: "Centering 9.5", "Edges 10". */
+const SUBGRADE = /\b(CENTERING|CORNERS|EDGES|SURFACE)\s*:?\s*(10|[1-9](?:[.,]5)?)(?![\d.,])/g
+
+/**
+ * A label's four subgrades in stored order (centering corners edges surface), or undefined
+ * unless all four read, each once.
+ */
+function labelSubgrades(text: string): string | undefined {
+  const got = new Map<string, string>()
+  for (const m of text.matchAll(SUBGRADE)) {
+    if (got.has(m[1])) return undefined
+    got.set(m[1], m[2].replace(',', '.'))
+  }
+  const order = ['CENTERING', 'CORNERS', 'EDGES', 'SURFACE']
+  return order.every((k) => got.has(k)) ? order.map((k) => got.get(k)).join(' ') : undefined
+}
+
+/**
+ * The one grade number on a label once its subgrades are taken out: the overall grade of a
+ * label that prints it over its word. Undefined when no number reads, or two different ones do
+ * (a card's own number on a line could be either).
+ */
+function loneGrade(text: string): number | undefined {
+  const rest = text.replace(SUBGRADE, ' ')
+  const found = new Set<number>()
+  const ts = tokens(rest)
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i]
+    if (t.text === '1' && ts[i + 1]?.text === '0') found.add(10)
+    else if (GRADE_NUMBER.test(t.text)) found.add(Number(t.text))
+  }
+  return found.size === 1 ? [...found][0] : undefined
 }

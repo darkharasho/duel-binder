@@ -69,6 +69,39 @@ describe('parseSlabLabel', () => {
     })
   })
 
+  it('reads a PGS label: the grade over its word, beside the four subgrades', () => {
+    const text =
+      '2026 Yu-Gi-Oh! JP PGS\nBaby Dragon\nUR 9\nCentering 9 Corners 9.5\nSurface 10 Edges 8.5 MINT'
+    expect(parseSlabLabel(text)).toEqual({
+      company: 'PGS',
+      grade: '9',
+      subgrades: '9 9.5 8.5 10'
+    })
+  })
+
+  it('tells PGS by its logo read as "PAS" only with the subgrades beside it', () => {
+    const text =
+      '2026 YU-GI-OH! JP PAS\nUR 9.5\nCENTERING 9.5 CORNERS 9.5\nSURFACE 9.5 EDGES 9.5 GEM MINT'
+    expect(parseSlabLabel(text)).toMatchObject({ company: 'PGS', grade: '9.5' })
+    expect(parseSlabLabel('PAS DE DEUX 2019').company).toBeUndefined()
+  })
+
+  it('leaves a PGS grade unread when two numbers could be it', () => {
+    const text = 'PGS\nUR 9.5\nTEAM 8\nCENTERING 9.5 CORNERS 9.5 SURFACE 9.5 EDGES 9.5'
+    expect(parseSlabLabel(text).grade).toBeUndefined()
+  })
+
+  it('reads an ADA label: grade over GEM-MT, cert under the QR', () => {
+    const text =
+      'ADA ACCURATE DEGREE & ASSURANCE\nCHAOS ANGEL\n2026 YU-GI-OH JPN.\nLIMIT OVER SPECIAL PACK VOL.2 10\nLOSP-JP017 10002004 GEM-MT'
+    expect(parseSlabLabel(text)).toEqual({ company: 'ADA', grade: '10', cert: '10002004' })
+  })
+
+  it('reads the cert off a PCG plate', () => {
+    const text = 'LIMIT OVER COLLECTION: THE HEROES\n2026 / GEM MT / LOCH-JP001\nNumber: 11158859'
+    expect(parseSlabLabel(text).cert).toBe('11158859')
+  })
+
   it('reads an authentic slab, and nothing from noise', () => {
     expect(parseSlabLabel('PSA 1999 POKEMON AUTHENTIC 12345678')).toMatchObject({
       company: 'PSA',

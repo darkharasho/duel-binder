@@ -51,6 +51,9 @@ describe('gradedTitleMatches', () => {
     expect(ok('Dragonite #5 CGC 7', pkm)).toBe(false)
     expect(ok('Dragonite 5/20 AGS 7', { ...pkm, company: 'AGS' })).toBe(true)
     expect(ok('Dragonite 5/20 PSA 7', { ...pkm, company: 'AGS' })).toBe(false)
+    expect(ok('Dragonite 5/20 PGS 9.5 MINT', { ...pkm, company: 'PGS', grade: '9.5' })).toBe(true)
+    expect(ok('Dragonite 5/20 ADA10', { ...pkm, company: 'ADA', grade: '10' })).toBe(true)
+    expect(ok('Dragonite 5/20 ADA 9', { ...pkm, company: 'ADA', grade: '10' })).toBe(false)
   })
 
   it('matches a Yu-Gi-Oh! slab by its code', () => {

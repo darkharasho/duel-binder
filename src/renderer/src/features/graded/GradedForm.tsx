@@ -11,6 +11,7 @@ import {
   SUBGRADE_GRADES,
   SUBGRADE_NAMES,
   parseSubgrades,
+  hasSubgrades,
   type GradedCopy,
   type GradedDraft
 } from '@shared/graded'
@@ -63,8 +64,6 @@ function dollars(text: string): number | null | undefined {
 
 /** A subgrade picker's value for "none": Radix's Select can't hold ''. */
 const NONE = '-'
-/** Only Beckett's labels carry subgrades. */
-const SUBGRADED = 'BGS'
 
 const moneyText = (n: number | null): string => (n === null ? '' : String(n))
 
@@ -159,7 +158,7 @@ function Fields({
   const [paid, setPaid] = useState(moneyText(slab?.paid ?? null))
   const [notes, setNotes] = useState(slab?.notes ?? '')
   const [subs, setSubs] = useState<string[]>(
-    parseSubgrades(slab?.subgrades ?? '') ?? SUBGRADE_NAMES.map(() => NONE)
+    parseSubgrades(slab?.subgrades ?? initial?.subgrades ?? '') ?? SUBGRADE_NAMES.map(() => NONE)
   )
   const [confirming, setConfirming] = useState(false)
   const [scanning, setScanning] = useState(false)
@@ -188,7 +187,7 @@ function Fields({
   const report = slabReportUrl(companyName, cert)
   const valueNum = dollars(value)
   const paidNum = dollars(paid)
-  const subsShown = company === SUBGRADED
+  const subsShown = hasSubgrades(companyName)
   const subsSet = subs.filter((v) => v !== NONE).length
   // All four or none: a label never shows some of them.
   const subsValid = !subsShown || subsSet === 0 || subsSet === subs.length

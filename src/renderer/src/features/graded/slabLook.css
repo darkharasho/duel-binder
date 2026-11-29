@@ -625,3 +625,164 @@
   margin-top: 5cqw;
   padding: 4cqw;
 }
+
+/* ---- PGS: a white panel on gold foil, the logo over the grade, subgrades on every label ---- */
+.slab-pgs .slab-label {
+  padding: calc(3.5 * var(--u));
+  border-radius: calc(1.5 * var(--u));
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.35) 38%, transparent 46%),
+    conic-gradient(from 30deg, #f5c518, #d99a06, #ffe27a, #c98a00, #f5c518, #ffd84d, #f5c518);
+}
+.slab-pgs .slab-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: calc(5 * var(--u));
+  align-items: center;
+  padding: calc(3 * var(--u)) calc(5 * var(--u));
+  background: #fff;
+  color: #222;
+  font-size: calc(6.6 * var(--u));
+  text-transform: none;
+}
+.slab-pgs .slab-name {
+  font-weight: 700;
+}
+.slab-pgs .slab-subs {
+  display: grid;
+  grid-template-columns: auto calc(12 * var(--u)) auto calc(12 * var(--u));
+  column-gap: calc(2.5 * var(--u));
+  margin-top: calc(2 * var(--u));
+}
+.slab-pgs .slab-subs b {
+  font-weight: 700;
+}
+.slab-pgs .slab-overall {
+  display: grid;
+  justify-items: center;
+  text-transform: uppercase;
+}
+.slab-pgs .slab-mark {
+  padding: 0 calc(3 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: linear-gradient(#ffe27a, #e0a800);
+  color: #111;
+  font:
+    italic 900 calc(7 * var(--u)) / 1.2 Arial,
+    sans-serif;
+}
+.slab-pgs .slab-n {
+  font:
+    800 calc(19 * var(--u)) / 1 Arial,
+    sans-serif;
+  color: #111;
+}
+.slab-pgs .slab-overall small {
+  font-weight: 700;
+  font-size: calc(5.5 * var(--u));
+}
+
+/* ---- ADA: a black label, white rules and type, QR and cert beside the grade ---- */
+.slab-ada .slab-label {
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  background: #0d0d0d;
+  border: 1px solid rgb(255 255 255 / 0.85);
+  color: #f2f2f2;
+  font-weight: 700;
+  font-size: calc(6.2 * var(--u));
+}
+.slab-ada .slab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(4 * var(--u));
+  padding-bottom: calc(2 * var(--u));
+  border-bottom: 1px solid rgb(255 255 255 / 0.85);
+}
+.slab-ada .slab-mark {
+  font:
+    900 calc(8 * var(--u)) / 1 Arial,
+    sans-serif;
+}
+.slab-ada .slab-co {
+  font-size: calc(4.6 * var(--u));
+  white-space: nowrap;
+}
+.slab-ada .slab-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: calc(4 * var(--u));
+  align-items: center;
+  padding-top: calc(3 * var(--u));
+}
+.slab-ada .slab-qrcol {
+  display: grid;
+  justify-items: center;
+  gap: calc(1 * var(--u));
+  font-size: calc(4.6 * var(--u));
+}
+.slab-ada .slab-qr {
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+  padding: calc(0.8 * var(--u));
+  background: #fff;
+}
+.slab-ada .slab-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.slab-ada .slab-g {
+  display: grid;
+  justify-items: center;
+  padding-left: calc(4 * var(--u));
+  border-left: 1px solid rgb(255 255 255 / 0.85);
+}
+.slab-ada .slab-n {
+  font:
+    800 calc(18 * var(--u)) / 1 Arial,
+    sans-serif;
+}
+.slab-ada .slab-g small {
+  font-size: calc(4.8 * var(--u));
+}
+
+/* ---- PCG: an engraved silver plate under the card, hieroglyph rows behind the text ---- */
+.slab-pcg .slab-well {
+  margin-top: 0;
+}
+.slab-pcg .slab-label {
+  margin-top: calc(5 * var(--c));
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+  border-radius: calc(1.5 * var(--u));
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 5px),
+    linear-gradient(170deg, #f1f1f1, #b9bcc0 45%, #e6e7e9 60%, #a7aaae);
+  color: #2a2a2a;
+  font:
+    700 calc(6.2 * var(--u)) / 1.35 Georgia,
+    'Times New Roman',
+    serif;
+  text-align: center;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
+}
+
+.slab-thumb.slab-pgs .slab-strip {
+  background: #fff;
+  color: #111;
+  box-shadow: inset 0 0 0 4cqw #f0b90b;
+}
+.slab-thumb.slab-ada .slab-strip {
+  background: #0d0d0d;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.85);
+}
+.slab-thumb.slab-pcg .slab-strip {
+  margin-top: 5cqw;
+  background: linear-gradient(170deg, #f1f1f1, #b9bcc0 45%, #e6e7e9 60%, #a7aaae);
+  color: #2a2a2a;
+}
+.slab-thumb.slab-pcg .slab-well {
+  margin-top: 0;
+}

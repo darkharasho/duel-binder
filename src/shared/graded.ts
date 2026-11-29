@@ -15,6 +15,8 @@ export const GRADING_COMPANIES = [
   'TAG',
   'ACE',
   'AGS',
+  'PGS',
+  'ADA',
   'ARS',
   'PCG',
   'CCIC'
@@ -122,6 +124,13 @@ function money(v: unknown, what: string): number | null {
     )
   return Math.round(v * 100) / 100
 }
+
+/** Graders whose labels print the four subgrades: Beckett, and PGS on every label. */
+const SUBGRADED_COMPANIES = ['BGS', 'PGS']
+
+/** Whether a grader's labels carry subgrades, so the form offers them. */
+export const hasSubgrades = (company: string): boolean =>
+  SUBGRADED_COMPANIES.includes(company.trim().toUpperCase())
 
 /** The four subgrades, in the order a Beckett label lists them. */
 export const SUBGRADE_NAMES = ['Centering', 'Corners', 'Edges', 'Surface'] as const

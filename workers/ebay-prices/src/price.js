@@ -223,6 +223,8 @@ const GRADER_NAMES = Object.freeze({
   TAG: 'tag',
   ACE: 'ace',
   AGS: 'ags',
+  PGS: 'pgs',
+  ADA: 'ada',
   ARS: 'ars',
   PCG: 'pcg',
   CCIC: 'ccic'

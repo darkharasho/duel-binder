@@ -91,6 +91,21 @@ describe('parseSlabLabel', () => {
     expect(parseSlabLabel(text).grade).toBeUndefined()
   })
 
+  it("doesn't take an ADA label's edition number for its grade", () => {
+    // Live OCR of an ADA 10 whose grade digits didn't read: "1st Edition" came out as "1".
+    const text =
+      '@aoa ACCURATE DEGREE & ASSURANC\nCHAOS ANGEL Df fH0\n\n2026 YU-GI-OH JPN. LEA 1\nLIMIT OVER SPECIAL PACKVOL.2 Edit,\n\nLOSP-JP017 10002006 GEM-MT'
+    expect(parseSlabLabel(text)).toEqual({ company: 'ADA', cert: '10002006' })
+  })
+
+  it('reads an ADA grade read after its word', () => {
+    expect(parseSlabLabel('ADA\nDARK MAGICIAN 1st Edition\nLOB-001 10002010 GEM-MT 10')).toEqual({
+      company: 'ADA',
+      grade: '10',
+      cert: '10002010'
+    })
+  })
+
   it('reads an ADA label: grade over GEM-MT, cert under the QR', () => {
     const text =
       'ADA ACCURATE DEGREE & ASSURANCE\nCHAOS ANGEL\n2026 YU-GI-OH JPN.\nLIMIT OVER SPECIAL PACK VOL.2 10\nLOSP-JP017 10002004 GEM-MT'

@@ -64,6 +64,9 @@ const SGC_BADGE: Record<string, string> = {
 
 const pristine = (label: string): boolean => /pristine/i.test(label)
 const blackLabel = (label: string): boolean => /black/i.test(label)
+/** A plate colour typed as the label ("Gold", "Silver plate"): a look flag, not a grade word. */
+const metalLabel = (label: string): boolean =>
+  /^(gold|silver)(\s+(label|plate|tag|metal))?$/i.test(label)
 
 /**
  * The grade's word on the label: a label the user typed that isn't a variant flag wins
@@ -75,7 +78,7 @@ export function gradeWord(
 ): string {
   if (s.grade === AUTHENTIC) return 'AUTHENTIC'
   const label = s.label.trim()
-  if (label && !blackLabel(label)) return label.toUpperCase()
+  if (label && !blackLabel(label) && !metalLabel(label)) return label.toUpperCase()
   if (s.grade === '10' && (pristine(label) || blackLabel(label))) return 'PRISTINE'
   const own = OWN[kind]?.[s.grade]
   if (own) return own
@@ -96,6 +99,9 @@ export function bgsMetal(
   if (s.grade === '10' && (blackLabel(s.label) || subs?.every((x) => x === '10'))) return 'black'
   return Number(s.grade) >= 9.5 ? 'gold' : 'silver'
 }
+
+/** PCG's metal plate comes in gold or silver at any grade; gold when the label says so. */
+export const pcgGold = (s: Pick<GradedCopy, 'label'>): boolean => /gold/i.test(s.label)
 
 /** AGS frames its label in gold from 9.5 up, navy below. */
 export const agsGold = (s: Pick<GradedCopy, 'grade'>): boolean => Number(s.grade) >= 9.5

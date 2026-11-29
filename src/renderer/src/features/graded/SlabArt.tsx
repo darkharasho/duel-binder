@@ -5,6 +5,7 @@ import { scanFor } from '@/components/scanFor'
 import { cn } from '@/lib/utils'
 import {
   agsGold,
+  pcgGold,
   bgsMetal,
   isPristine,
   labelText,
@@ -56,6 +57,7 @@ export function SlabArt({
     'slab',
     `slab-${kind.toLowerCase()}`,
     kind === 'AGS' && !agsGold(slab) && 'slab-navy',
+    kind === 'PCG' && pcgGold(slab) && 'slab-plate-gold',
     thumb && 'slab-thumb'
   )
 
@@ -257,10 +259,10 @@ function Label({
         <div className="slab-label">
           <div className="slab-grid">
             <div className="min-w-0">
-              {line(`${t.yearGame} ${t.setName}`)}
+              {line(t.yearGame)}
               {line(t.name)}
-              {line(t.rarity)}
-              {line(t.number)}
+              {line(t.setName)}
+              {line([t.number, t.rarity].filter(Boolean).join(' '))}
             </div>
             <div className="slab-r">
               <div>{t.word}</div>
@@ -269,15 +271,13 @@ function Label({
             </div>
           </div>
           <span className="slab-mark">AGS</span>
-          <div className="slab-qr" aria-hidden>
-            <FakeQr seed={slab.cert || slab.card.name} />
-          </div>
         </div>
       )
     case 'PGS': {
       const subs = parseSubgrades(slab.subgrades)
       return (
         <div className="slab-label">
+          <span className="slab-mark">PGS</span>
           <div className="slab-panel">
             <div className="min-w-0">
               {line(t.yearGame)}
@@ -298,9 +298,10 @@ function Label({
               )}
             </div>
             <div className="slab-overall">
-              <span className="slab-mark">PGS</span>
               <div className="slab-n">{t.grade}</div>
               <small>{t.word}</small>
+              <Laurel />
+              <Laurel flip />
             </div>
           </div>
         </div>
@@ -358,6 +359,35 @@ function Label({
         </div>
       )
   }
+}
+
+/** One branch of the laurel round PGS's grade word; `flip` mirrors it for the right side. */
+function Laurel({ flip = false }: { flip?: boolean }): React.JSX.Element {
+  // Points along the stem's curve, each with a leaf either side.
+  const at: [number, number][] = [
+    [6.6, 19.6],
+    [5, 15.8],
+    [4.2, 11.6],
+    [4.2, 7]
+  ]
+  return (
+    <svg viewBox="0 0 12 24" className={cn('slab-laurel', flip && 'slab-flip')} aria-hidden>
+      <path d="M9 23 Q2 15 5 2" fill="none" stroke="currentColor" strokeWidth="0.7" />
+      {at.map(([x, y]) => (
+        <g key={y}>
+          <ellipse cx={x - 1.7} cy={y} rx="1" ry="2.3" transform={`rotate(-28 ${x - 1.7} ${y})`} />
+          <ellipse
+            cx={x + 1.7}
+            cy={y - 0.6}
+            rx="1"
+            ry="2.3"
+            transform={`rotate(28 ${x + 1.7} ${y - 0.6})`}
+          />
+        </g>
+      ))}
+      <ellipse cx="5.2" cy="2.4" rx="1" ry="2.2" />
+    </svg>
+  )
 }
 
 /** The modules of FakeQr outside its finder squares, picked from `seed`. */

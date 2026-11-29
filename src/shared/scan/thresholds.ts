@@ -332,6 +332,27 @@ export const SLAB_MIN_CONTRAST = 30
 export const SLAB_MIN_CONTRAST_SIDES = 2
 /** ...and at least this much brighter on every side: a card's own white border is barely so. */
 export const SLAB_MIN_CONTRAST_ALL = 20
+/**
+ * PCG's "Metal Tags" slab has an engraved silver or gold plate below the card in a black holder,
+ * its text cut into a hieroglyph pattern: only part of it is paper-bright (a quarter to a half),
+ * but it is busy. Looked for only below a card whose art says which way up it is (holder.ts
+ * plateBelow), in SLAB_LABEL_V's window turned below the card, at SLAB_LABEL_LIFTS. Tuned on two
+ * PCG photos (silver, gold) against ~880 bare, toploader and slab photos of all games whose art
+ * matched (one, an outline round a card's art with its text box below, passed all but the gap).
+ * This share of the window paper-bright (SLAB_LABEL_MIN_BRIGHT)...
+ */
+export const SLAB_PLATE_MIN_PAPER_SHARE = 0.2
+/** ...flipping to ink (as SLAB_TEXT_MIN_FLIPS) at least this often... */
+export const SLAB_PLATE_MIN_FLIPS = 50
+/** ...its paper this much brighter (luma) than left, right and beyond it (as SLAB_MIN_CONTRAST)... */
+export const SLAB_PLATE_MIN_CONTRAST = 40
+/**
+ * ...and the holder's strip between the card's edge and the plate, at v from here (as the window's
+ * v: negative, toward the plate), at most this share of the window's mean luma (PCG's 0.44 silver,
+ * 0.53 gold; the text box under an art outline 0.73).
+ */
+export const SLAB_PLATE_GAP_V = [-0.05, -0.015] as const
+export const SLAB_PLATE_MAX_GAP_SHARE = 0.62
 
 /** Frames a photo looks at, this far apart, stopping at the first that names a card for certain. */
 export const PHOTO_FRAMES = 3

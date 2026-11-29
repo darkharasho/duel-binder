@@ -11,7 +11,12 @@ import { loadCv, type CV } from '../../src/renderer/src/features/scan/vision/cv'
 import { toMat, using, type Quad } from '../../src/renderer/src/features/scan/vision/detect'
 import { analyze } from '../../src/renderer/src/features/scan/vision/analyze'
 import { scanProfile } from '../../src/shared/scan/profiles'
-import { isSlab, slabQuad } from '../../src/renderer/src/features/scan/vision/holder'
+import {
+  isSlab,
+  slabQuad,
+  type SlabFound
+} from '../../src/renderer/src/features/scan/vision/holder'
+import { slabLabelBand } from '../../src/renderer/src/features/scan/vision/slabLabel'
 import { inCase, TIGHT_CASE, WIDE_CASE } from './scanCase'
 
 vi.mock('@techstark/opencv-js', async () => {
@@ -193,6 +198,122 @@ describe('a TAG slab (clear label, white frame)', () => {
   it('reads two lines across with no sides as not a label', () => {
     for (const s of some)
       expect(found(inTagSlab(load(s.file), s.quad, false), s.quad), s.file).toBe(false)
+  })
+})
+
+// Shots with room below the card for a plate, their quads near enough parallelograms for it.
+const roomBelow = [2, 16, 19, 20, 35].map((i) => shots[i])
+
+/**
+ * img with a PCG "Metal Tags" slab round the card at quad: a black holder, and below the card an
+ * engraved plate, silver (a pattern of grey marks over it, so only half of it is paper-bright, and
+ * rows of dark engraved text) or gold (dark, with light engraving). A dark block at the plate's
+ * left end tells which way the band was cut. `gap` is the luma between the card and the plate
+ * (the black holder, a little lit).
+ */
+function inPlateSlab(img: RgbaImage, quad: Quad, gold = false, gap = 45): RgbaImage {
+  const { width, height } = img
+  const out = new Uint8ClampedArray(img.data)
+  const [p0, p1, , p3] = quad
+  const a = [p1[0] - p0[0], p1[1] - p0[1]]
+  const b = [p3[0] - p0[0], p3[1] - p0[1]]
+  const det = a[0] * b[1] - a[1] * b[0]
+  const [top, bottom, left, right] = [1.07, 1.31, -0.04, 1.04]
+  const reach = 2 * (Math.hypot(a[0], a[1]) + Math.hypot(b[0], b[1]))
+  const [cx, cy] = [p0[0] + (a[0] + b[0]) / 2, p0[1] + (a[1] + b[1]) / 2]
+  for (let y = Math.max(0, Math.floor(cy - reach)); y < Math.min(height, cy + reach); y++) {
+    for (let x = Math.max(0, Math.floor(cx - reach)); x < Math.min(width, cx + reach); x++) {
+      const [dx, dy] = [x - p0[0], y - p0[1]]
+      const u = (dx * b[1] - dy * b[0]) / det
+      const v = (a[0] * dy - a[1] * dx) / det
+      if (u < -0.25 || u > 1.25 || v < -0.1 || v > 1.5) continue
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) continue
+      const i = (y * width + x) * 4
+      let l = 25
+      if (u >= left && u <= right && v >= top && v <= bottom) {
+        const row = Math.floor(((v - top) / (bottom - top)) * 9)
+        const marker = u < 0.12 && row >= 1 && row <= 3
+        const text = row % 2 === 1 && u > 0.2 && u < 0.85 && (u * 60) % 3 < 1.6
+        const glyph = (Math.floor(u * 90) + row) % 3 === 0
+        l = marker || text ? 30 : glyph ? 140 : 200
+        if (gold) l = marker || text ? 210 : glyph ? 130 : 70
+      } else if (u >= 0 && u <= 1 && v > 1 && v < top) {
+        l = gap
+      }
+      out[i] = out[i + 1] = out[i + 2] = l
+    }
+  }
+  return { width, height, data: out }
+}
+
+describe('a PCG slab (engraved plate below the card)', () => {
+  const find = (img: RgbaImage, quad: Quad, upsideDown: boolean | null): SlabFound | null => {
+    const m = toMat(cv, img)
+    return using([m], () => slabQuad(m, quad, upsideDown))
+  }
+  const turn = (q: Quad): Quad => [q[2], q[3], q[0], q[1]]
+
+  it('finds a silver or gold plate below a card the art says is upright', () => {
+    for (const s of roomBelow)
+      for (const gold of [false, true]) {
+        const found = find(inPlateSlab(load(s.file), s.quad, gold), s.quad, false)
+        expect(found, `${s.file} gold ${gold}`).toMatchObject({ below: true, plate: true })
+      }
+  })
+
+  it('finds it below the printed bottom of a card read upside down', () => {
+    for (const s of roomBelow) {
+      const img = inPlateSlab(load(s.file), s.quad)
+      // The card's outline as found upside down: its corners from the printed bottom.
+      const found = find(img, turn(s.quad), true)
+      expect(found, s.file).toMatchObject({ below: true, plate: true })
+      expect(found?.quad, s.file).toEqual(turn(s.quad))
+    }
+  })
+
+  it('looks for a plate only when the art says which way up the card is', () => {
+    for (const s of roomBelow)
+      expect(find(inPlateSlab(load(s.file), s.quad), s.quad, null)?.plate, s.file).toBeUndefined()
+  })
+
+  it('takes no plate when the strip between it and the card is as bright as a card', () => {
+    // An outline round a card's art: its text box runs on below the outline.
+    for (const s of roomBelow)
+      expect(find(inPlateSlab(load(s.file), s.quad, false, 140), s.quad, false), s.file).toBeNull()
+  })
+
+  it('reads a bare card as no plate', () => {
+    for (const s of roomBelow) expect(find(load(s.file), s.quad, false), s.file).toBeNull()
+  })
+
+  it('cuts the plate as black text on white, the right way up', () => {
+    for (const s of roomBelow)
+      for (const gold of [false, true]) {
+        const img = inPlateSlab(load(s.file), s.quad, gold)
+        const m = toMat(cv, img)
+        const band = using([m], () => {
+          const found = slabQuad(m, s.quad, false)!
+          return slabLabelBand(cv, m, found.quad, found.labelV, {
+            turn: found.below,
+            plate: found.plate
+          })
+        })!
+        expect(band, s.file).not.toBeNull()
+        expect(new Set(band.data), s.file).toEqual(new Set([0, 255]))
+        // The share of the band's box [x0,x1] x [y0,y1] (in its width and height) that is ink.
+        const inkShare = (x0: number, x1: number, y0: number, y1: number): number => {
+          let ink = 0
+          let n = 0
+          for (let y = Math.round(band.height * y0); y < band.height * y1; y++)
+            for (let x = Math.round(band.width * x0); x < band.width * x1; x++, n++)
+              if (band.data[y * band.width + x] === 0) ink++
+          return ink / n
+        }
+        // The marker is ink at the plate's top left, where it reads first; turned the wrong way,
+        // it would be at the bottom right.
+        expect(inkShare(0.03, 0.1, 0.3, 0.45), `${s.file} gold ${gold}`).toBeGreaterThan(0.5)
+        expect(inkShare(0.89, 0.93, 0.55, 0.7), `${s.file} gold ${gold}`).toBeLessThan(0.2)
+      }
   })
 })
 

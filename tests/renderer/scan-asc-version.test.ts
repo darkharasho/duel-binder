@@ -12,8 +12,6 @@ import { printing } from './scanFakes'
 const IMAGE = 401
 /** The catalog's image id of ASC 001's art (en/me02.5-001). */
 const ODDISH_IMAGE = 3612280714116462
-const REF: BodyStats = { ratio: 1, spread: 0.1 }
-const refs = (): BodyStats | null => REF
 const NORMAL_BODY: BodyStats = { ratio: 1, spread: 0.1 }
 const REVERSE_BODY: BodyStats = { ratio: 0.5, spread: 0.1 }
 
@@ -82,13 +80,13 @@ describe('dropAscLeftover', () => {
 
 describe('applyAscPattern', () => {
   it('names the energy reverse on an energy read, and drops the leftover row', () => {
-    const got = applyAscPattern(draftOf(ODDISH), rawOf(cues(ENERGY)), refs)
+    const got = applyAscPattern(draftOf(ODDISH), rawOf(cues(ENERGY)))
     expect(got).toMatchObject({ printingId: 2, rarity: 'Energy Symbol Pattern', flag: null })
     expect(got.options.map((o) => o.printingId)).toEqual([1, 2, 3])
   })
 
   it("names the card's ball on a ball read", () => {
-    expect(applyAscPattern(draftOf(ODDISH), rawOf(cues(BALL)), refs)).toMatchObject({
+    expect(applyAscPattern(draftOf(ODDISH), rawOf(cues(BALL)))).toMatchObject({
       printingId: 3,
       rarity: 'Poke Ball Pattern',
       flag: null
@@ -96,47 +94,47 @@ describe('applyAscPattern', () => {
   })
 
   it("names a Team Rocket card's R on a rocket read, and nothing on a ball read", () => {
-    expect(applyAscPattern(draftOf(TAROUNTULA), rawOf(cues(ROCKET)), refs)).toMatchObject({
+    expect(applyAscPattern(draftOf(TAROUNTULA), rawOf(cues(ROCKET)))).toMatchObject({
       printingId: 13,
       rarity: 'Reverse Holofoil',
       flag: null
     })
-    expect(applyAscPattern(draftOf(TAROUNTULA), rawOf(cues(BALL)), undefined)).toMatchObject({
+    expect(applyAscPattern(draftOf(TAROUNTULA), rawOf(cues(BALL)))).toMatchObject({
       flag: 'pick-printing'
     })
   })
 
-  it('names nothing on a faint read with no body refs (the phone), and keeps the flag', () => {
-    const got = applyAscPattern(draftOf(ODDISH), rawOf(cues(FAINT)), undefined)
+  it('names nothing on a faint read, and keeps the flag', () => {
+    const got = applyAscPattern(draftOf(ODDISH), rawOf(cues(FAINT)))
     expect(got).toMatchObject({ printingId: 1, flag: 'pick-printing' })
     expect(got.options.map((o) => o.printingId)).toEqual([1, 2, 3])
   })
 
-  it('names Normal on a faint read when the body reads plain', () => {
-    expect(applyAscPattern(draftOf(ODDISH), rawOf(cues(FAINT, NORMAL_BODY)), refs)).toMatchObject({
+  it('names no Normal from a plain body read: a pattern reverse is foiled only in its symbol', () => {
+    // On Grimmeister's frames the body check read 37 pattern reverses as Normal.
+    expect(applyAscPattern(draftOf(ODDISH), rawOf(cues(FAINT, NORMAL_BODY)))).toMatchObject({
       printingId: 1,
-      rarity: 'Normal',
-      flag: null
+      flag: 'pick-printing'
     })
   })
 
   it('reads only the scores of the matched art', () => {
     const other = rawOf(cues(ENERGY, REVERSE_BODY, IMAGE + 1))
-    expect(applyAscPattern(draftOf(ODDISH), other, undefined)).toMatchObject({
+    expect(applyAscPattern(draftOf(ODDISH), other)).toMatchObject({
       flag: 'pick-printing'
     })
   })
 
   it('leaves a slab, or art found only by the holder search, alone', () => {
     const item = draftOf(ODDISH)
-    expect(applyAscPattern(item, rawOf(cues(ENERGY), { slab: true }), refs)).toBe(item)
-    expect(applyAscPattern(item, rawOf(cues(ENERGY), { artVia: 'holder' }), refs)).toBe(item)
+    expect(applyAscPattern(item, rawOf(cues(ENERGY), { slab: true }))).toBe(item)
+    expect(applyAscPattern(item, rawOf(cues(ENERGY), { artVia: 'holder' }))).toBe(item)
   })
 
   it('leaves a card with no Energy Symbol Pattern and its ball alone', () => {
     const holo = [opt(21, 'Holofoil'), opt(22, 'Cosmos Holofoil')]
     const item = draftOf(holo)
-    expect(applyAscPattern(item, rawOf(cues(ENERGY)), refs)).toBe(item)
+    expect(applyAscPattern(item, rawOf(cues(ENERGY)))).toBe(item)
   })
 
   it('leaves a card of another set alone', () => {
@@ -146,7 +144,7 @@ describe('applyAscPattern', () => {
       opt(33, 'Poke Ball Pattern', { setCode: 'DLR 002/103' })
     ]
     const item = draftOf(dlr)
-    expect(applyAscPattern(item, rawOf(cues(ENERGY)), refs)).toBe(item)
+    expect(applyAscPattern(item, rawOf(cues(ENERGY)))).toBe(item)
   })
 
   it('names no pattern on the plain art of 001 itself, read against its own reference', () => {
@@ -154,7 +152,7 @@ describe('applyAscPattern', () => {
     const ref = ascRefOf(ODDISH_IMAGE)!
     expect(ref.type).toBe('Grass')
     const s = ascScores({ width: png.width, height: png.height, data: png.data }, ref.ref, 'Grass')
-    const got = applyAscPattern(draftOf(ODDISH), rawOf(cues(s, NORMAL_BODY)), undefined)
+    const got = applyAscPattern(draftOf(ODDISH), rawOf(cues(s, NORMAL_BODY)))
     expect(got).toMatchObject({ flag: 'pick-printing' })
   })
 })

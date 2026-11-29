@@ -535,7 +535,7 @@ export async function resolvePokemonSignals(
     // is the same either way.
     const item = guess
       ? drafted
-      : applyAscPattern(applyReverseCheck(drafted, raw, ctx.reverseRefs), raw, ctx.reverseRefs)
+      : applyAscPattern(applyReverseCheck(drafted, raw, ctx.reverseRefs), raw)
     const reprints = await reprintsOf(raw, item, ctx)
     const offered = reprints.length ? { ...item, options: [...item.options, ...reprints] } : item
     return { kind: 'recognized', item: guess ? { ...offered, guess: true } : offered }

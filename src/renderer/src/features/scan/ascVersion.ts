@@ -1,8 +1,6 @@
 import { ascPattern } from '@shared/scan/ascPattern'
-import { reverseVersion } from '@shared/scan/reverseHolo'
 import type { ScanDraft, ScanPrinting } from '@shared/scan/types'
 import type { RawSignals } from './engine'
-import type { ResolveContext } from './resolve'
 import type { VersionCues } from './vision/pokemonVersion'
 
 const ENERGY = 'Energy Symbol Pattern'
@@ -23,8 +21,7 @@ export function dropAscLeftover(options: ScanPrinting[]): ScanPrinting[] {
 
 /**
  * A draft of an English Ascended Heroes card set to the reverse its foil symbol shows (ascPattern):
- * Energy Symbol Pattern, or the card's other pattern, its ball or a Team Rocket card's R; else to
- * Normal when its body reads plain against the reference (reverseVersion, desktop only); else left
+ * Energy Symbol Pattern, or the card's other pattern, its ball or a Team Rocket card's R; else left
  * flagged. Its options lose the leftover row either way.
  * `item` itself when the step doesn't apply: a graded slab or art found only by the holder search
  * (the window is off there), a card of another set, or one whose own versions aren't Energy
@@ -32,8 +29,7 @@ export function dropAscLeftover(options: ScanPrinting[]): ScanPrinting[] {
  */
 export function applyAscPattern(
   item: ScanDraft,
-  raw: Pick<RawSignals, 'slab' | 'artVia'> & { version?: VersionCues | null },
-  refs: ResolveContext['reverseRefs']
+  raw: Pick<RawSignals, 'slab' | 'artVia'> & { version?: VersionCues | null }
 ): ScanDraft {
   if (raw.slab || raw.artVia === 'holder') return item
   const options = dropAscLeftover(item.options)
@@ -56,9 +52,9 @@ export function applyAscPattern(
   })
   if (read === 'energy') return named(energy)
   if (read === otherKind) return named(other)
-  const ref = refs && cues?.body ? refs(item.imageId) : null
+  // No Normal from the body check (reverseVersion): these reverses are foiled only in the
+  // symbol, so their body reads plain (37 of Grimmeister's frames were read Normal).
   const normal = mine.find((o) => o.rarity === 'Normal')
-  if (ref && normal && reverseVersion(cues!.body, ref) === 'Normal') return named(normal)
   // Still flagged; a draft set to the dropped row moves to one of the card's real versions.
   if (options.some((o) => o.printingId === item.printingId)) return { ...item, options }
   const { printingId, setCode, rarity } = normal ?? energy

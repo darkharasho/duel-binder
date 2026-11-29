@@ -43,8 +43,37 @@ describe('the PGS, ADA and PCG slabs', () => {
     expect(screen.getByText('10002004')).toBeInTheDocument()
   })
 
+  it('draws PCG’s black label above the card: gold from 9.5 with the subgrades in arcs', () => {
+    const { container, unmount } = render(
+      <SlabArt slab={slab('PCG', '9.5', { subgrades: '9 9.5 9.5 10' })} />
+    )
+    const look = container.querySelector('.slab-pcg')!
+    expect(look).toHaveClass('slab-tint-gold')
+    expect(look).not.toHaveClass('slab-plate')
+    expect(look.firstElementChild).toHaveClass('slab-label')
+    expect(screen.getByText('Gem Mint')).toBeInTheDocument()
+    expect(
+      screen.getByText('Limit Over Special Pack Vol.2 | Prismatic Secret Rare')
+    ).toBeInTheDocument()
+    const arcs = [...container.querySelectorAll('.slab-arc b')].map((e) => e.textContent)
+    expect(arcs).toEqual(['9', '9.5', '9.5', '10'])
+    unmount()
+    const nine = render(<SlabArt slab={slab('PCG', '9')} />)
+    expect(nine.container.querySelector('.slab-pcg')).not.toHaveClass('slab-tint-gold')
+    expect(screen.getByText('Mint')).toBeInTheDocument()
+    expect(screen.getByText('2026 Yu-Gi-Oh! · LOSP-JP017')).toBeInTheDocument()
+  })
+
+  it('puts the black-label PCG thumbnail’s grade strip above the card', () => {
+    const { container } = render(<SlabArt slab={slab('PCG', '10')} thumb />)
+    expect(container.querySelector('.slab-pcg')!.firstElementChild).toHaveClass('slab-strip')
+  })
+
   it('puts PCG’s plate under the card, with year, grade, number and cert', () => {
-    const { container } = render(<SlabArt slab={slab('PCG', '10', { cert: '11158859' })} />)
+    const { container } = render(
+      <SlabArt slab={slab('PCG', '10', { cert: '11158859', label: 'Silver' })} />
+    )
+    expect(container.querySelector('.slab-pcg')).toHaveClass('slab-plate')
     const look = container.querySelector('.slab-pcg')!
     expect(look.firstElementChild).toHaveClass('slab-well')
     expect(look.lastElementChild).toHaveClass('slab-label')
@@ -52,8 +81,8 @@ describe('the PGS, ADA and PCG slabs', () => {
     expect(screen.getByText('Number: 11158859')).toBeInTheDocument()
   })
 
-  it('puts the PCG thumbnail’s grade strip under the card too', () => {
-    const { container } = render(<SlabArt slab={slab('PCG', '10')} thumb />)
+  it('puts the PCG plate thumbnail’s grade strip under the card too', () => {
+    const { container } = render(<SlabArt slab={slab('PCG', '10', { label: 'Silver' })} thumb />)
     expect(container.querySelector('.slab-pcg')!.lastElementChild).toHaveClass('slab-strip')
   })
 

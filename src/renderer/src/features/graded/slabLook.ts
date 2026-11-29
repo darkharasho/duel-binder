@@ -100,8 +100,28 @@ export function bgsMetal(
   return Number(s.grade) >= 9.5 ? 'gold' : 'silver'
 }
 
+/**
+ * PCG's engraved metal plate under the card, a premium option: drawn when the label names its
+ * metal ("Gold", "Silver"). Every other PCG slab has the black label at the top.
+ */
+export const pcgPlate = (s: Pick<GradedCopy, 'label'>): boolean => metalLabel(s.label.trim())
+
 /** PCG's metal plate comes in gold or silver at any grade; gold when the label says so. */
 export const pcgGold = (s: Pick<GradedCopy, 'label'>): boolean => /gold/i.test(s.label)
+
+/** PCG's black label is lettered in gold, with a gold grade box, from 9.5 up; silver below. */
+export const pcgTopGold = (s: Pick<GradedCopy, 'grade'>): boolean => Number(s.grade) >= 9.5
+
+/**
+ * The grade word on PCG's black label, in its title case: "Gem Mint" at 9.5 and 10, then the
+ * usual words ("Mint", "NM-MT"). A word the user typed is kept as typed.
+ */
+export function pcgTopWord(s: Pick<GradedCopy, 'grade' | 'label' | 'subgrades'>): string {
+  const word = gradeWord('PCG', s)
+  if (s.label.trim() && !metalLabel(s.label.trim()) && !blackLabel(s.label)) return s.label.trim()
+  const w = s.grade === '10' || s.grade === '9.5' ? 'GEM MINT' : word
+  return /^[A-Z ]+\+?$/.test(w) ? w.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : w
+}
 
 /** AGS frames its label in gold from 9.5 up, navy below. */
 export const agsGold = (s: Pick<GradedCopy, 'grade'>): boolean => Number(s.grade) >= 9.5

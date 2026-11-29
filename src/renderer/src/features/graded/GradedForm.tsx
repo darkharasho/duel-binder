@@ -314,7 +314,9 @@ function Fields({
           <Field label="Label" hint="optional" htmlFor="graded-label">
             <Input
               id="graded-label"
-              placeholder={companyName === 'PCG' ? 'Gold or Silver' : 'Black Label…'}
+              placeholder={
+                companyName === 'PCG' ? 'Gold or Silver for a metal plate' : 'Black Label…'
+              }
               value={label}
               maxLength={MAX_GRADE_LABEL}
               onChange={(e) => setLabel(e.target.value)}

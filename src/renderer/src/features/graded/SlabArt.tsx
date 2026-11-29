@@ -6,6 +6,9 @@ import { cn } from '@/lib/utils'
 import {
   agsGold,
   pcgGold,
+  pcgPlate,
+  pcgTopGold,
+  pcgTopWord,
   bgsMetal,
   isPristine,
   labelText,
@@ -25,8 +28,9 @@ type Slab = Pick<
 /**
  * A slab drawn after its grader's real case and label: PSA's red frame, Beckett's crest and metal
  * label with subgrades, CGC's black header, SGC's tuxedo, TAG's print on clear plastic, ACE's art
- * label, AGS's gold or navy frame, PGS's gold foil with subgrades, ADA's black label, PCG's engraved
- * metal plate under the card; any other grader gets a plain one. CSS only, in container units, so it scales with its
+ * label, AGS's gold or navy frame, PGS's gold foil with subgrades, ADA's black label, PCG's black
+ * label lettered in gold or silver (or its engraved metal plate under the card); any other grader
+ * gets a plain one. CSS only, in container units, so it scales with its
  * width. `thumb` is for sizes too small to read: the grader's colours and the grade.
  */
 export function SlabArt({
@@ -53,11 +57,15 @@ export function SlabArt({
   )
   const well = <div className="slab-well">{art}</div>
   const metal = kind === 'BGS' ? bgsMetal(slab) : null
+  // PCG's metal plate sits under the card; every other label, PCG's black one too, is above it.
+  const plate = kind === 'PCG' && pcgPlate(slab)
   const look = cn(
     'slab',
     `slab-${kind.toLowerCase()}`,
     kind === 'AGS' && !agsGold(slab) && 'slab-navy',
-    kind === 'PCG' && pcgGold(slab) && 'slab-plate-gold',
+    plate && 'slab-plate',
+    plate && pcgGold(slab) && 'slab-plate-gold',
+    kind === 'PCG' && !plate && pcgTopGold(slab) && 'slab-tint-gold',
     thumb && 'slab-thumb'
   )
 
@@ -67,21 +75,20 @@ export function SlabArt({
     return (
       <div data-testid="slab" data-grader={kind} className={cn('@container', className)}>
         <div className={look}>
-          {kind !== 'PCG' && strip}
+          {!plate && strip}
           {kind === 'SGC' ? <div className="slab-well">{art}</div> : well}
-          {kind === 'PCG' && strip}
+          {plate && strip}
         </div>
       </div>
     )
 
-  // PCG's metal plate sits under the card; every other grader's label is above it.
-  const label = <Label kind={kind} t={t} slab={slab} metal={metal} well={well} />
+  const label = <Label kind={kind} t={t} slab={slab} metal={metal} well={well} plate={plate} />
   return (
     <div data-testid="slab" data-grader={kind} className={cn('@container', className)}>
       <div className={look}>
-        {kind !== 'PCG' && label}
+        {!plate && label}
         {kind === 'SGC' ? null : well}
-        {kind === 'PCG' && label}
+        {plate && label}
         {(kind === 'BGS' || kind === 'TAG' || kind === 'AGS') && (
           <div className={cn('slab-emboss', kind === 'AGS' && 'text-right')}>
             {kind === 'BGS' ? 'BECKETT' : kind}
@@ -98,13 +105,15 @@ function Label({
   t,
   slab,
   metal,
-  well
+  well,
+  plate
 }: {
   kind: SlabKind
   t: LabelText
   slab: Slab
   metal: 'black' | 'gold' | 'silver' | null
   well: React.ReactNode
+  plate: boolean
 }): React.JSX.Element {
   const line = (text: string, cls?: string): React.JSX.Element | null =>
     text ? <div className={cn('slab-line', cls)}>{text}</div> : null
@@ -335,6 +344,34 @@ function Label({
         </div>
       )
     case 'PCG': {
+      if (!plate) {
+        const subs = parseSubgrades(slab.subgrades)
+        return (
+          <div className="slab-label">
+            <div className="min-w-0">
+              <span className="slab-mark">PCG</span>
+              {line(t.name, 'slab-name')}
+              {line([t.setName, t.rarity].filter(Boolean).join(' | '))}
+              {subs ? (
+                <div className="slab-arcs">
+                  {SUBGRADE_NAMES.map((n, i) => (
+                    <div key={n} className="slab-arc">
+                      <b>{subs[i]}</b>
+                      <small>{n}</small>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                line([t.yearGame, t.number.slice(1)].filter(Boolean).join(' · '))
+              )}
+            </div>
+            <div className="slab-g">
+              <small>{pcgTopWord(slab)}</small>
+              <div className="slab-n">{t.grade}</div>
+            </div>
+          </div>
+        )
+      }
       const year = /^\d{4}\b/.exec(t.yearGame)?.[0]
       return (
         <div className="slab-label">

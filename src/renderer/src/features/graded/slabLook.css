@@ -795,13 +795,103 @@
   font-size: calc(4.8 * var(--u));
 }
 
-/* ---- PCG: a black insert, the card at the top and an engraved silver plate set in under it,
-   hieroglyph rows behind the text ---- */
-.slab-pcg .slab-well {
+/* ---- PCG: a black label lettered in silver, gold from 9.5 up: name, set, four arcs with the
+   subgrades and a metal grade box at the right ---- */
+.slab-pcg {
+  --pcg-ink: #c9ccd1;
+  --pcg-metal: linear-gradient(120deg, #9ea3a8, #eef0f2 30%, #b8bdc2 55%, #f4f5f6 75%, #9ea3a8);
+}
+.slab-pcg.slab-tint-gold {
+  --pcg-ink: #e3c25f;
+  --pcg-metal: linear-gradient(120deg, #a98428, #f2d77c 28%, #c99f3c 52%, #f6e3a0 74%, #a98428);
+}
+.slab-pcg:not(.slab-plate) .slab-label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(44 * var(--u));
+  gap: calc(4 * var(--u));
+  padding: calc(3 * var(--u));
+  border-radius: calc(1.5 * var(--u));
+  background: linear-gradient(170deg, #161616, #050505 60%, #111);
+  color: var(--pcg-ink);
+  text-transform: none;
+}
+.slab-pcg:not(.slab-plate) .slab-label > .min-w-0 {
+  padding: calc(1.5 * var(--u)) calc(4 * var(--u)) calc(2.5 * var(--u));
+  border: calc(0.7 * var(--u)) solid var(--pcg-ink);
+  border-radius: calc(1 * var(--u));
+}
+.slab-pcg .slab-mark {
+  display: block;
+  font:
+    900 calc(5 * var(--u)) / 1.1 Arial,
+    sans-serif;
+  letter-spacing: calc(0.2 * var(--u));
+}
+.slab-pcg .slab-name {
+  font:
+    900 calc(12.5 * var(--u)) / 1.25 Arial,
+    sans-serif;
+  text-align: center;
+  background: var(--pcg-metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.slab-pcg:not(.slab-plate) .slab-line:not(.slab-name) {
+  font-size: calc(5.6 * var(--u));
+  text-align: center;
+  opacity: 0.85;
+}
+.slab-arcs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(4 * var(--u));
+  margin-top: calc(3 * var(--u));
+}
+.slab-arc {
+  display: grid;
+  justify-items: center;
+  padding-top: calc(2.5 * var(--u));
+  border: calc(0.8 * var(--u)) solid var(--pcg-ink);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+}
+.slab-arc b {
+  font:
+    700 calc(8.5 * var(--u)) / 1.1 Arial,
+    sans-serif;
+  color: #f2f2f2;
+}
+.slab-arc small {
+  font-size: calc(3.8 * var(--u));
+  text-transform: uppercase;
+  letter-spacing: calc(0.15 * var(--u));
+  opacity: 0.8;
+}
+.slab-pcg .slab-g {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-radius: calc(1 * var(--u));
+  background: var(--pcg-metal);
+  color: #1b1b1b;
+}
+.slab-pcg .slab-g small {
+  font-size: calc(6.4 * var(--u));
+}
+.slab-pcg .slab-g .slab-n {
+  font:
+    700 calc(21 * var(--u)) / 1 Arial,
+    sans-serif;
+}
+
+/* ---- PCG's metal plate ("Gold" or "Silver" in the label field): the card at the top and an
+   engraved plate set in under it, hieroglyph rows behind the text ---- */
+.slab-pcg.slab-plate .slab-well {
   margin-top: 0;
   background: rgb(0 0 0 / 0.6);
 }
-.slab-pcg .slab-label {
+.slab-pcg.slab-plate .slab-label {
   margin-top: calc(4 * var(--c));
   padding: calc(4 * var(--u)) calc(6 * var(--u));
   border-radius: calc(1.5 * var(--u));
@@ -821,7 +911,7 @@
   text-align: center;
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
 }
-.slab-pcg .slab-label {
+.slab-pcg.slab-plate .slab-label {
   margin-bottom: calc(3.5 * var(--c));
   margin-inline: calc(3.5 * var(--c));
 }
@@ -846,7 +936,13 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.85);
 }
 .slab-thumb.slab-pcg .slab-strip {
+  background: #070707;
+  color: var(--pcg-ink);
+  box-shadow: inset 0 0 0 1px var(--pcg-ink);
+}
+.slab-thumb.slab-pcg.slab-plate .slab-strip {
   margin-top: 5cqw;
+  box-shadow: none;
   background: linear-gradient(170deg, #f1f1f1, #b9bcc0 45%, #e6e7e9 60%, #a7aaae);
   color: #2a2a2a;
 }
@@ -854,6 +950,6 @@
   background: linear-gradient(170deg, #f7e7a6, #c99a2e 45%, #f1d77e 60%, #a8781c);
   color: #3a2706;
 }
-.slab-thumb.slab-pcg .slab-well {
+.slab-thumb.slab-pcg.slab-plate .slab-well {
   margin-top: 0;
 }

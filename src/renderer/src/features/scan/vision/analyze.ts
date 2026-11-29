@@ -204,7 +204,14 @@ function analyzeFrame(
     upright && profile.rarityLook ? rarityLook(upright, wantLook) : { cues: null, features: null }
   // Pokémon only: its versions are priced apart.
   const pokemon = profile.game === 'pkm'
-  const version = pokemon && upright ? pokemonVersionCues(upright, profile) : null
+  const version =
+    pokemon && upright
+      ? pokemonVersionCues(
+          upright,
+          profile,
+          art.map((a) => a.imageId)
+        )
+      : null
   // Any game's card may be in a graded slab: tracked apart from the collection.
   const slabUp = slabQuad(img, quad, upsideDown)
   const slab = slabUp !== null

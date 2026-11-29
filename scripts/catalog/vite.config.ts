@@ -44,7 +44,9 @@ export default defineConfig({
         'reverse-refs': `${root}scripts/scan/reverse-refs.ts`,
         'mtg-fingerprint-size': `${root}scripts/scan/mtg-fingerprint-size.ts`,
         'mtg-corpus-work': `${root}scripts/scan/mtg-corpus-work.ts`,
-        'gem-patterns': `${root}scripts/scan/gem-patterns.ts`
+        'gem-patterns': `${root}scripts/scan/gem-patterns.ts`,
+        'asc-patterns': `${root}scripts/scan/asc-patterns.ts`,
+        'asc-refs': `${root}scripts/scan/asc-refs.ts`
       },
       output: { format: 'es', entryFileNames: '[name].mjs' }
     }

@@ -83,7 +83,7 @@ export function shrink(img: RgbaImage): Shrunk {
 }
 
 /** A 3x3 box blur; the border stays 0. */
-function blur(a: Float32Array): Float32Array {
+export function blur(a: Float32Array): Float32Array {
   const out = new Float32Array(a.length)
   for (let y = 1; y < H - 1; y++)
     for (let x = 1; x < W - 1; x++) {
@@ -116,10 +116,10 @@ export function window(a: Float32Array, box: Box, dx = 0, dy = 0): Float32Array 
 }
 
 /** The best correlation of a template over the box slid within shift. */
-function match(
+export function match(
   a: Float32Array,
   box: Box,
-  shift: typeof SYMBOL_SHIFT,
+  shift: { x: number[]; y: number[] },
   template: ArrayLike<number>
 ): number {
   let best = -1
@@ -138,7 +138,7 @@ function match(
  * luma, red, green and blue varies most across the symbol's box. A dark card's blue symbol on teal
  * hardly shows in luma.
  */
-export function symbolChannel(s: Shrunk): Float32Array {
+export function symbolChannel(s: Shrunk, box: Box = SYMBOL): Float32Array {
   let pick = s.channels[0]
   let top = -1
   for (const raw of s.channels) {
@@ -146,8 +146,8 @@ export function symbolChannel(s: Shrunk): Float32Array {
     let sum = 0
     let sq = 0
     let n = 0
-    for (let y = SYMBOL.y0; y < SYMBOL.y0 + SYMBOL.h; y++)
-      for (let x = SYMBOL.x0; x < SYMBOL.x0 + SYMBOL.w; x++) {
+    for (let y = box.y0; y < box.y0 + box.h; y++)
+      for (let x = box.x0; x < box.x0 + box.w; x++) {
         const v = c[y * W + x]
         sum += v
         sq += v * v

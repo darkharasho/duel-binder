@@ -26,6 +26,7 @@ import {
 import { gemVersion } from '@shared/scan/gemPattern'
 import type { ScanDraft, ScanPrinting } from '@shared/scan/types'
 import type { RawSignals } from './engine'
+import { applyAscPattern } from './ascVersion'
 import { applyReverseCheck } from './reverseCheck'
 import { pokemonVersion } from './vision/pokemonVersion'
 import type { ResolveContext, ScanOutcome } from './resolve'
@@ -532,7 +533,9 @@ export async function resolvePokemonSignals(
     // A best guess is left as it is: its language is assumed, not read. Judged only now, as the
     // twin decision above can make it one. The check leaves the options alone, so that decision
     // is the same either way.
-    const item = guess ? drafted : applyReverseCheck(drafted, raw, ctx.reverseRefs)
+    const item = guess
+      ? drafted
+      : applyAscPattern(applyReverseCheck(drafted, raw, ctx.reverseRefs), raw)
     const reprints = await reprintsOf(raw, item, ctx)
     const offered = reprints.length ? { ...item, options: [...item.options, ...reprints] } : item
     return { kind: 'recognized', item: guess ? { ...offered, guess: true } : offered }

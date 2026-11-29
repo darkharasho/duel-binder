@@ -59,16 +59,22 @@ export function showingKey(item: ScanDraft): string {
     : `op:${number}`
 }
 
+/** A reverse holo's version: Reverse Holofoil, or a pattern one (Ascended Heroes' energy symbol and balls). */
+const isReverse = (rarity: string): boolean =>
+  rarity === 'Reverse Holofoil' || rarity.endsWith(' Pattern')
+
 /**
- * A Pokémon draft's finish when it has settled which of a card's Normal (or Holofoil) and
- * Reverse Holofoil printings it is (the reverse check, applyReverseCheck): 'reverse' or 'plain'.
- * Null when it hasn't (still flagged) or the card has no such pair.
+ * A Pokémon draft's finish when it has settled which of a card's Normal (or Holofoil) and reverse
+ * holo printings it is (the reverse check, applyReverseCheck, or the pattern read, applyAscPattern):
+ * 'plain', or the reverse's own version, so a card's two pattern reverses are two finishes. Null
+ * when it hasn't (still flagged) or the card has no reverse.
  */
-export function finishOf(item: ScanDraft): 'reverse' | 'plain' | null {
+export function finishOf(item: ScanDraft): string | null {
   if (item.game !== 'pkm' || item.flag !== null || item.guess) return null
   const mine = item.options.filter((o) => o.cardId === item.cardId)
-  if (!mine.some((o) => o.rarity === 'Reverse Holofoil')) return null
-  if (item.rarity === 'Reverse Holofoil') return 'reverse'
+  // A card with one printing has no other finish: a Gem Pack's ball versions are cards apart.
+  if (mine.length < 2 || !mine.some((o) => isReverse(o.rarity))) return null
+  if (item.rarity && isReverse(item.rarity)) return item.rarity
   return item.rarity === 'Normal' || item.rarity === 'Holofoil' ? 'plain' : null
 }
 
@@ -169,7 +175,20 @@ export function createShowingTracker(
       const key = showingKey(outcome.item)
       if (key === shown) {
         const finish = finishOf(outcome.item)
-        if (finish === null || shownFinish === null || finish === shownFinish) {
+        // A frame naming no finish says nothing about its finish: a run of another finish goes on.
+        // It still ends a run of another card, as any frame of the card shown does.
+        if (finish === null) {
+          if (!streakOf?.startsWith(`${key}:`)) clearStreak()
+          return null
+        }
+        // Counted when no finish was named: the first one named is the card's, not another copy.
+        if (shownFinish === null) {
+          shownFinish = finish
+          finishesCounted.add(finish)
+          clearStreak()
+          return null
+        }
+        if (finish === shownFinish) {
           clearStreak()
           return null
         }

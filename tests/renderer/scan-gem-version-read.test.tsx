@@ -124,3 +124,60 @@ describe('a Gem Pack version named after its card counted', () => {
     expect(onDraft).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('an Ascended Heroes reverse named after its card counted', () => {
+  beforeEach(() => {
+    stubVideo()
+    vi.useFakeTimers()
+    window.api = createMockApi()
+    state.n = 0
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  // Counted on its Normal, to check, while the frames could not see its symbol.
+  const asc = (rarity: string, printingId: number) =>
+    printing({
+      printingId,
+      cardId: 1,
+      name: "Erika's Oddish",
+      setName: 'Ascended Heroes',
+      setCode: 'ASC 001/217',
+      rarity,
+      language: 'en',
+      imageIds: [10]
+    })
+  const ascOptions = [
+    asc('Normal', 1),
+    asc('Energy Symbol Pattern', 2),
+    asc('Poke Ball Pattern', 3)
+  ]
+  const ascDraft = (p: (typeof ascOptions)[number], flag: ScanDraft['flag']): ScanDraft => ({
+    cardId: 1,
+    name: p.name,
+    imageId: 10,
+    printingId: p.printingId,
+    setCode: p.setCode,
+    rarity: p.rarity,
+    options: ascOptions,
+    flag,
+    via: 'art',
+    game: 'pkm'
+  })
+
+  it('settles the counted row on the pattern the next frames name', async () => {
+    const unsure = recognized(ascDraft(ascOptions[0], 'check-rarity'))
+    const energy = recognized(ascDraft(ascOptions[1], null))
+    state.frames = [unsure, unsure, unsure, energy, energy]
+    const { onDraft, onRarityRead } = mount()
+    await run(5000)
+    expect(onDraft).toHaveBeenCalledTimes(1)
+    expect(onRarityRead).toHaveBeenCalledWith(
+      'row-1',
+      expect.objectContaining({ printingId: 2, flag: null })
+    )
+  })
+})

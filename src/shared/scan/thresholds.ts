@@ -417,3 +417,12 @@ export const GEM_STAMP_MIN = 0.55
 /** How far a symbol's template must beat the others': the near one, and the far one(s). */
 export const GEM_MARGIN_NEAR = 0.05
 export const GEM_MARGIN_WIDE = 0.12
+
+/**
+ * Ascended Heroes' reverse patterns (ascPattern.ts): the floor on how well a symbol shows at all
+ * (Normal art reads well under it), and how far the lean between energy and the card's other
+ * pattern must go either way. Set by scripts/scan/asc-patterns.ts on Grimmeister's frames, held out
+ * by card, for no wrong pattern and no Normal art named.
+ */
+export const ASC_SYMBOL_MIN = 0.55
+export const ASC_LEAN_MIN = 0.2

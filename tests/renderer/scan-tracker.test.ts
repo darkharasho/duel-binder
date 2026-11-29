@@ -318,6 +318,28 @@ describe('Gem Pack versions', () => {
     ).toEqual([1])
   })
 
+  it('counts a card once as its pattern read wavers between two ball versions', () => {
+    // Each version is a card of its own, its one printing a Poke Ball or Master Ball Pattern.
+    const ball = (cardId: number, rarity: string): ScanOutcome => ({
+      kind: 'recognized',
+      item: {
+        ...draft(cardId),
+        game: 'pkm',
+        name: 'Furret',
+        setCode: `CBB7C 080${cardId}`,
+        rarity,
+        options: [
+          { ...version(1), rarity: 'Poke Ball Pattern' },
+          { ...version(2), rarity: 'Master Ball Pattern' }
+        ]
+      }
+    })
+    const t = createShowingTracker({ stableFrames: 2, finishFrames: 4 })
+    const poke = ball(1, 'Poke Ball Pattern')
+    const master = ball(2, 'Master Ball Pattern')
+    expect(run(t, [poke, poke, master, master, master, master, master])).toEqual([1])
+  })
+
   it('counts the named version first and the stand-in after it as one card', () => {
     const t = createShowingTracker({ stableFrames: 2 })
     expect(run(t, [gem(5), gem(5), gem(1, 'pick-printing'), gem(1, 'pick-printing')])).toEqual([5])
@@ -374,7 +396,7 @@ describe('a Normal and its Reverse Holofoil', () => {
   const printed = (t: ReturnType<typeof createShowingTracker>, outcomes: ScanOutcome[]) =>
     outcomes.flatMap((o, i) => {
       const d = t.push(i * 100, o)
-      return d ? [d.rarity] : []
+      return d?.rarity ? [d.rarity] : []
     })
 
   it('counts both when swapped one for the other without the view clearing', () => {
@@ -414,5 +436,70 @@ describe('a Normal and its Reverse Holofoil', () => {
         ...Array(6).fill(read(reverse, 'check-rarity'))
       ])
     ).toEqual(['Normal'])
+  })
+})
+
+describe("an Ascended Heroes card's two reverses", () => {
+  // ASC prints a common in an energy-symbol reverse and a ball reverse; both shown one after the other.
+  const printing = (printingId: number, rarity: string): ScanPrinting => ({
+    printingId,
+    cardId: 1,
+    name: "Erika's Oddish",
+    frameType: 'pokemon',
+    setName: 'Ascended Heroes',
+    setCode: 'ASC 001/217',
+    rarity,
+    language: 'en',
+    price: null,
+    imageIds: [10]
+  })
+  const normal = printing(100, 'Normal')
+  const energy = printing(101, 'Energy Symbol Pattern')
+  const ball = printing(102, 'Poke Ball Pattern')
+  const read = (p: ScanPrinting): ScanOutcome => ({
+    kind: 'recognized',
+    item: {
+      ...draft(1),
+      game: 'pkm',
+      name: p.name,
+      printingId: p.printingId,
+      setCode: p.setCode,
+      rarity: p.rarity,
+      options: [normal, energy, ball],
+      flag: null
+    }
+  })
+  const printed = (outcomes: ScanOutcome[]): string[] => {
+    const t = createShowingTracker({ stableFrames: 2, finishFrames: 4 })
+    return outcomes.flatMap((o, i) => {
+      const d = t.push(i * 100, o)
+      return d?.rarity ? [d.rarity] : []
+    })
+  }
+
+  it('counts the energy reverse and then the ball reverse as two', () => {
+    expect(printed([...Array(3).fill(read(energy)), ...Array(4).fill(read(ball))])).toEqual([
+      'Energy Symbol Pattern',
+      'Poke Ball Pattern'
+    ])
+  })
+
+  it('counts the ball reverse after an energy reverse whose first count named no pattern', () => {
+    // On the phone about half the frames name a pattern: the first count is often left to pick,
+    // and frames naming nothing fall between those naming the next reverse.
+    const unsure: ScanOutcome = {
+      kind: 'recognized',
+      item: { ...(read(normal) as { item: ScanDraft }).item, flag: 'pick-printing' }
+    }
+    const shown = [unsure, unsure, read(energy), unsure, read(energy)]
+    const swapped = [read(ball), unsure, read(ball), read(ball), unsure, read(ball)]
+    expect(printed([...shown, ...swapped])).toEqual(['Normal', 'Poke Ball Pattern'])
+  })
+
+  it('counts a Normal and then a pattern reverse as two', () => {
+    expect(printed([...Array(3).fill(read(normal)), ...Array(4).fill(read(energy))])).toEqual([
+      'Normal',
+      'Energy Symbol Pattern'
+    ])
   })
 })

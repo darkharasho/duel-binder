@@ -489,16 +489,19 @@
   background: rgb(255 255 255 / 0.1);
 }
 
-/* ---- AGS: white label in a gold frame (9.5 and up) or navy, the wordmark on a dark plate ---- */
+/* ---- AGS: big caps on a white label in a gold frame (9.5 and up) or navy, the wordmark on a
+   metal plate over the frame's foot; a clear case ---- */
 .slab-ags .slab-label {
   position: relative;
+  margin-bottom: calc(5 * var(--u));
   background:
     repeating-linear-gradient(135deg, rgb(0 0 0 / 0.035) 0 2px, transparent 2px 6px), #fbfbfb;
-  border: calc(3 * var(--u)) solid #c9a24a;
-  padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(12 * var(--u));
+  border: calc(3.5 * var(--u)) solid #c9a24a;
+  padding: calc(5 * var(--u)) calc(7 * var(--u)) calc(12 * var(--u));
   color: #2b2b2b;
-  font-weight: 400;
-  font-size: calc(7.2 * var(--u));
+  font-weight: 500;
+  font-size: calc(8.6 * var(--u));
+  line-height: 1.3;
 }
 .slab-ags.slab-navy .slab-label {
   border-color: #23266b;
@@ -506,42 +509,38 @@
 .slab-ags .slab-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: calc(5 * var(--u));
-  align-items: center;
+  column-gap: calc(6 * var(--u));
+  align-items: start;
 }
 .slab-ags .slab-r {
   text-align: right;
 }
 .slab-ags .slab-n {
-  font-size: calc(16 * var(--u));
-  line-height: 1.05;
-}
-.slab-ags .slab-qr {
-  position: absolute;
-  left: calc(5 * var(--u));
-  bottom: calc(1 * var(--u));
-  width: calc(10 * var(--u));
-  height: calc(10 * var(--u));
-  padding: calc(0.8 * var(--u));
-  background: #fff;
-}
-.slab-ags .slab-qr svg {
-  display: block;
-  width: 100%;
-  height: 100%;
+  font-size: calc(24 * var(--u));
+  line-height: 1;
+  margin: calc(1 * var(--u)) 0;
 }
 .slab-ags .slab-mark {
   position: absolute;
   left: 50%;
-  bottom: calc(1.5 * var(--u));
+  bottom: calc(-5 * var(--u));
   transform: translateX(-50%);
-  padding: calc(1.5 * var(--u)) calc(6 * var(--u));
-  background: linear-gradient(#5a5d63, #2e3034);
+  padding: calc(2.5 * var(--u)) calc(9 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: linear-gradient(#8b8f96, #4a4d53 55%, #2e3034);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
   color: #fff;
   font:
-    italic 900 calc(7.5 * var(--u)) / 1 Arial,
+    italic 900 calc(9.5 * var(--u)) / 1 Arial,
     sans-serif;
   letter-spacing: calc(0.4 * var(--u));
+}
+.slab-ags .slab-well {
+  background: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.1));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+.slab-ags .slab-emboss {
+  text-align: right;
 }
 
 /* ---- Any other grader: a plain white label with the grade in a dark box ---- */
@@ -626,60 +625,109 @@
   padding: 4cqw;
 }
 
-/* ---- PGS: a white panel on gold foil, the logo over the grade, subgrades on every label ---- */
+/* ---- PGS: a white panel on shattered gold foil, the logo on the foil in a notch at the top
+   right, a big grade in a laurel, subgrades on every label ---- */
 .slab-pgs .slab-label {
-  padding: calc(3.5 * var(--u));
+  position: relative;
+  padding: calc(6 * var(--u));
   border-radius: calc(1.5 * var(--u));
+  /* Crossed bands of light and shade at odd angles break the foil into shards. */
   background:
-    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.35) 38%, transparent 46%),
-    conic-gradient(from 30deg, #f5c518, #d99a06, #ffe27a, #c98a00, #f5c518, #ffd84d, #f5c518);
+    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.4) 38%, transparent 46%),
+    repeating-linear-gradient(
+      31deg,
+      rgb(255 255 255 / 0.28) 0 calc(3 * var(--u)),
+      transparent calc(3 * var(--u)) calc(7 * var(--u)),
+      rgb(70 110 0 / 0.18) calc(7 * var(--u)) calc(9 * var(--u)),
+      transparent calc(9 * var(--u)) calc(14 * var(--u))
+    ),
+    repeating-linear-gradient(
+      104deg,
+      rgb(255 250 200 / 0.3) 0 calc(4 * var(--u)),
+      transparent calc(4 * var(--u)) calc(9 * var(--u)),
+      rgb(150 90 0 / 0.16) calc(9 * var(--u)) calc(11 * var(--u)),
+      transparent calc(11 * var(--u)) calc(17 * var(--u))
+    ),
+    repeating-linear-gradient(
+      163deg,
+      rgb(120 170 20 / 0.25) 0 calc(5 * var(--u)),
+      transparent calc(5 * var(--u)) calc(12 * var(--u))
+    ),
+    linear-gradient(120deg, #f5c400, #d6dc2e 35%, #ffd21a 55%, #b9d22c 75%, #f0b000);
 }
 .slab-pgs .slab-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: calc(5 * var(--u));
-  align-items: center;
-  padding: calc(3 * var(--u)) calc(5 * var(--u));
+  column-gap: calc(6 * var(--u));
+  align-items: end;
+  padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(3 * var(--u));
   background: #fff;
-  color: #222;
-  font-size: calc(6.6 * var(--u));
+  color: #2a2a2a;
+  font-size: calc(8 * var(--u));
+  line-height: 1.35;
   text-transform: none;
+  /* The notch the foil and logo show through. */
+  clip-path: polygon(0 0, 60% 0, 63% 13%, 66% 19%, 100% 19%, 100% 100%, 0 100%);
 }
 .slab-pgs .slab-name {
-  font-weight: 700;
+  font-size: calc(9.5 * var(--u));
 }
 .slab-pgs .slab-subs {
   display: grid;
-  grid-template-columns: auto calc(12 * var(--u)) auto calc(12 * var(--u));
-  column-gap: calc(2.5 * var(--u));
-  margin-top: calc(2 * var(--u));
+  grid-template-columns: repeat(4, auto);
+  justify-content: start;
+  column-gap: calc(3 * var(--u));
+  margin-top: calc(4 * var(--u));
 }
 .slab-pgs .slab-subs b {
-  font-weight: 700;
+  font-weight: inherit;
 }
 .slab-pgs .slab-overall {
+  position: relative;
   display: grid;
   justify-items: center;
+  padding: 0 calc(9 * var(--u));
+  color: #1a1a1a;
   text-transform: uppercase;
 }
 .slab-pgs .slab-mark {
-  padding: 0 calc(3 * var(--u));
-  border-radius: calc(2 * var(--u));
-  background: linear-gradient(#ffe27a, #e0a800);
+  position: absolute;
+  top: calc(2.5 * var(--u));
+  right: calc(19 * var(--u));
+  z-index: 1;
+  padding: calc(1 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: linear-gradient(#fff2a8, #e0a800);
+  box-shadow: 0 0 0 calc(0.8 * var(--u)) #fff;
   color: #111;
   font:
-    italic 900 calc(7 * var(--u)) / 1.2 Arial,
+    italic 900 calc(8.5 * var(--u)) / 1.1 Arial,
     sans-serif;
 }
 .slab-pgs .slab-n {
   font:
-    800 calc(19 * var(--u)) / 1 Arial,
+    800 calc(34 * var(--u)) / 1 Arial,
     sans-serif;
-  color: #111;
+  letter-spacing: -0.02em;
 }
 .slab-pgs .slab-overall small {
-  font-weight: 700;
-  font-size: calc(5.5 * var(--u));
+  font-weight: 800;
+  font-size: calc(6.6 * var(--u));
+  white-space: nowrap;
+}
+.slab-pgs .slab-laurel {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(13 * var(--u));
+  height: calc(27 * var(--u));
+  color: #c8960f;
+  fill: currentColor;
+}
+.slab-pgs .slab-laurel.slab-flip {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
 }
 
 /* ---- ADA: a black label, white rules and type, QR and cert beside the grade ---- */
@@ -747,18 +795,24 @@
   font-size: calc(4.8 * var(--u));
 }
 
-/* ---- PCG: an engraved silver plate under the card, hieroglyph rows behind the text ---- */
+/* ---- PCG: a black insert, the card at the top and an engraved silver plate set in under it,
+   hieroglyph rows behind the text ---- */
 .slab-pcg .slab-well {
   margin-top: 0;
+  background: rgb(0 0 0 / 0.6);
 }
 .slab-pcg .slab-label {
-  margin-top: calc(5 * var(--c));
+  margin-top: calc(4 * var(--c));
   padding: calc(4 * var(--u)) calc(6 * var(--u));
   border-radius: calc(1.5 * var(--u));
   background:
     repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 7px),
     repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 5px),
     linear-gradient(170deg, #f1f1f1, #b9bcc0 45%, #e6e7e9 60%, #a7aaae);
+  /* The black recess the plate sits in. */
+  box-shadow:
+    0 0 0 calc(3.5 * var(--c)) rgb(0 0 0 / 0.6),
+    inset 0 1px 0 rgb(255 255 255 / 0.7);
   color: #2a2a2a;
   font:
     700 calc(6.2 * var(--u)) / 1.35 Georgia,
@@ -766,6 +820,19 @@
     serif;
   text-align: center;
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
+}
+.slab-pcg .slab-label {
+  margin-bottom: calc(3.5 * var(--c));
+  margin-inline: calc(3.5 * var(--c));
+}
+/* The gold plate ("Gold" in the label field). */
+.slab-pcg.slab-plate-gold .slab-label {
+  background:
+    repeating-linear-gradient(90deg, rgb(60 35 0 / 0.08) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(0deg, rgb(60 35 0 / 0.06) 0 1px, transparent 1px 5px),
+    linear-gradient(170deg, #f7e7a6, #c99a2e 45%, #f1d77e 60%, #a8781c);
+  color: #3a2706;
+  text-shadow: 0 1px 0 rgb(255 240 190 / 0.6);
 }
 
 .slab-thumb.slab-pgs .slab-strip {
@@ -782,6 +849,10 @@
   margin-top: 5cqw;
   background: linear-gradient(170deg, #f1f1f1, #b9bcc0 45%, #e6e7e9 60%, #a7aaae);
   color: #2a2a2a;
+}
+.slab-thumb.slab-pcg.slab-plate-gold .slab-strip {
+  background: linear-gradient(170deg, #f7e7a6, #c99a2e 45%, #f1d77e 60%, #a8781c);
+  color: #3a2706;
 }
 .slab-thumb.slab-pcg .slab-well {
   margin-top: 0;

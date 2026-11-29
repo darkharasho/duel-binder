@@ -56,4 +56,13 @@ describe('the PGS, ADA and PCG slabs', () => {
     const { container } = render(<SlabArt slab={slab('PCG', '10')} thumb />)
     expect(container.querySelector('.slab-pcg')!.lastElementChild).toHaveClass('slab-strip')
   })
+
+  it('makes PCG’s plate gold when the label says Gold, silver otherwise, without printing it', () => {
+    const { container, unmount } = render(<SlabArt slab={slab('PCG', '10', { label: 'Gold' })} />)
+    expect(container.querySelector('.slab-pcg')).toHaveClass('slab-plate-gold')
+    expect(screen.getByText('2026 / GEM MT 10 / LOSP-JP017')).toBeInTheDocument()
+    unmount()
+    const silver = render(<SlabArt slab={slab('PCG', '10', { label: 'Silver' })} thumb />)
+    expect(silver.container.querySelector('.slab-pcg')).not.toHaveClass('slab-plate-gold')
+  })
 })

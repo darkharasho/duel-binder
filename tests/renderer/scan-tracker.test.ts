@@ -416,3 +416,56 @@ describe('a Normal and its Reverse Holofoil', () => {
     ).toEqual(['Normal'])
   })
 })
+
+describe("an Ascended Heroes card's two reverses", () => {
+  // ASC prints a common in an energy-symbol reverse and a ball reverse; both shown one after the other.
+  const printing = (printingId: number, rarity: string): ScanPrinting => ({
+    printingId,
+    cardId: 1,
+    name: "Erika's Oddish",
+    frameType: 'pokemon',
+    setName: 'Ascended Heroes',
+    setCode: 'ASC 001/217',
+    rarity,
+    language: 'en',
+    price: null,
+    imageIds: [10]
+  })
+  const normal = printing(100, 'Normal')
+  const energy = printing(101, 'Energy Symbol Pattern')
+  const ball = printing(102, 'Poke Ball Pattern')
+  const read = (p: ScanPrinting): ScanOutcome => ({
+    kind: 'recognized',
+    item: {
+      ...draft(1),
+      game: 'pkm',
+      name: p.name,
+      printingId: p.printingId,
+      setCode: p.setCode,
+      rarity: p.rarity,
+      options: [normal, energy, ball],
+      flag: null
+    }
+  })
+  const printed = (outcomes: ScanOutcome[]): string[] => {
+    const t = createShowingTracker({ stableFrames: 2, finishFrames: 4 })
+    return outcomes.flatMap((o, i) => {
+      const d = t.push(i * 100, o)
+      return d ? [d.rarity] : []
+    })
+  }
+
+  it('counts the energy reverse and then the ball reverse as two', () => {
+    expect(printed([...Array(3).fill(read(energy)), ...Array(4).fill(read(ball))])).toEqual([
+      'Energy Symbol Pattern',
+      'Poke Ball Pattern'
+    ])
+  })
+
+  it('counts a Normal and then a pattern reverse as two', () => {
+    expect(printed([...Array(3).fill(read(normal)), ...Array(4).fill(read(energy))])).toEqual([
+      'Normal',
+      'Energy Symbol Pattern'
+    ])
+  })
+})

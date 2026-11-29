@@ -59,16 +59,21 @@ export function showingKey(item: ScanDraft): string {
     : `op:${number}`
 }
 
+/** A reverse holo's version: Reverse Holofoil, or a pattern one (Ascended Heroes' energy symbol and balls). */
+const isReverse = (rarity: string): boolean =>
+  rarity === 'Reverse Holofoil' || rarity.endsWith(' Pattern')
+
 /**
- * A Pokémon draft's finish when it has settled which of a card's Normal (or Holofoil) and
- * Reverse Holofoil printings it is (the reverse check, applyReverseCheck): 'reverse' or 'plain'.
- * Null when it hasn't (still flagged) or the card has no such pair.
+ * A Pokémon draft's finish when it has settled which of a card's Normal (or Holofoil) and reverse
+ * holo printings it is (the reverse check, applyReverseCheck, or the pattern read, applyAscPattern):
+ * 'plain', or the reverse's own version, so a card's two pattern reverses are two finishes. Null
+ * when it hasn't (still flagged) or the card has no reverse.
  */
-export function finishOf(item: ScanDraft): 'reverse' | 'plain' | null {
+export function finishOf(item: ScanDraft): string | null {
   if (item.game !== 'pkm' || item.flag !== null || item.guess) return null
   const mine = item.options.filter((o) => o.cardId === item.cardId)
-  if (!mine.some((o) => o.rarity === 'Reverse Holofoil')) return null
-  if (item.rarity === 'Reverse Holofoil') return 'reverse'
+  if (!mine.some((o) => isReverse(o.rarity))) return null
+  if (item.rarity && isReverse(item.rarity)) return item.rarity
   return item.rarity === 'Normal' || item.rarity === 'Holofoil' ? 'plain' : null
 }
 

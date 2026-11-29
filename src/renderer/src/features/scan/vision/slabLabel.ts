@@ -1,5 +1,6 @@
 // The label of a graded slab, cut out for reading: the white block above the card in the case
-// carries the grader's grade, its word ("GEM MT", "NM") and the certification number.
+// (or the metal plate below it, on PCG's) carries the grader's grade, its word ("GEM MT", "NM")
+// and the certification number.
 import type { Mat } from '@techstark/opencv-js'
 import type { OcrBand } from '@shared/scan/types'
 import type { CV } from './cv'
@@ -14,19 +15,29 @@ const LABEL_BELOW = 0.04
 const BAND_W = 1000
 /** A card narrower than this in the frame has a label too small to read. */
 const MIN_CARD_PX = 140
+/**
+ * The share of an engraved plate's band kept as ink (inkOnly): its text is about this much of it.
+ * On a PCG silver plate the cert reads at 0.16; at 0.08 or 0.22 nothing does.
+ */
+const INK_SHARE = 0.16
 
 /**
  * The label above the card at quad (corners clockwise from top-left, the label above the top
  * edge: see slabQuad), around the window `labelV` it was found in, as a grayscale band straightened and scaled to BAND_W across, contrast
  * stretched. One perspective warp in OpenCV, the card's own perspective carried up to the label,
  * so it costs a millisecond or two a frame. Null when the card is too small in the frame or the
- * label runs off it.
+ * label runs off it. `turn` turns the band half a turn: a label printed below the card (PCG's)
+ * is found above the card turned upside down (slabQuad's `below`), so its text comes out upside
+ * down until turned back. `plate` (an engraved metal plate: slabQuad's `plate`) leaves only its
+ * darkest marks (inkOnly), the engraved text, for tesseract reads nothing through the pattern
+ * behind it.
  */
 export function slabLabelBand(
   cv: CV,
   frame: Mat,
   quad: Quad,
-  labelV: readonly [number, number]
+  labelV: readonly [number, number],
+  { turn = false, plate = false }: { turn?: boolean; plate?: boolean } = {}
 ): OcrBand | null {
   const p = quad
   const across: Point = [p[1][0] - p[0][0], p[1][1] - p[0][1]]
@@ -87,12 +98,33 @@ export function slabLabelBand(
     for (let i = 0, k = 0; i < out.length; i++, k += 4)
       out[i] = (77 * px[k] + 150 * px[k + 1] + 29 * px[k + 2]) >> 8
     stretch(out)
+    if (plate) inkOnly(out)
+    // Half a turn, for a label printed below the card: rows and columns both run backwards.
+    if (turn) out.reverse()
     return { width, height, data: out }
   } finally {
     from.delete()
     to.delete()
     warped.delete()
   }
+}
+
+/**
+ * An engraved plate's band as black text on white: its darkest INK_SHARE black, the rest white.
+ * On a silver plate the engraving is the darkest (with the black holder round the plate); the
+ * hieroglyph pattern round it is fainter. A band mostly dark (a gold plate, which mirrors the dark
+ * room) is taken as light marks on dark, and turned over first.
+ */
+function inkOnly(px: Uint8Array): void {
+  let sum = 0
+  for (const v of px) sum += v
+  if (sum < 128 * px.length) for (let i = 0; i < px.length; i++) px[i] = 255 - px[i]
+  const hist = new Array<number>(256).fill(0)
+  for (const v of px) hist[v]++
+  // The luma at the INK_SHARE percentile: it and darker are ink.
+  let cut = 0
+  for (let n = hist[0]; cut < 255 && n < INK_SHARE * px.length; n += hist[++cut]);
+  for (let i = 0; i < px.length; i++) px[i] = px[i] <= cut ? 0 : 255
 }
 
 /** Spreads the band's luma over 0-255, from its 2nd to its 98th percentile. */

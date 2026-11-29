@@ -1,8 +1,8 @@
 // Whether a card is in a graded slab (PSA, BGS, CGC...): a slab carries a white label block with
 // printed text above the card, inside a wider clear holder (TAG's label is clear instead, found by
-// its white frame: labelFrameAbove). A toploader or a magnetic case has no
-// label, so it reads as a bare card. Only the strips round the label are sampled, never the whole
-// frame, so it's cheap enough for every frame.
+// its white frame: labelFrameAbove; PCG's is an engraved metal plate below the card: plateBelow).
+// A toploader or a magnetic case has no label, so it reads as a bare card. Only the strips round
+// the label are sampled, never the whole frame, so it's cheap enough for every frame.
 import {
   SLAB_INK_DARKER_BY,
   SLAB_LABEL_MIN_BRIGHT,
@@ -13,6 +13,11 @@ import {
   SLAB_MIN_CONTRAST,
   SLAB_MIN_CONTRAST_ALL,
   SLAB_MIN_CONTRAST_SIDES,
+  SLAB_PLATE_GAP_V,
+  SLAB_PLATE_MAX_GAP_SHARE,
+  SLAB_PLATE_MIN_CONTRAST,
+  SLAB_PLATE_MIN_FLIPS,
+  SLAB_PLATE_MIN_PAPER_SHARE,
   SLAB_TEXT_MIN_FLIPS
 } from '@shared/scan/thresholds'
 import type { Mat } from '@techstark/opencv-js'
@@ -70,10 +75,14 @@ function flips(luma: number[], cols: number, ink: number): number {
  * window is tried at a few heights: a smaller card (Yu-Gi-Oh!'s) sits lower in the same case, its
  * label further above it.
  */
-function labelAbove(frame: Mat, p: Quad): readonly [number, number] | null {
+function labelAbove(
+  frame: Mat,
+  p: Quad,
+  rule: (m: LabelMeasure) => boolean = isPaperLabel
+): readonly [number, number] | null {
   for (const lift of SLAB_LABEL_LIFTS) {
     const v: readonly [number, number] = [SLAB_LABEL_V[0] - lift, SLAB_LABEL_V[1] - lift]
-    if (labelAt(frame, p, v)) return v
+    if (rule(labelMeasure(frame, p, v))) return v
   }
   return null
 }
@@ -89,6 +98,8 @@ export interface LabelMeasure {
   flips: number
   /** Paper's luma less the mean of left, right and above it (null where a side is off-frame). */
   contrast: number[] | null
+  /** The whole window's mean luma. */
+  luma: number
 }
 
 export function labelMeasure(frame: Mat, p: Quad, v: readonly [number, number]): LabelMeasure {
@@ -102,20 +113,19 @@ export function labelMeasure(frame: Mat, p: Quad, v: readonly [number, number]):
     sample(frame, p, [u1 + 0.08, u1 + 0.2, v0, v1], 3, ROWS),
     sample(frame, p, [u0, u1, v0 - 0.12, v0 - 0.04], COLS, 3)
   ]
+  const offFrame = around.some((s) => s.luma.length === 0)
   return {
     missed: label.missed / (COLS * ROWS),
     paperShare: label.luma.length ? paper.length / label.luma.length : 0,
     paperLuma,
     flips: paper.length ? flips(label.luma, COLS, paperLuma - SLAB_INK_DARKER_BY) : 0,
-    contrast: around.some((s) => s.luma.length === 0)
-      ? null
-      : around.map((s) => paperLuma - mean(s.luma))
+    contrast: offFrame ? null : around.map((s) => paperLuma - mean(s.luma)),
+    luma: label.luma.length ? mean(label.luma) : 0
   }
 }
 
-/** Whether the label block fills the window v (as SLAB_LABEL_V) above the card at p. */
-function labelAt(frame: Mat, p: Quad, v: readonly [number, number]): boolean {
-  const m = labelMeasure(frame, p, v)
+/** Whether a white paper label block fills the window measured (m). */
+function isPaperLabel(m: LabelMeasure): boolean {
   if (m.missed > 0.2) return false
   if (m.paperShare < SLAB_LABEL_MIN_PAPER_SHARE) return false
   if (m.flips < SLAB_TEXT_MIN_FLIPS) return false
@@ -128,6 +138,32 @@ function labelAt(frame: Mat, p: Quad, v: readonly [number, number]): boolean {
     contrast.every((c) => c > SLAB_MIN_CONTRAST_ALL) &&
     contrast.filter((c) => c >= SLAB_MIN_CONTRAST).length >= SLAB_MIN_CONTRAST_SIDES
   )
+}
+
+/**
+ * Where an engraved metal plate shows above the card at p (its [v0, v1], as labelAbove), as on a
+ * PCG "Metal Tags" slab, where it is below the card: p is then the card turned half a turn. Its
+ * text is cut into a busy pattern (hieroglyphs), and a gold plate reads mostly dark with bright
+ * engraving, so far less of it is paper-bright than a paper label is. It is told by its bright
+ * marks standing well clear of the holder round it, and by the holder's strip between it and the
+ * card being far darker than it (SLAB_PLATE_*): under an outline found round a card's art, the
+ * card's own text box runs on into that strip. Only looked for below a card whose art says which
+ * way up it is.
+ */
+function plateBelow(frame: Mat, p: Quad): readonly [number, number] | null {
+  let gap: number | undefined
+  return labelAbove(frame, p, (m) => {
+    if (m.missed > 0.2) return false
+    if (m.paperShare < SLAB_PLATE_MIN_PAPER_SHARE) return false
+    if (m.flips < SLAB_PLATE_MIN_FLIPS) return false
+    if (!m.contrast?.every((c) => c >= SLAB_PLATE_MIN_CONTRAST)) return false
+    // The strip between the card's edge and the nearest window, measured once.
+    if (gap === undefined) {
+      const strip = sample(frame, p, [...SLAB_LABEL_U, ...SLAB_PLATE_GAP_V], COLS, 3).luma
+      gap = strip.length ? mean(strip) : Infinity
+    }
+    return gap <= SLAB_PLATE_MAX_GAP_SHARE * m.luma
+  })
 }
 
 /**
@@ -147,30 +183,46 @@ export interface SlabFound {
   labelV: readonly [number, number]
   /** The grader the label's look gives away: TAG for a clear label found by its frame. */
   company?: 'TAG'
+  /**
+   * The label is below the card's printed bottom (art said which way up it is), as on PCG's
+   * slabs: quad is then the card turned half a turn, so the label's text is upside down above
+   * it (slabLabelBand turns it back).
+   */
+  below?: true
+  /** The label is an engraved metal plate (PCG's), found by plateBelow. */
+  plate?: true
 }
 
 /**
  * The card's corners turned so the slab's label is above its top edge (quad itself, or turned
  * half a turn), with where the label was found; null when the card isn't in a slab. A white paper
  * label is looked for both ways up; then a clear label's frame (TAG's), above the card's printed
- * top when `upsideDown` says which way up it is (art matching), else both ways.
+ * top when `upsideDown` says which way up it is (art matching), else both ways. When it does say,
+ * a label found under the card's printed bottom is printed below the card (`below`), and there an
+ * engraved metal plate (PCG's) counts too, looked for last.
  */
 export function slabQuad(
   frame: Mat,
   quad: Quad,
   upsideDown: boolean | null = null
 ): SlabFound | null {
-  const up = labelAbove(frame, quad)
-  if (up) return { quad, labelV: up }
   // The same card turned half a turn: its bottom edge is the top.
   const turned: Quad = [quad[2], quad[3], quad[0], quad[1]]
+  // The card's printed bottom edge as the top of a quad: a label above it is below the card.
+  const bottom = upsideDown === null ? null : upsideDown ? quad : turned
+  const found = (q: Quad, labelV: readonly [number, number]): SlabFound =>
+    q === bottom ? { quad: q, labelV, below: true } : { quad: q, labelV }
+  const up = labelAbove(frame, quad)
+  if (up) return found(quad, up)
   const down = labelAbove(frame, turned)
-  if (down) return { quad: turned, labelV: down }
+  if (down) return found(turned, down)
   for (const q of upsideDown === null ? [quad, turned] : [upsideDown ? turned : quad]) {
     const framed = labelFrameAbove(frame, q)
     if (framed) return { quad: q, labelV: framed, company: 'TAG' }
   }
-  return null
+  if (!bottom) return null
+  const plate = plateBelow(frame, bottom)
+  return plate ? { ...found(bottom, plate), plate: true } : null
 }
 
 // A TAG slab's label is clear plastic printed white, so it takes the colour of whatever is behind

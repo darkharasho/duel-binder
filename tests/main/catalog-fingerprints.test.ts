@@ -607,6 +607,45 @@ describe('buildFingerprints for Pokémon', () => {
     expect(urls).toEqual(['https://assets.tcgdex.net/en/sv03-045/low.jpg'])
   })
 
+  it('falls back to low.png when TCGdex has no low.jpg of a card', async () => {
+    // TCGdex 404s low.jpg for a few cards it serves as png (SVI 021 Smoliv, S9a 091).
+    const sourceId = 'en/sv01-021'
+    const cardId = pokemonId(sourceId)
+    work
+      .prepare(
+        `INSERT INTO cards (id, name, type, frame_type, race, "desc", updated_at, game)
+         VALUES (?, 'Smoliv', 'Pokemon', 'pokemon', '', '', '2026-01-01', 'pkm')`
+      )
+      .run(cardId)
+    work
+      .prepare("INSERT INTO card_images (image_id, card_id, sort_order, game) VALUES (?, ?, 0, 'pkm')")
+      .run(pokemonId(`${sourceId}#img`), cardId)
+    work
+      .prepare(`INSERT INTO pokemon_cards (card_id, category, source_id, image_url) VALUES (?, 'Pokemon', ?, ?)`)
+      .run(cardId, sourceId, 'https://assets.tcgdex.net/en/sv/sv01/021')
+    const img = decode(jpeg(false), { useTArray: true, formatAsRGBA: true })
+    const png = new PNG({ width: img.width, height: img.height })
+    png.data = Buffer.from(img.data)
+    const pngBytes = PNG.sync.write(png)
+    const urls: string[] = []
+    const out = await buildFingerprints({
+      work,
+      cachePath: join(dir, 'fingerprints-pkm.sqlite'),
+      fetch: (async (input: string | URL | Request) => {
+        urls.push(String(input))
+        return String(input).endsWith('/low.png')
+          ? new Response(pngBytes as BodyInit)
+          : new Response('Not found', { status: 404 })
+      }) as typeof fetch,
+      game: 'pkm'
+    })
+    expect(out).toMatchObject({ count: 1, fetched: 1, failed: 0 })
+    expect(urls).toEqual([
+      'https://assets.tcgdex.net/en/sv/sv01/021/low.jpg',
+      'https://assets.tcgdex.net/en/sv/sv01/021/low.png'
+    ])
+  })
+
   it('stands a landscape image upright, turned a quarter counter-clockwise', () => {
     // 3 wide, 2 tall: pixel values 1..6 row by row.
     const px = (v: number): number[] => [v, v, v, 255]
@@ -784,8 +823,9 @@ describe('buildFingerprints for Pokémon', () => {
       }) as typeof fetch,
       game: 'pkm'
     })
-    expect(asked).toHaveLength(1)
-    expect(asked[0]).toContain('/en/sv/sv03/125')
+    // low.jpg, then its low.png fallback: both the English card's.
+    expect(asked).toHaveLength(2)
+    for (const url of asked) expect(url).toContain('/en/sv/sv03/125')
     expect(out.count).toBe(0)
   })
 

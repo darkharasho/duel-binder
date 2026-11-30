@@ -100,15 +100,23 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 export { upright }
 
-/** Downloads and hashes one cropped art image; 429 and 5xx are retried, anything else rejects. */
+/**
+ * Downloads and hashes one cropped art image; 429 and 5xx are retried, a 404 moves on to
+ * `fallback` (once), anything else rejects.
+ */
 async function hashImage(
   fetchFn: typeof fetch,
   url: string,
   frameType: string,
-  profile?: ScanProfile
+  profile?: ScanProfile,
+  fallback?: string
 ): Promise<Uint32Array> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetchFn(url)
+    if (res.status === 404 && fallback) {
+      await res.body?.cancel()
+      return hashImage(fetchFn, fallback, frameType, profile)
+    }
     if (res.ok) {
       const bytes = new Uint8Array(await res.arrayBuffer())
       // Read by its bytes, not its URL: Bandai's One Piece art is PNG, and YGOPRODeck serves some
@@ -131,6 +139,13 @@ async function hashImage(
 export function pokemonImageUrl(base: string): string {
   return base.includes('tcgplayer-cdn') ? base : `${base}/low.jpg`
 }
+
+/**
+ * Where to look when a TCGdex low.jpg is missing: a few cards have only png and webp there
+ * (SVI 021 Smoliv, S9a 091 Hisuian Samurott VSTAR, 2026-11-29), so they never got a fingerprint.
+ */
+const pokemonPngFallback = (url: string): string | undefined =>
+  url.endsWith('/low.jpg') ? url.replace(/\/low\.jpg$/, '/low.png') : undefined
 
 /**
  * The token cards with a record within TOKEN_MIN_DISTANCE of a record of any other card, tokens
@@ -319,7 +334,8 @@ export async function buildFingerprints(opts: FingerprintOptions): Promise<Finge
         try {
           const url = pkm || op ? urls.get(id) : imageUrl('cropped', id)
           if (!url) throw new Error('no image URL')
-          const hash = await hashImage(fetchFn, url, frames.get(id)!, profile)
+          const fallback = pkm ? pokemonPngFallback(url) : undefined
+          const hash = await hashImage(fetchFn, url, frames.get(id)!, profile, fallback)
           insert.run(id, Buffer.from(hash.buffer, hash.byteOffset, hash.byteLength))
           putSrc?.run(id, url)
           fetched++

@@ -64,8 +64,10 @@ describe('phone build', () => {
     const html = text('index.html')
     expect(html).toContain('<link rel="manifest" href="/scan/manifest.webmanifest"')
     expect(html).toContain('name="apple-mobile-web-app-capable"')
+    // maximum-scale/user-scalable pin the app shell at scale 1 so a pinch can't leave the whole UI
+    // zoomed and panned; WKWebView honours both.
     expect(html).toContain(
-      'content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"'
+      'content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"'
     )
     expect(html).not.toMatch(/Content-Security-Policy/i)
     // The app's files are under /scan/, the service worker's scope (see vite.phone.config.ts).

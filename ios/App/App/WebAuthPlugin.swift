@@ -15,6 +15,19 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WebAuthPlugin())
         bridge?.registerPluginInstance(StreamPlugin())
     }
+
+    /// Pins the web view at scale 1. This is an app shell, not a document: a stray pinch otherwise
+    /// leaves the whole UI scaled and panned, with controls off the edge and no way back on a phone
+    /// that has no zoom-out affordance. The viewport meta (src/phone/index.html) asks for the same,
+    /// but WKWebView doesn't always honour it, so the gesture itself is turned off here too.
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        guard let scrollView = webView?.scrollView else { return }
+        scrollView.pinchGestureRecognizer?.isEnabled = false
+        scrollView.bouncesZoom = false
+        scrollView.minimumZoomScale = 1
+        scrollView.maximumZoomScale = 1
+    }
 }
 
 /// The app's sign-ins (src/phone/nativeSignIn.ts). A closed sheet rejects with the code CANCELLED.

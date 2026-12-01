@@ -2,9 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- maximum-scale/user-scalable pin the page at 1: this is an app shell, not a document, and a
+         stray pinch or double-tap otherwise leaves the whole UI scaled and panned with controls off
+         the edge and no obvious way back. WKWebView honours both (Safari ignores user-scalable, so
+         the web scanner at /scan/ can still be zoomed, which is what we want there). -->
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="theme-color" content="#111113" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

@@ -15,7 +15,7 @@ import { UnderlineTabs } from '@/components/UnderlineTabs'
 import { CardPanel } from '@/features/card/CardPanel'
 import { EntryValue, StaleBadge } from '@/features/collection/EntryValue'
 import { displayTotal } from '@/features/collection/displayTotal'
-import { gradedRankWorth, gradedTotals, gradeTitle, type GradedCopy } from '@shared/graded'
+import { gradedWorth, gradedTotals, gradeTitle, type GradedCopy } from '@shared/graded'
 import { SlabPrice } from '@/features/graded/GradedCopies'
 import { SlabArt } from '@/features/graded/SlabArt'
 import { api, queryKeys } from '@/lib/api'
@@ -254,7 +254,7 @@ export function MostValuable({
   // the raw card's price, and slabs with neither stay out.
   const top: ({ entry: EntryView } | { slab: GradedCopy })[] = [
     ...entries.map((entry) => ({ entry, worth: amountOf(entry) ?? 0 })),
-    ...slabs.map((slab) => ({ slab, worth: gradedRankWorth(slab) })).filter((s) => s.worth > 0)
+    ...slabs.map((slab) => ({ slab, worth: gradedWorth(slab) })).filter((s) => s.worth > 0)
   ].sort((a, b) => b.worth - a.worth)
   if (top.length === 0) return null
   return (

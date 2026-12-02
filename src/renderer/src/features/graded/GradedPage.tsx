@@ -133,7 +133,7 @@ export function GradedPage({
       >
         {friendHeader}
         {totals.unvalued > 0 && (
-          <p className="text-sm tabular-nums">{totals.unvalued} without a value or eBay price</p>
+          <p className="text-sm tabular-nums">{totals.unvalued} without a price</p>
         )}
         {slabs.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">

@@ -260,17 +260,17 @@ describe('GradedPage', () => {
     expect(screen.getByTitle(/median of 5 eBay listings of a PSA 10/)).toHaveTextContent(
       '$410.00 eBay'
     )
-    expect(screen.queryByText(/without a value/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/without a price/)).not.toBeInTheDocument()
   })
 
-  it('shows totals and sorts slabs by grade', async () => {
+  it('shows totals, raw price standing in for a graded one, and sorts slabs by grade', async () => {
     const user = userEvent.setup()
     renderWithProviders(<GradedPage />, {
       api: createMockApi({
         graded: {
           list: async () => [
-            slab('a', { grade: '8', value: 100, paid: 50 }),
-            slab('b', { grade: 'Authentic', value: null, paid: null }),
+            slab('a', { grade: '8', value: null, rawPrice: 100, paid: 50 }),
+            slab('b', { grade: 'Authentic', value: null, rawPrice: null, paid: null }),
             slab('c', { grade: '10', value: 900, paid: 300, card: card(2, 'Dark Magician') })
           ]
         }
@@ -278,7 +278,8 @@ describe('GradedPage', () => {
     })
     expect(await screen.findByText('$1,000.00')).toBeInTheDocument()
     expect(screen.getByText('$350.00')).toBeInTheDocument()
-    expect(screen.getByText('1 without a value or eBay price')).toBeInTheDocument()
+    // $900 entered + $100 raw; the slab with no price at all is counted apart.
+    expect(screen.getByText('1 without a price')).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: 'Grade' }))
     const names = screen

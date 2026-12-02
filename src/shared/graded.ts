@@ -176,22 +176,15 @@ export const gradeTitle = (g: Pick<GradedFields, 'company' | 'grade' | 'label'>)
   [g.company, g.grade, g.label].filter(Boolean).join(' ')
 
 /**
- * A slab's worth for totals: the value entered, else eBay's asking price for its grade, else
- * nothing (a raw price undersells a slab).
+ * A slab's worth, for totals and for ranking it among cards: the value entered, else eBay's asking
+ * price for its grade, else the raw card's price (at least what the card inside is worth).
  */
-export const gradedWorth = (g: Pick<GradedCopy, 'value' | 'market'>): number =>
-  g.value ?? g.market?.price ?? 0
-
-/**
- * A slab's worth for ranking it among cards (the dashboard's Most valuable): gradedWorth, else the
- * raw card's price, so a slab with no graded price still ranks at least where the raw card would.
- */
-export const gradedRankWorth = (g: Pick<GradedCopy, 'value' | 'market' | 'rawPrice'>): number =>
+export const gradedWorth = (g: Pick<GradedCopy, 'value' | 'market' | 'rawPrice'>): number =>
   g.value ?? g.market?.price ?? g.rawPrice ?? 0
 
 /**
- * Totals for a list of slabs: how many, their worth (gradedWorth), how many have neither a value
- * nor an eBay price, and what was paid.
+ * Totals for a list of slabs: how many, their worth (gradedWorth), how many have no price at all
+ * (no value, eBay price or raw price), and what was paid.
  */
 export function gradedTotals(slabs: GradedCopy[]): {
   count: number
@@ -202,7 +195,7 @@ export function gradedTotals(slabs: GradedCopy[]): {
   return {
     count: slabs.length,
     value: slabs.reduce((sum, s) => sum + gradedWorth(s), 0),
-    unvalued: slabs.filter((s) => s.value === null && !s.market).length,
+    unvalued: slabs.filter((s) => s.value === null && !s.market && s.rawPrice === null).length,
     paid: slabs.reduce((sum, s) => sum + (s.paid ?? 0), 0)
   }
 }

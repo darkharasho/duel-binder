@@ -200,7 +200,7 @@ describe('DashboardPage', () => {
     expect(within(unpriced).queryByText('—')).not.toBeInTheDocument()
   })
 
-  it('ranks priced slabs among the most valuable and opens them in their case', async () => {
+  it('ranks slabs among the most valuable, raw price as a fallback, and opens them in their case', async () => {
     const base = entry(3, 'Exodia the Forbidden One')
     const slab = (uid: string, patch: Partial<GradedCopy>): GradedCopy => ({
       uid,
@@ -229,7 +229,8 @@ describe('DashboardPage', () => {
         graded: {
           list: async () => [
             slab('a', { market: { price: 500, listings: 4, checkedAt: '2026-11-18T00:00:00Z' } }),
-            slab('b', { company: 'CGC', grade: '8' })
+            slab('b', { company: 'CGC', grade: '8' }),
+            slab('c', { company: 'BGS', grade: '9', rawPrice: null })
           ]
         }
       })
@@ -240,10 +241,12 @@ describe('DashboardPage', () => {
     const tile = await within(section).findByRole('button', {
       name: 'Exodia the Forbidden One, PSA 10'
     })
-    // Dearest first; the slab with no graded price stays out.
+    // Dearest first; a slab with no graded price ranks by its raw price; one with neither stays out.
     expect(within(section).getAllByRole('listitem')[0]).toContainElement(tile)
     expect(within(tile).getByText('$500.00')).toBeInTheDocument()
-    expect(within(section).queryByRole('button', { name: /CGC 8/ })).not.toBeInTheDocument()
+    const raw = within(section).getByRole('button', { name: /CGC 8/ })
+    expect(raw).toHaveTextContent('$15.00 raw')
+    expect(within(section).queryByRole('button', { name: /BGS 9/ })).not.toBeInTheDocument()
 
     await userEvent.click(tile)
     expect(await screen.findByText('eBay asking price · PSA 10')).toBeInTheDocument()

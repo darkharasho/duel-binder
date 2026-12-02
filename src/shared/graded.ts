@@ -183,6 +183,13 @@ export const gradedWorth = (g: Pick<GradedCopy, 'value' | 'market'>): number =>
   g.value ?? g.market?.price ?? 0
 
 /**
+ * A slab's worth for ranking it among cards (the dashboard's Most valuable): gradedWorth, else the
+ * raw card's price, so a slab with no graded price still ranks at least where the raw card would.
+ */
+export const gradedRankWorth = (g: Pick<GradedCopy, 'value' | 'market' | 'rawPrice'>): number =>
+  g.value ?? g.market?.price ?? g.rawPrice ?? 0
+
+/**
  * Totals for a list of slabs: how many, their worth (gradedWorth), how many have neither a value
  * nor an eBay price, and what was paid.
  */

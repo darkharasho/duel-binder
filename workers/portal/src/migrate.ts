@@ -1,3 +1,4 @@
+import { NEXT_SESSION_SEQ } from './scope'
 import {
   MIGRATIONS,
   SCHEMA_V19_SERVER,
@@ -1044,6 +1045,25 @@ CREATE TABLE scan_traces (id INTEGER PRIMARY KEY AUTOINCREMENT,
   files INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL, done_at TEXT);
 CREATE INDEX ix_scan_traces_user ON scan_traces(user_id, created_at);
+`
+  },
+  // Grand Master Rares were priced from the wrong eBay listings until the eBay Worker learned the
+  // "Grandmaster" and "GMR" spellings (#392). Their eBay prices are marked out of date, so the price
+  // refresh looks them up again; a lookup that finds nothing keeps the old price. One session card
+  // scanned before the fix is given its corrected price, as owners' sessions keep their first price.
+  {
+    name: 'server-56',
+    sql: `
+UPDATE intl_prices SET checked_at = '1970-01-01T00:00:00.000Z' WHERE printing_id IN (
+  SELECT id FROM card_printings WHERE game = 'ygo' AND language <> 'en' AND set_rarity = 'Grand Master Rare');
+UPDATE scan_sessions SET cards = (
+    SELECT json_group_array(CASE
+      WHEN json_extract(j.value, '$.pkey') = 'ja|91461780|Original Artwork Collection|YAC1-JP004|Grand Master Rare'
+        AND json_extract(j.value, '$.price') = 14.75
+      THEN json_set(j.value, '$.price', 21451.86) ELSE json(j.value) END)
+    FROM json_each(scan_sessions.cards) j),
+  seq = ${NEXT_SESSION_SEQ}
+  WHERE uid = 'ef8c7efa-4173-4bb0-8dc8-938c3cd28f2a';
 `
   }
 ]

@@ -22,11 +22,16 @@ export const RARITY_ALIASES = Object.freeze({
   Parallel: 'Normal Parallel Rare',
   UPR: 'Ultra Parallel Rare',
   GR: 'Gold Rare',
+  GMR: 'Grand Master Rare',
   NR: 'Normal Rare',
   // Spelled-out names, so a longer one swallows the short tokens inside it.
   'Quarter Century Secret Rare': 'Quarter Century Secret Rare',
   'Quarter Century Secret': 'Quarter Century Secret Rare',
   'Prismatic Secret Rare': 'Prismatic Secret Rare',
+  // Sellers write it as one word as often as two; never bare, for Grandmaster of the Six Samurai.
+  'Grand Master Rare': 'Grand Master Rare',
+  'Grandmaster Rare': 'Grand Master Rare',
+  'Starlight Rare': 'Starlight Rare',
   'Prismatic Secret': 'Prismatic Secret Rare',
   'Ultimate Rare': 'Ultimate Rare',
   "Collector's Rare": "Collector's Rare",

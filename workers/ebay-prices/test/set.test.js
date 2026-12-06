@@ -20,6 +20,18 @@ describe('parseListing', () => {
     })
   })
 
+  it('reads Grand Master Rare however sellers write it, never the bare card-name word', () => {
+    for (const t of [
+      'YAC1-JP004 GMR Serial',
+      'YAC1-JP004 Grandmaster Rare',
+      'YAC1-JP004 Grand Master Rare'
+    ])
+      expect(parseListing(t, 'YAC1-JP').rarity).toBe('Grand Master Rare')
+    expect(parseListing('Grandmaster of the Six Samurai SPRG-JP001 UR', 'SPRG-JP').rarity).toBe(
+      'Ultra Rare'
+    )
+  })
+
   it('prefers the longest rarity', () => {
     expect(parseListing('CORI-JP001 QCSE Quarter Century Secret', 'CORI-JP').rarity).toBe(
       'Quarter Century Secret Rare'

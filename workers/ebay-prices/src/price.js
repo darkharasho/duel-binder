@@ -83,8 +83,8 @@ export function namesOverframe(title) {
  * first, so "Starlight Road" or "Ghost Ogre" isn't read as a rarity.
  */
 export function namesBareRarity(title, rarity, name = '') {
-  let t = String(title).toLowerCase()
-  const n = String(name).toLowerCase()
+  let t = rarityText(title)
+  const n = rarityText(name)
   if (n) t = t.split(n).join(' ')
   const r = String(rarity).toLowerCase()
   return BARE_RARITY_WORDS.some(
@@ -92,10 +92,15 @@ export function namesBareRarity(title, rarity, name = '') {
   )
 }
 
+// Sellers write Grand Master Rare as "Grandmaster Rare" or "GMR" far more than the catalog's
+// "Grand Master Rare", so its search asks for any of them (eBay's "(a,b)" is either word).
+const GRAND_MASTER_QUERY = '(grandmaster,gmr,grand)'
+
 export function buildQuery({ code, name, set, rarity: asked, lang }) {
   // Sellers spell the tone too many ways to put it in the query; listings are sorted by it after.
   // An overframe goes without rarity words: sellers write "Extended Ultra", "Ext Art", "Overframe".
-  const rarity = isOverframe(asked) ? '' : untoned(asked)
+  const plain = isOverframe(asked) ? '' : untoned(asked)
+  const rarity = /^grand master rare$/i.test(plain) ? GRAND_MASTER_QUERY : plain
   const word = EBAY_WORDS[lang] ?? ''
   const parts = []
   if (code) {
@@ -119,6 +124,16 @@ const NOT_A_SINGLE_CARD =
 
 export function isSingleCard(title) {
   return !NOT_A_SINGLE_CARD.test(String(title))
+}
+
+/**
+ * A title in lower case with its rarity words as the catalog spells them: sellers write Grand
+ * Master Rare as one word ("Grandmaster Rare", "Grand-Master").
+ */
+export function rarityText(title) {
+  return String(title)
+    .toLowerCase()
+    .replace(/\bgrand\s*-?\s*master\b/g, 'grand master')
 }
 
 const RARITY_PHRASES = [
@@ -148,6 +163,7 @@ const RARITY_PHRASES = [
   'holographic rare',
   'quarter century secret rare',
   'prismatic secret rare',
+  'grand master rare',
   'starlight rare',
   'ghost rare',
   'ultimate rare',
@@ -166,7 +182,7 @@ const RARITY_PHRASES = [
 
 /** True when the title names a rarity the requested one doesn't contain (e.g. "Secret Rare" for a Common). */
 export function namesOtherRarity(title, rarity) {
-  const t = String(title).toLowerCase()
+  const t = rarityText(title)
   const r = String(rarity).toLowerCase()
   return RARITY_PHRASES.some((phrase) => t.includes(phrase) && !r.includes(phrase))
 }
@@ -184,7 +200,7 @@ function containsWords(phrase, part) {
 
 /** True when the title names a longer rarity that contains the requested one ("Quarter Century Secret Rare" for a Secret Rare). */
 export function namesLongerRarity(title, rarity) {
-  const t = String(title).toLowerCase()
+  const t = rarityText(title)
   const r = String(untoned(rarity)).toLowerCase()
   if (r === '') return false
   return RARITY_PHRASES.some(

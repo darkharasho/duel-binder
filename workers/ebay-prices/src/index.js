@@ -9,6 +9,7 @@ import {
   isOverframe,
   namesOverframe,
   namesBareRarity,
+  rarityText,
   askingPrice,
   buildGradedQuery,
   gradedTitleMatches,
@@ -65,7 +66,14 @@ export function resetTokenCache() {
 async function cacheKey(p) {
   // A one-rarity lookup keeps its v3 key, so those cached results stay good.
   // An overframe gets v5: its v3/v4 answers counted plain listings.
-  const v = isOverframe(p.rarity) ? 'v5' : p.rarities > 1 ? 'v4' : 'v3'
+  // A Grand Master Rare gets v6: before it, "Grandmaster" listings never counted.
+  const v = isOverframe(p.rarity)
+    ? 'v5'
+    : /grand master/i.test(p.rarity)
+      ? 'v6'
+      : p.rarities > 1
+        ? 'v4'
+        : 'v3'
   const fields = [v, p.code, p.name.toLowerCase(), p.set, p.rarity, p.lang]
   if (p.rarities > 1) fields.push(String(p.rarities))
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fields.join('|')))
@@ -154,7 +162,7 @@ function listingRarity(title, ref) {
 function namesAskedRarity(title, ref) {
   const asked = baseRarity(ref.rarity)
   if (asked === '') return true
-  return String(title).toLowerCase().includes(asked) || listingRarity(title, ref) === asked
+  return rarityText(title).includes(asked) || listingRarity(title, ref) === asked
 }
 
 function matchingPrices(items, ref, { otherRarities = true } = {}) {

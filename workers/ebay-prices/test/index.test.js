@@ -282,6 +282,32 @@ describe('GET /v1/price', () => {
     expect(await res.json()).toMatchObject({ price: 3, listingCount: 2, rarityFallback: false })
   })
 
+  it('prices a Grand Master Rare from "Grandmaster" and GMR listings, not the set\'s other rarities', async () => {
+    const mk = (title, value) => ({ title, price: { value, currency: 'USD' } })
+    const fetch = makeFetch([
+      json({
+        itemSummaries: [
+          mk(
+            'Blue-Eyes Ultimate Dragon YAC1-JP004 Grandmaster Rare Serial Yu-Gi-Oh Japanese',
+            '900'
+          ),
+          mk('Blue-Eyes Ultimate Dragon YAC1-JP004 GMR - OF Serialized', '1000'),
+          mk('PSA 10 Blue-Eyes Ultimate Dragon YAC1-JP004 Grandmaster Rare Serial JP', '3000'),
+          mk('Blue-Eyes Ultimate Dragon YAC1-JP004 PSER-OF JP', '60'),
+          mk('Blue-Eyes Ultimate Dragon YAC1-JP004 UR Japanese', '15'),
+          mk('Blue-Eyes Ultimate Dragon YAC1-JP004 Ultra Rare Overframe', '15')
+        ]
+      })
+    ])
+    vi.stubGlobal('fetch', fetch)
+    const url =
+      'https://w.test/v1/price?code=YAC1-JP004&name=Blue-Eyes%20Ultimate%20Dragon&set=Original%20Artwork%20Collection&rarity=Grand%20Master%20Rare&lang=ja&rarities=5'
+    const res = await worker.fetch(req(url), env)
+    expect(await res.json()).toMatchObject({ price: 950, listingCount: 2, rarityFallback: false })
+    const q = new URL(fetch.calls.find((c) => c.includes('item_summary'))).searchParams.get('q')
+    expect(q).toContain('(grandmaster,gmr,grand)')
+  })
+
   it('prices a Manga-Style tone from listings naming that tone, the query without the brackets', async () => {
     const mk = (title, value) => ({ title, price: { value, currency: 'USD' } })
     const listings = () =>
@@ -592,7 +618,9 @@ describe('GET /v1/pokemon-listings', () => {
   it('adds the language word for Traditional, whose codes are Japanese-style', async () => {
     const f = makeFetch([json({ itemSummaries: [] })])
     vi.stubGlobal('fetch', f)
-    await settle(worker.fetch(req('https://w.test/v1/pokemon-listings?codes=SV8aF&lang=zh-hant'), env))
+    await settle(
+      worker.fetch(req('https://w.test/v1/pokemon-listings?codes=SV8aF&lang=zh-hant'), env)
+    )
     expect(new URL(f.mock.calls.at(-1)[0]).searchParams.get('q')).toBe('SV8aF Chinese')
   })
 
@@ -655,11 +683,23 @@ describe('overframe prices', () => {
           mk('Blue-Eyes White Dragon, the White Phantom Beast MAMS-EN001 Ultra Rare 1st', '10'),
           mk('Blue-Eyes White Dragon, the White Phantom Beast Ultra Rare MAMS-EN001 NM', '11'),
           mk('Blue-Eyes White Dragon, the White Phantom Beast UR MAMS-EN001', '12'),
-          mk('Blue-Eyes White Dragon the White Phantom Beast MAMS-EN001 Overframe Extended Art', '150'),
-          mk('Blue-Eyes White Dragon, the White Phantom Beast (Extended) MAMS-EN001 Ultra LP', '130'),
+          mk(
+            'Blue-Eyes White Dragon the White Phantom Beast MAMS-EN001 Overframe Extended Art',
+            '150'
+          ),
+          mk(
+            'Blue-Eyes White Dragon, the White Phantom Beast (Extended) MAMS-EN001 Ultra LP',
+            '130'
+          ),
           mk('Konami Blue-Eyes White Dragon White Phantom Beast Ext Art MAMS-EN001', '140'),
-          mk('Blue-Eyes White Dragon, the White Phantom Beast (Extended) MAMS-EN001 Starlight', '1049'),
-          mk('Blue-Eyes White Dragon, the White Phantom Beast MAMS-EN001 Extended Art PSA 10', '400')
+          mk(
+            'Blue-Eyes White Dragon, the White Phantom Beast (Extended) MAMS-EN001 Starlight',
+            '1049'
+          ),
+          mk(
+            'Blue-Eyes White Dragon, the White Phantom Beast MAMS-EN001 Extended Art PSA 10',
+            '400'
+          )
         ]
       })
     ])

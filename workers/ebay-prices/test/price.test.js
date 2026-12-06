@@ -10,7 +10,8 @@ import {
   matchesTone,
   isOverframe,
   namesOverframe,
-  namesBareRarity
+  namesBareRarity,
+  rarityText
 } from '../src/price.js'
 
 describe('buildQuery', () => {
@@ -263,6 +264,36 @@ describe('overframes', () => {
     expect(namesBareRarity('Blue-Eyes MAMS-EN001 Extended Ultra', r, 'Blue-Eyes')).toBe(false)
     expect(namesBareRarity('X Starlight Rare Overframe', 'Starlight Rare (Overframe)', 'X')).toBe(
       false
+    )
+  })
+})
+
+describe('Grand Master Rare spellings', () => {
+  it('reads "Grandmaster" as the catalog\'s two words', () => {
+    expect(rarityText('YAC1-JP004 Grandmaster Rare')).toBe('yac1-jp004 grand master rare')
+    expect(rarityText('YAC1-JP004 Grand-Master Rare')).toBe('yac1-jp004 grand master rare')
+  })
+
+  it('keeps a Grandmaster listing for a Grand Master Rare and drops it for other rarities', () => {
+    expect(namesOtherRarity('YAC1-JP004 Grandmaster Rare', 'Grand Master Rare')).toBe(false)
+    expect(namesOtherRarity('YAC1-JP004 Grandmaster Rare', 'Ultra Rare')).toBe(true)
+    expect(namesOtherRarity('MAMS-EN001 Grand Master Rare', 'Starlight Rare')).toBe(true)
+    expect(namesBareRarity('MAMS-EN001 Grandmaster Rare', 'Ultra Rare (Overframe)')).toBe(true)
+  })
+
+  it('never reads the Six Samurai card name as the rarity', () => {
+    expect(
+      namesBareRarity(
+        'Grandmaster of the Six Samurai Ultra Rare',
+        'Ultra Rare',
+        'Grandmaster of the Six Samurai'
+      )
+    ).toBe(false)
+  })
+
+  it('asks eBay for every spelling', () => {
+    expect(buildQuery({ code: 'YAC1-JP004', rarity: 'Grand Master Rare', lang: 'ja' })).toBe(
+      '"YAC1-JP004" (grandmaster,gmr,grand)'
     )
   })
 })

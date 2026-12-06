@@ -1055,7 +1055,7 @@ CREATE INDEX ix_scan_traces_user ON scan_traces(user_id, created_at);
     name: 'server-56',
     sql: `
 UPDATE intl_prices SET checked_at = '1970-01-01T00:00:00.000Z' WHERE printing_id IN (
-  SELECT id FROM card_printings WHERE game = 'ygo' AND language <> 'en' AND set_rarity = 'Grand Master Rare');
+  SELECT id FROM card_printings WHERE language <> 'en' AND set_rarity = 'Grand Master Rare');
 UPDATE scan_sessions SET cards = (
     SELECT json_group_array(CASE
       WHEN json_extract(j.value, '$.pkey') = 'ja|91461780|Original Artwork Collection|YAC1-JP004|Grand Master Rare'

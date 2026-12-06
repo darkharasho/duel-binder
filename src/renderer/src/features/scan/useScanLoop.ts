@@ -132,6 +132,12 @@ export interface ScanLoopOptions {
   /** Magic only: the session's finish lock; 'auto' when left out. */
   finishLock?: FinishLock
   /**
+   * The "All slabs" switch: cards count as graded slabs only while it's on. A slab the scanner
+   * sees on its own isn't one until then (too many raw cards looked like slabs), though what it
+   * saw still finds the label to read.
+   */
+  assumeSlab?: boolean
+  /**
    * Pokémon only: the language live frames take every card to be in, so its art alone is searched
    * and no frame waits on reading its language. A photo still reads it, this being its fallback.
    */
@@ -494,9 +500,6 @@ export function useScanLoop(opts: ScanLoopOptions): ScanLoop {
     // cut, for the slab counted next.
     slabAskedAt: -Infinity,
     slabBand: null as { band: OcrBand; at: number } | null,
-    // When each artwork was last seen in a slab: a slab's label is told on some frames and not
-    // others (glare, a thumb), so a card counted on a frame that missed it is still one.
-    slabArt: new Map<number, number>(),
     /** When each card's art was last seen in a TAG slab (its clear label's frame), by imageId. */
     slabTag: new Map<number, number>(),
     shown: null as number | null,
@@ -807,9 +810,12 @@ export function useScanLoop(opts: ScanLoopOptions): ScanLoop {
       slabBand?: OcrBand
     ): void => {
       endRead()
-      // Its art seen in a slab lately: a slab, though this frame missed the label.
-      const seenInSlab = performance.now() - (l.slabArt.get(draft.imageId) ?? -Infinity)
-      if (!draft.slab && seenInSlab < SLAB_SEEN_MS) draft = { ...draft, slab: true }
+      // A slab only by the "All slabs" switch: what the scanner sees only says where its label is.
+      if (o.assumeSlab === true) draft = { ...draft, slab: true }
+      else if (draft.slab) {
+        const { slab: _seen, ...raw } = draft
+        draft = raw
+      }
       // Its art seen lately in a clear label's frame: a TAG slab, said before its label is read.
       const seenInTag = performance.now() - (l.slabTag.get(draft.imageId) ?? -Infinity)
       const company = draft.slab && seenInTag < SLAB_SEEN_MS ? ('TAG' as const) : undefined
@@ -1211,8 +1217,6 @@ export function useScanLoop(opts: ScanLoopOptions): ScanLoop {
           .then(
             (raw) => {
               analyzed = performance.now()
-              // A frame with a card and no slab: the label kept was another card's.
-              if (raw.slab && raw.art[0]) l.slabArt.set(raw.art[0].imageId, analyzed)
               if (raw.slabCompany === 'TAG' && raw.art[0])
                 l.slabTag.set(raw.art[0].imageId, analyzed)
               if (raw.slabBand) l.slabBand = { band: raw.slabBand, at: analyzed }

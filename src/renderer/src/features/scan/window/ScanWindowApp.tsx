@@ -144,6 +144,7 @@ function Scanner({
     setPrintings,
     defaultRarity: settings.defaultRarity,
     finishLock: settings.finishLock,
+    assumeSlab: settings.assumeSlab === true,
     language: game === 'pkm' ? liveLanguage(settings) : null,
     filterLanguage: game === 'pkm' ? null : printedLanguage(filter),
     tiltModels,

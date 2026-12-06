@@ -4,7 +4,7 @@ import { useScanHub } from './ScanHub'
 
 /**
  * The scan page's "All slabs" switch: every card counted while it's on is taken as a graded slab
- * (held out of Add, for the graded-copy form), for slabs the scanner doesn't see as one.
+ * (held out of Add, for the graded-copy form). It's the only way a card counts as a slab.
  */
 export function AssumeSlabToggle(): React.JSX.Element {
   const { settings, setSettings } = useScanHub()
@@ -17,7 +17,7 @@ export function AssumeSlabToggle(): React.JSX.Element {
       title={
         on
           ? 'Every card scanned counts as a graded slab'
-          : 'Cards count as slabs only when the scanner sees a slab'
+          : 'Cards count as raw cards; turn on to scan slabs'
       }
       onClick={() => setSettings({ assumeSlab: !on })}
     >

@@ -282,11 +282,10 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
 
   const count = useCallback(
     (scanned: ScanDraft): string => {
-      // "Assume slab": every card counted is a slab, seen as one or not.
-      const draft =
-        settingsRef.current.assumeSlab && !scanned.slab
-          ? { ...scanned, slab: true as const }
-          : scanned
+      // A slab only while "All slabs" is on: the scanner's own slab sightings were too often
+      // raw cards (One Piece most of all), so a card is never one by itself.
+      const { slab: _seen, ...raw } = scanned
+      const draft = settingsRef.current.assumeSlab ? { ...raw, slab: true as const } : raw
       const key = add(draft)
       setFresh(key)
       clearTimeout(highlightTimer.current)

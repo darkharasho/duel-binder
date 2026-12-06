@@ -45,7 +45,11 @@ const run = (ms = 0): Promise<void> =>
     await vi.advanceTimersByTimeAsync(ms)
   })
 
-function mount(slab: boolean): {
+// `assumeSlab` is the "All slabs" switch, on for a slab unless said otherwise.
+function mount(
+  slab: boolean,
+  assumeSlab = slab
+): {
   onDraft: ReturnType<typeof vi.fn>
   onSlabRead: ReturnType<typeof vi.fn>
   engine: ReturnType<typeof fakeEngine>
@@ -63,6 +67,7 @@ function mount(slab: boolean): {
       setKey: 'any',
       setPrintings: null,
       defaultRarity: null,
+      assumeSlab,
       onDraft,
       onSlabRead
     })
@@ -118,6 +123,16 @@ describe('reading a counted slab’s label', () => {
     const { onDraft, onSlabRead } = mount(false)
     await run(5000)
     expect(onDraft).toHaveBeenCalledTimes(1)
+    expect(window.api.scan.readText).not.toHaveBeenCalledWith([band], 'eng')
+    expect(onSlabRead).not.toHaveBeenCalled()
+  })
+
+  it('counts a slab the scanner sees as a raw card while All slabs is off', async () => {
+    state.outcome = { kind: 'recognized', item: draft(true) }
+    const { onDraft, onSlabRead } = mount(true, false)
+    await run(5000)
+    expect(onDraft).toHaveBeenCalledTimes(1)
+    expect(onDraft.mock.calls[0][0]).not.toHaveProperty('slab')
     expect(window.api.scan.readText).not.toHaveBeenCalledWith([band], 'eng')
     expect(onSlabRead).not.toHaveBeenCalled()
   })

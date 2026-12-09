@@ -13,6 +13,7 @@ import type {
 import { byGame, gameOfId, mtgImageId, type GameId } from '../../shared/games'
 import { MAGIC_LANGUAGE_COUNT, magicNameSearchKey } from '../../shared/games/magic'
 import { opPrintingImageId } from '../../shared/games/onePiece'
+import { rushPrintingImageId } from '../../shared/games/rush'
 import { isLanguage, LANGUAGES } from '../../shared/languages'
 import { setPrice } from './priceRule'
 import { shownPrinting } from './shownPrinting'
@@ -203,6 +204,7 @@ export function printingArtImageId(
   const game = gameOfId(row.card_id)
   if (game === 'op') return opPrintingImageId(row.language, row.set_rarity_code ?? '')
   if (game === 'mtg') return row.set_rarity_code ? mtgImageId(row.set_rarity_code) : null
+  if (game === 'rush') return row.set_rarity_code ? rushPrintingImageId(row.set_rarity_code) : null
   return null
 }
 

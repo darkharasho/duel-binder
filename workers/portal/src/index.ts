@@ -6,7 +6,6 @@ import {
 } from '../../../src/main/yugipedia/artResolver'
 import { createTcgplayerLookup } from '../../../src/main/tcgplayer/catalog'
 import { createYugipediaClient } from '../../../src/main/yugipedia/client'
-import { TOKEN_ID_MIN } from '../../../src/shared/games/ids'
 import { handle, type Env } from './app'
 import { withAppCors } from './appCors'
 import { bindingSender } from './emailSend'
@@ -123,10 +122,8 @@ export class Store extends DurableObject<WorkerEnv> {
       anonImageQuota: this.anonImageQuota,
       anonMisses: this.anonMisses,
       printingArt: this.printingArt,
-      tokenArt: async (imageId) => {
-        const pageId = imageId - TOKEN_ID_MIN
-        return (await this.yugipedia.imageUrlsByPageId([pageId])).get(pageId) ?? null
-      },
+      yugipediaArt: async (filePageId) =>
+        (await this.yugipedia.imageUrlsByPageId([filePageId])).get(filePageId) ?? null,
       prices: this.prices,
       env: this.env,
       email: this.env.EMAIL ? bindingSender(this.env.EMAIL) : undefined,

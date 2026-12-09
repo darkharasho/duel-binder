@@ -18,7 +18,14 @@ import {
   MTG_SYMBOL_KEY_PREFIX,
   type ImageSize
 } from '../../../src/shared/imageSources'
-import { gameOfId, isTokenId, mtgBackImageId, mtgImageId } from '../../../src/shared/games/ids'
+import {
+  gameOfId,
+  isTokenId,
+  mtgBackImageId,
+  mtgImageId,
+  RUSH_ID_MIN,
+  TOKEN_ID_MIN
+} from '../../../src/shared/games/ids'
 import { POKEDEX_SIZE } from '../../../src/shared/pokedex'
 import { uprightJpeg } from '../../../src/shared/upright'
 import { findPokemonSetArtUrl, findSetImageUrl } from '../../../src/main/repo/sets'
@@ -484,6 +491,23 @@ function artTwins(
   return rows.filter((r) => printingVariant(r).variant?.trim().toLowerCase() === variant)
 }
 
+/** A Yugipedia file's art (a token's or a Rush card's): one stored original, fetched once, whatever the size. */
+function yugipediaTarget(deps: AppDeps, kind: ImageSize, n: number, filePageId: number): Target {
+  return {
+    key: cardArtKey(kind, n),
+    cache: CARD_CACHE,
+    anonymous: true,
+    meterFirst: true,
+    source: async () => {
+      const art = deps.yugipediaArt?.(filePageId).catch(() => null)
+      const url = art ? await withTimeout(art, IMAGE_TIMEOUT_MS) : null
+      return url?.startsWith(YUGIPEDIA_IMAGE_PREFIX)
+        ? { url, headers: { 'User-Agent': USER_AGENT } }
+        : null
+    }
+  }
+}
+
 /** Where a request's artwork comes from and how long browsers may keep it; null when the path names nothing servable. */
 function resolve(deps: AppDeps, path: string): Target | null {
   const [kind, id, ...rest] = path.split('/')
@@ -503,14 +527,10 @@ function resolve(deps: AppDeps, path: string): Target | null {
     if (!Number.isSafeInteger(n) || n <= 0) return null
     const game = gameOfId(n)
     if (game === 'rush') {
-      // rush: Yugipedia source in step 2. Until then only what is already in R2 is served, and an
-      // id never falls through to YGOPRODeck's imageUrl().
-      return {
-        key: cardArtKey(kind, n),
-        source: async () => null,
-        cache: CARD_CACHE,
-        anonymous: true
-      }
+      // An image the catalog has no row for is never fetched. The id names its Yugipedia file; as
+      // for a token, there is one size (the original), so every size is one stored image.
+      if (!deps.db.prepare('SELECT 1 FROM rush_images WHERE image_id = ?').get(n)) return null
+      return yugipediaTarget(deps, kind, n, n - RUSH_ID_MIN)
     }
     if (game === 'op') {
       const row = deps.db
@@ -599,19 +619,7 @@ function resolve(deps: AppDeps, path: string): Target | null {
     if (isTokenId(n)) {
       // The id names its Yugipedia file. There is one size of it, the original (Yugipedia makes no
       // crops, nor thumbnails for others), so every size is one stored image and one fetch.
-      return {
-        key: cardArtKey(kind, n),
-        cache: CARD_CACHE,
-        anonymous: true,
-        meterFirst: true,
-        source: async () => {
-          const art = deps.tokenArt?.(n).catch(() => null)
-          const url = art ? await withTimeout(art, IMAGE_TIMEOUT_MS) : null
-          return url?.startsWith(YUGIPEDIA_IMAGE_PREFIX)
-            ? { url, headers: { 'User-Agent': USER_AGENT } }
-            : null
-        }
-      }
+      return yugipediaTarget(deps, kind, n, n - TOKEN_ID_MIN)
     }
     return {
       key: cardArtKey(kind satisfies ImageSize, n),

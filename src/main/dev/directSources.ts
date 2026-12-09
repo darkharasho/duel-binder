@@ -61,7 +61,7 @@ export function directImageSources(opts: {
       }
       // mtg: Scryfall source in step 2
       if (game === 'mtg') return null
-      // rush: Yugipedia source in step 2
+      // rush: Yugipedia art needs a file-page lookup (async); dev builds have none
       if (game === 'rush') return null
       if (game === 'ygo') return { url: imageUrl(size, id) }
       const row = opts.db

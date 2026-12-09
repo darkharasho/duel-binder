@@ -46,11 +46,11 @@ describe('token card art', () => {
   let db: Database.Database
   let upstream: ReturnType<typeof vi.fn>
   let deps: AppDeps
-  const tokenArt = vi.fn(async (): Promise<string | null> => `${YP}a/ab/Token.png`)
+  const yugipediaArt = vi.fn(async (): Promise<string | null> => `${YP}a/ab/Token.png`)
 
   beforeEach(async () => {
     db = await seededServerDb()
-    tokenArt.mockClear()
+    yugipediaArt.mockClear()
     upstream = vi.fn(async () => imageResponse())
     const card = tokenId(1)
     db.prepare(
@@ -66,7 +66,7 @@ describe('token card art', () => {
       assets: { fetch: async () => new Response('nope', { status: 404 }) },
       images: memoryBucket(),
       printingArt: { url: vi.fn(async () => null) },
-      tokenArt,
+      yugipediaArt,
       prices: noPrices,
       env: {
         PUBLIC_URL: BASE,
@@ -92,7 +92,7 @@ describe('token card art', () => {
     expect((await get(`full/${image}`)).status).toBe(200)
     // Fetched from img: ms, the host kept in stored URLs, only redirects there now.
     expect(upstream.mock.calls[0][0]).toBe('https://img.yugipedia.com/a/ab/Token.png')
-    expect(tokenArt).toHaveBeenCalledWith(image)
+    expect(yugipediaArt).toHaveBeenCalledWith(777)
   })
 
   describe('art over the size limit', () => {
@@ -122,7 +122,7 @@ describe('token card art', () => {
       expect((await signedIn(`full/${image}`)).status).toBe(404)
       expect((await signedIn(`full/${image}`)).status).toBe(404) // not 429: the quota of 1 is spent
       expect((await signedIn(`small/${image}`)).status).toBe(404) // one image for all sizes
-      expect(tokenArt).toHaveBeenCalledTimes(1)
+      expect(yugipediaArt).toHaveBeenCalledTimes(1)
       expect(upstream).toHaveBeenCalledTimes(1)
     })
 
@@ -172,19 +172,19 @@ describe('token card art', () => {
 
   test('is stored once, so no size asks Yugipedia again', async () => {
     await get(`small/${image}`)
-    tokenArt.mockClear()
+    yugipediaArt.mockClear()
     upstream.mockClear()
     expect((await get(`full/${image}`)).status).toBe(200)
     expect((await get(`cropped/${image}`)).status).toBe(200)
-    expect(tokenArt).not.toHaveBeenCalled()
+    expect(yugipediaArt).not.toHaveBeenCalled()
     expect(upstream).not.toHaveBeenCalled()
   })
 
   test('404s for an id the catalog lacks, a foreign host, and a failed lookup', async () => {
     expect((await get(`full/${tokenId(778)}`)).status).toBe(404)
-    tokenArt.mockResolvedValueOnce('https://evil.test/x.png')
+    yugipediaArt.mockResolvedValueOnce('https://evil.test/x.png')
     expect((await get(`full/${image}`)).status).toBe(404)
-    tokenArt.mockRejectedValueOnce(new Error('down'))
+    yugipediaArt.mockRejectedValueOnce(new Error('down'))
     expect((await get(`small/${image}`)).status).toBe(404)
     expect(upstream).not.toHaveBeenCalled()
   })
@@ -1530,9 +1530,7 @@ describe('mtg art', () => {
     it('a back image id fetches the back face and stores under its own id', async () => {
       db.prepare('UPDATE mtg_images SET back_image_id = ? WHERE image_id = ?').run(backId, ids[0])
       expect((await get(`small/${backId}`)).status).toBe(200)
-      expect(upstream.mock.calls[0][0]).toBe(
-        `https://cards.scryfall.io/small/back/6/e/${SCRY}.jpg`
-      )
+      expect(upstream.mock.calls[0][0]).toBe(`https://cards.scryfall.io/small/back/6/e/${SCRY}.jpg`)
       expect(bucket.store.has(`card/thumb/${backId}`)).toBe(true)
       expect((await get(`full/${backId}`)).status).toBe(200)
       expect(upstream.mock.calls[1][0]).toBe(`https://cards.scryfall.io/large/back/6/e/${SCRY}.jpg`)
@@ -1575,7 +1573,9 @@ describe('mtg art', () => {
       const own = await get(`small/${ids[0]}`)
       expect(own.status).toBe(200)
       expect(own.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
-      expect(upstream.mock.calls[2][0]).toBe(`https://cards.scryfall.io/small/front/6/e/${SCRY}.jpg`)
+      expect(upstream.mock.calls[2][0]).toBe(
+        `https://cards.scryfall.io/small/front/6/e/${SCRY}.jpg`
+      )
       expect(bucket.store.has(`card/thumb/${ids[0]}`)).toBe(true)
     })
 
@@ -1730,14 +1730,29 @@ describe('rush art', () => {
       deps
     )
 
-  it('an R2 miss answers 404 and never fetches upstream', async () => {
-    for (const size of ['small', 'full', 'cropped']) {
-      expect((await get(`${size}/${ids[0]}`)).status).toBe(404)
-    }
+  it('fetches a catalogued image from Yugipedia once and stores it as card/full', async () => {
+    const yugipediaArt = vi.fn(async () => 'https://ms.yugipedia.com/a/ab/Rush.png')
+    deps.yugipediaArt = yugipediaArt
+    expect((await get(`small/${ids[0]}`)).status).toBe(200)
+    expect(yugipediaArt).toHaveBeenCalledWith(2001)
+    expect(upstream).toHaveBeenCalledTimes(1)
+    expect(upstream.mock.calls[0][0]).toBe('https://img.yugipedia.com/a/ab/Rush.png')
+    expect(await bucket.get(`card/full/${ids[0]}`)).not.toBeNull()
+    // Every size is the same stored image: no second fetch.
+    expect((await get(`full/${ids[0]}`)).status).toBe(200)
+    expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers 404 when Yugipedia has no URL, or one that is not its own', async () => {
+    deps.yugipediaArt = vi.fn(async () => null)
+    expect((await get(`small/${ids[0]}`)).status).toBe(404)
+    deps.yugipediaArt = vi.fn(async () => 'https://evil.test/x.png')
+    expect((await get(`small/${ids[1]}`)).status).toBe(404)
     expect(upstream).not.toHaveBeenCalled()
   })
 
   it('an id the catalog does not have also answers 404 without fetching', async () => {
+    deps.yugipediaArt = vi.fn(async () => 'https://ms.yugipedia.com/a/ab/Rush.png')
     expect((await get(`small/${rushId(9999)}`)).status).toBe(404)
     expect(upstream).not.toHaveBeenCalled()
   })

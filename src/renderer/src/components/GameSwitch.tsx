@@ -150,13 +150,18 @@ export function GameSegments(): React.JSX.Element {
   const { available } = useGame()
   const { game, loading } = useShownGame()
   const choose = useSwitch()
-  // Four names need the stacked layout to fit a 320 px phone; fewer keep the single row.
+  // Four or more names stack the dot over the name; they no longer all fit a 320 px phone, so the
+  // row scrolls sideways rather than cut a name. Fewer keep the single row.
   const stacked = available.length > 3
   return (
     <div
       role="radiogroup"
       aria-label="Game"
-      className="grid auto-cols-fr grid-flow-col gap-1"
+      className={cn(
+        stacked
+          ? 'flex gap-1 overflow-x-auto [scrollbar-width:none]'
+          : 'grid auto-cols-fr grid-flow-col gap-1'
+      )}
     >
       {available.map((g) => (
         <button
@@ -168,14 +173,14 @@ export function GameSegments(): React.JSX.Element {
           onClick={() => choose(g)}
           className={cn(
             stacked
-              ? // Dot over name; a longer name is cut, not wrapped.
-                'flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-full px-1 text-[12px] font-semibold transition-colors'
+              ? // Dot over name; the row scrolls, so a name is never cut or wrapped.
+                'flex h-12 flex-1 shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-semibold transition-colors'
               : 'flex h-10 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors',
             g === game ? 'bg-chip-on text-chip-on-ink' : 'bg-chip'
           )}
         >
           <GameMark game={g} loading={loading && g === game} />
-          {stacked ? <span className="max-w-full truncate">{GAMES[g].name}</span> : GAMES[g].name}
+          {GAMES[g].name}
         </button>
       ))}
     </div>

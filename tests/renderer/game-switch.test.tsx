@@ -144,7 +144,7 @@ describe('desktop game switch', () => {
     expect(api.games.setActive).toHaveBeenCalledWith('mtg')
   })
 
-  it('four phone segments, only the active one checked, labels that truncate', async () => {
+  it('four phone segments, only the active one checked, names kept whole', async () => {
     renderWithProviders(
       <GameProvider>
         <GameSegments />
@@ -164,9 +164,57 @@ describe('desktop game switch', () => {
     )
     expect(radios[3]).toHaveTextContent('Magic')
     for (const r of radios) {
-      expect(r).toHaveClass('h-12', 'flex-col')
-      expect(r.querySelector('.truncate')).not.toBeNull()
+      expect(r).toHaveClass('h-12', 'flex-col', 'shrink-0', 'whitespace-nowrap')
+      expect(r.querySelector('.truncate')).toBeNull()
     }
+  })
+
+  it('five games in the sidebar menu, Rush Duel among them', async () => {
+    const api = desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'])
+    await renderDesktop(api)
+    await userEvent.click(await screen.findByRole('button', { name: /switch game/i }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(5)
+    await userEvent.click(within(menu).getByRole('menuitemradio', { name: /Rush Duel/ }))
+    expect(api.games.setActive).toHaveBeenCalledWith('rush')
+  })
+
+  it('five phone segments, only the active one checked, names kept whole', async () => {
+    renderWithProviders(
+      <GameProvider>
+        <GameSegments />
+      </GameProvider>,
+      { api: desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'], 'rush') }
+    )
+    const group = await screen.findByRole('radiogroup', { name: 'Game' })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios).toHaveLength(5)
+    await waitFor(() =>
+      expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual([
+        'false',
+        'false',
+        'false',
+        'false',
+        'true'
+      ])
+    )
+    expect(radios[4]).toHaveTextContent('Rush Duel')
+    for (const r of radios) {
+      expect(r).toHaveClass('h-12', 'flex-col', 'shrink-0', 'whitespace-nowrap')
+      expect(r.querySelector('.truncate')).toBeNull()
+    }
+  })
+
+  it('Rush Duel hides Scan and the Pokédex', async () => {
+    await renderDesktop(desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'], 'rush'))
+    expect(await screen.findByRole('button', { name: /switch game/i })).toHaveTextContent(
+      'Rush Duel'
+    )
+    expect(navNames()).not.toContain('Scan')
+    expect(navNames()).not.toContain('Pokédex')
+    expect(pageInGame('scan', GAMES.rush)).toBe(false)
+    expect(pageInGame('pokedex', GAMES.rush)).toBe(false)
+    expect(pageInGame('sets', GAMES.rush)).toBe(true)
   })
 
   it('Magic shows Scan and hides the Pokédex', async () => {

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type Database from 'better-sqlite3'
-import { mtgBackImageId, mtgImageId, onePieceImageId, tokenId } from '../../src/shared/games/ids'
+import { mtgBackImageId, mtgImageId, onePieceImageId, rushId, tokenId } from '../../src/shared/games/ids'
 import {
   BULBAGARDEN_IMAGE_PREFIX,
   HAND_ART_PREFIX,
@@ -25,6 +25,7 @@ import {
   edgeImage
 } from '../../workers/portal/src/images'
 import { seedMagic } from '../fixtures/magic'
+import { seedRush } from '../fixtures/rush'
 import { seedOnePiece } from '../fixtures/onePiece'
 import { addUser, memoryBucket, noPrices, seededServerDb } from './helpers'
 
@@ -1682,5 +1683,68 @@ describe('mtg art', () => {
       expect((await missing('ms-dsk-1')).status).toBe(400)
       expect((await missing(Array.from({ length: 101 }, (_, i) => `ms-x-${i}`))).status).toBe(400)
     })
+  })
+})
+
+describe('rush art', () => {
+  let db: Database.Database
+  let upstream: ReturnType<typeof vi.fn>
+  let deps: AppDeps
+  let bucket: ReturnType<typeof memoryBucket>
+  let ids: number[]
+
+  beforeEach(async () => {
+    db = await seededServerDb()
+    ;({ imageIds: ids } = seedRush(db))
+    bucket = memoryBucket()
+    upstream = vi.fn(async () => imageResponse())
+    deps = {
+      db,
+      assets: { fetch: async () => new Response('nope', { status: 404 }) },
+      images: bucket,
+      printingArt: { url: async () => null },
+      prices: noPrices,
+      env: {
+        PUBLIC_URL: BASE,
+        SITE_URL: 'https://site.test',
+        DISCORD_CLIENT_ID: 'c',
+        DISCORD_CLIENT_SECRET: 's',
+        ADMIN_TOKEN: 'a',
+        PRICE_WORKER_URL: 'https://prices.test'
+      },
+      now: () => new Date('2026-12-08T12:00:00.000Z'),
+      fetch: upstream as unknown as typeof fetch
+    }
+  })
+  afterEach(() => db.close())
+
+  const get = (path: string): Promise<Response> =>
+    handle(
+      new Request(`${BASE}/img/${path}`, { headers: { 'cf-connecting-ip': '198.51.100.7' } }),
+      deps
+    )
+
+  it('an R2 miss answers 404 and never fetches upstream', async () => {
+    for (const size of ['small', 'full', 'cropped']) {
+      expect((await get(`${size}/${ids[0]}`)).status).toBe(404)
+    }
+    expect(upstream).not.toHaveBeenCalled()
+  })
+
+  it('an id the catalog does not have also answers 404 without fetching', async () => {
+    expect((await get(`small/${rushId(9999)}`)).status).toBe(404)
+    expect(upstream).not.toHaveBeenCalled()
+  })
+
+  it('serves the one stored original card/full for small and full', async () => {
+    await bucket.put(`card/full/${ids[0]}`, new Uint8Array([1, 2, 3]).buffer, {
+      httpMetadata: { contentType: 'image/jpeg' }
+    })
+    for (const size of ['small', 'full']) {
+      const res = await get(`${size}/${ids[0]}`)
+      expect(res.status).toBe(200)
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]))
+    }
+    expect(upstream).not.toHaveBeenCalled()
   })
 })

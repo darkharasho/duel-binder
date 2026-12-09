@@ -316,11 +316,13 @@ const handArt = (url: string, cache: string): Target => ({
 const cardArtKey = (size: ImageSize, n: number): string =>
   isTokenId(n)
     ? `card/full/${n}`
-    : gameOfId(n) === 'mtg' && size === 'small'
-      ? `card/thumb/${n}`
-      : gameOfId(n) === 'op' || gameOfId(n) === 'mtg'
-        ? `card/${size === 'full' ? 'full' : 'small'}/${n}`
-        : `card/${size}/${n}`
+    : gameOfId(n) === 'rush'
+      ? `card/full/${n}`
+      : gameOfId(n) === 'mtg' && size === 'small'
+        ? `card/thumb/${n}`
+        : gameOfId(n) === 'op' || gameOfId(n) === 'mtg'
+          ? `card/${size === 'full' ? 'full' : 'small'}/${n}`
+          : `card/${size}/${n}`
 
 /**
  * Bumped when what an /img URL serves changes: the edge cache is keyed by URL, so its old copies
@@ -500,6 +502,11 @@ function resolve(deps: AppDeps, path: string): Target | null {
     const n = Number(id)
     if (!Number.isSafeInteger(n) || n <= 0) return null
     const game = gameOfId(n)
+    if (game === 'rush') {
+      // rush: Yugipedia source in step 2. Until then only what is already in R2 is served, and an
+      // id never falls through to YGOPRODeck's imageUrl().
+      return { key: cardArtKey(kind, n), source: async () => null, cache: CARD_CACHE, anonymous: true }
+    }
     if (game === 'op') {
       const row = deps.db
         .prepare('SELECT bandai_id FROM onepiece_images WHERE image_id = ?')
@@ -710,8 +717,9 @@ function resolve(deps: AppDeps, path: string): Target | null {
       source: () =>
         withTimeout(
           (async (): Promise<Source | null> => {
-            // One Piece and Magic have no printing photos to look up.
-            if (printing?.game === 'op' || printing?.game === 'mtg') return null
+            // One Piece, Magic and Rush have no printing photos to look up.
+            if (printing?.game === 'op' || printing?.game === 'mtg' || printing?.game === 'rush')
+              return null
             const own = await photoUrl(n)
             if (own || !printing) return own
             for (const twin of artTwins(deps, n, printing)) {

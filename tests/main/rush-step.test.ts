@@ -1,9 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type Database from 'better-sqlite3'
+import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { openRushCache } from '../../scripts/catalog/rush/cache'
+import { openRushCache, RUSH_READER } from '../../scripts/catalog/rush/cache'
 import { logRush, runRushStep, type RushStepOpts } from '../../scripts/catalog/rush'
 import { openDatabase } from '../../src/main/db/database'
 import { rushId } from '../../src/shared/games'
@@ -294,6 +294,24 @@ describe('runRushStep', () => {
       count(`SELECT COUNT(*) FROM rush_images r JOIN card_images i ON i.image_id = r.image_id
              WHERE i.card_id = ${rushId(HOLE.pageId)}`)
     ).toBe(1)
+  })
+
+  test('a cache from an older reader forgets its page revisions once, so every page is read again', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    const old = new Database(join(dir, 'rush-src.sqlite'))
+    old.pragma('user_version = 0')
+    old.close()
+    state.fetched = []
+    await run(client)
+    expect(state.fetched[0].sort()).toEqual([HOLE.title, SEVENS.title].sort())
+    // Kept by the reread; the night after reads nothing.
+    state.fetched = []
+    await run(client)
+    expect(state.fetched).toEqual([])
+    const c = new Database(join(dir, 'rush-src.sqlite'))
+    expect(c.pragma('user_version', { simple: true })).toBe(RUSH_READER)
+    c.close()
   })
 
   test('a corrupt cache file is an error, not a throw', async () => {

@@ -35,6 +35,7 @@ function wiki() {
     ]),
     galleries: new Map<string, string[]>([[`Card Gallery:${SEVENS.title}`, FILES]]),
     fail: null as Error | null,
+    fileIds: new Map<string, number>(),
     calls: [] as string[],
     fetched: [] as string[][]
   }
@@ -61,7 +62,14 @@ function wiki() {
     },
     async filePageIds(files) {
       state.calls.push('filePageIds')
-      return new Map(files.map((f) => [f, 900_000 + FILES.indexOf(f) + 1]))
+      // FILES keep their ids; any other file gets the next free one, the same each time.
+      return new Map(
+        files.map((f) => {
+          if (FILES.includes(f)) return [f, 900_000 + FILES.indexOf(f) + 1]
+          if (!state.fileIds.has(f)) state.fileIds.set(f, 910_000 + state.fileIds.size)
+          return [f, state.fileIds.get(f)!]
+        })
+      )
     }
   }
   return { state, client }
@@ -242,6 +250,50 @@ describe('runRushStep', () => {
     expect(logs.some((l) => l.includes(HOLE.title) && l.includes('no Japanese printing'))).toBe(
       true
     )
+  })
+
+  const rarityCode = (code: string, rarity: string): string =>
+    work
+      .prepare('SELECT set_rarity_code FROM card_printings WHERE set_code = ? AND set_rarity = ?')
+      .pluck()
+      .get(code, rarity) as string
+
+  test("a (Rush Duel) card with no gallery of its own reads the original card's gallery", async () => {
+    const { client, state } = wiki()
+    state.revs.set('Card Gallery:Dark Hole', 21)
+    state.galleries.set('Card Gallery:Dark Hole', ['DarkHole-RDORP1-JP-SR.png'])
+    const out = await run(client)
+    expect(out.problems).toEqual([])
+    expect(rarityCode('RD/ORP1-JP069', 'Super Rare')).toMatch(/^SR:\d+$/)
+    expect(revs().get('Card Gallery:Dark Hole')).toBe(21)
+    expect(revs().has(`Card Gallery:${HOLE.title}`)).toBe(false)
+  })
+
+  test('its own gallery wins when both exist', async () => {
+    const { client, state } = wiki()
+    state.revs.set('Card Gallery:Dark Hole', 21)
+    state.galleries.set('Card Gallery:Dark Hole', ['DarkHole-RDORP1-JP-SR.png'])
+    state.revs.set(`Card Gallery:${HOLE.title}`, 22)
+    state.galleries.set(`Card Gallery:${HOLE.title}`, ['DarkHole-RDORP1-JP-ScR.png'])
+    await run(client)
+    expect(rarityCode('RD/ORP1-JP069', 'Secret Rare')).toMatch(/^ScR:\d+$/)
+    expect(rarityCode('RD/ORP1-JP069', 'Super Rare')).toBe('SR')
+    expect(revs().get(`Card Gallery:${HOLE.title}`)).toBe(22)
+    expect(revs().has('Card Gallery:Dark Hole')).toBe(false)
+  })
+
+  test("the card page's own image gives its printing art when no gallery has it", async () => {
+    const { client, state } = wiki()
+    state.texts.set(
+      HOLE.title,
+      fx('Dark Hole (Rush Duel)').replace('DarkHole-RDORP3-JP-ORR.png', 'DarkHole-RDLGP2-JP-C.png')
+    )
+    await run(client)
+    expect(rarityCode('RD/LGP2-JP076', 'Common')).toMatch(/^C:\d+$/)
+    expect(
+      count(`SELECT COUNT(*) FROM rush_images r JOIN card_images i ON i.image_id = r.image_id
+             WHERE i.card_id = ${rushId(HOLE.pageId)}`)
+    ).toBe(1)
   })
 
   test('a corrupt cache file is an error, not a throw', async () => {

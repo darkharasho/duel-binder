@@ -1,0 +1,12 @@
+{{Unofficial name|English}}
+{{CardTable2
+| rush_duel             = true
+| ja_name               = ゼイルの{{Ruby|遺|い}}{{Ruby|物|ぶつ}}
+| romaji_name           = Zeiru no Ibutsu
+| ko_name               = 
+| ko_rr_name            = 
+| card_type             = Non-game
+| use                   = This is not an actual card. Cards from the [[Hollowed Grounds]] [[series]] have [[effect]]s which can change [[monster]]s' names to "The Legacy of Zeil".
+| related_to_archseries = Hollowed Grounds
+}}
+[[Category:Names of non-cards]]

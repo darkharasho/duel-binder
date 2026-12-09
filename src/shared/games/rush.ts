@@ -1,4 +1,5 @@
 import { languageInfo } from '../languages'
+import { rushId } from './ids'
 import type { GameDef } from './types'
 
 /** Rush Duel rarities, low to high. */
@@ -12,6 +13,45 @@ export const RUSH_RARITIES = [
   'Gold Rush Rare',
   'Over Rush Rare'
 ] as const
+
+/**
+ * Rarity words, as card pages write them, to the abbreviation Yugipedia's gallery puts in a scan's
+ * file name (`<Name>-RDKP01-JP-RR.png`). From Module:Data/static/rarity/data: its Rush and parallel
+ * entries plus the special versions Rush printings use.
+ */
+export const RUSH_RARITY_ABBR: Record<string, string> = {
+  Common: 'C',
+  Rare: 'R',
+  'Super Rare': 'SR',
+  'Ultra Rare': 'UR',
+  'Secret Rare': 'ScR',
+  'Rush Rare': 'RR',
+  'Over Rush Rare': 'ORR',
+  'Gold Rush Rare': 'GRR',
+  'Full Over Rush Rare': 'FORR',
+  'Normal Parallel Rare': 'NPR',
+  'Ultra Parallel Rare': 'UPR',
+  'Super Parallel Rare': 'SPR',
+  'Ultra Rare (Special Blue Version)': 'URBlue',
+  'Ultra Rare (Special Purple Version)': 'URPurple',
+  'Ultra Rare (Special Red Version)': 'URRed',
+  'Secret Rare (Special Blue Version)': 'ScRBlue',
+  'Secret Rare (Special Red Version)': 'ScRRed',
+  'Rush Rare (Special Red Version)': 'RRRed',
+  'Over Rush Rare (Premium Black Version)': 'ORRBlack'
+}
+
+export const rushRarityAbbr = (rarity: string): string | null =>
+  Object.hasOwn(RUSH_RARITY_ABBR, rarity) ? RUSH_RARITY_ABBR[rarity] : null
+
+/**
+ * The image a printing shows, from its set_rarity_code: `<ABBR>:<file page id>` names the scan's
+ * file page; a bare `<ABBR>` has no image.
+ */
+export function rushPrintingImageId(setRarityCode: string): number | null {
+  const m = /^[^:]+:(\d+)$/.exec(setRarityCode)
+  return m ? rushId(Number(m[1])) : null
+}
 
 export const RUSH_CARD_TYPES = ['Monster', 'Spell', 'Trap'] as const
 

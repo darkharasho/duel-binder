@@ -1,0 +1,106 @@
+{{Navigation}}
+
+{{Card gallery|region=JP|type=rush|
+RD/ST01-JP001; Starter Deck Yuga - Cut Through! Sevens Road!! :: OP
+RD/ST01-JP001; Starter Deck Yuga - Cut Through! Sevens Road!!; SPR
+RD/KP01-JP023; Deck Mod Pack: Hyperspeed Rush Road!! :: OP
+RD/KP01-JP023; Deck Mod Pack: Hyperspeed Rush Road!!; RR
+RD/P001-JP001; Start Rush Campaign :: OP
+RD/P001-JP001; Start Rush Campaign; C
+RD/D001-JP001; Yu-Gi-Oh! SEVENS Complete Challenge 1 :: OP
+RD/D001-JP001; Yu-Gi-Oh! SEVENS Complete Challenge 1; RRRed
+RD/SA01-JP001; Secret Ace Pack :: OP
+RD/SA01-JP001; Secret Ace Pack; ScR
+RD/AKG1-JP001; Yu-Gi-Oh! SEVENS x Akagi Nyugyo Collaboration Campaign :: OP
+RD/AKG1-JP001; Yu-Gi-Oh! SEVENS x Akagi Nyugyo Collaboration Campaign; UR
+RD/711A-JP001; Yu-Gi-Oh! SEVENS x 7-Eleven Collaboration Campaign :: OP
+RD/711A-JP001; Yu-Gi-Oh! SEVENS x 7-Eleven Collaboration Campaign; NPR
+RD/GRP1-JP001; Gold Rush Pack :: OP
+RD/GRP1-JP001; Gold Rush Pack; GRR
+RD/SST1-JP002; Saikyo Starter Deck :: OP
+RD/SST1-JP002; Saikyo Starter Deck; C
+RD/MRP1-JP009; Megaroad Pack :: OP
+RD/MRP1-JP009; Megaroad Pack; R
+RD/MRP1-JP009; Megaroad Pack; ScR
+RD/ORP1-JP003; Over Rush Pack :: OP
+RD/ORP1-JP003; Over Rush Pack; ORR
+RD/CCC1-JP001; Coco's x Yu-Gi-Oh! Card Game Anniversary Campaign Part 1 :: OP
+RD/CCC1-JP001; Coco's x Yu-Gi-Oh! Card Game Anniversary Campaign Part 1; NPR
+RD/MRP2-JP007; Megaroad Pack 2 :: OP
+RD/MRP2-JP007; Megaroad Pack 2; C
+RD/ECG1-JP011; Rush Duel Card Game Gum :: OP
+RD/ECG1-JP011; Rush Duel Card Game Gum; NPR
+RD/ATR1-JP001; Attraction Pack :: OP
+RD/ATR1-JP001; Attraction Pack; NPR
+RD/5TH1-JP012; 5th Anniversary Pack :: OP
+RD/5TH1-JP012; 5th Anniversary Pack; UPR
+RD/SD0E-JP023; Structure Deck: Black Magic Ritual :: OP
+RD/SD0E-JP023; Structure Deck: Black Magic Ritual; C
+RD/TH02-JP001; Half Deck: Spellcaster Type; C
+}}
+
+{{Card gallery|region=KR|type=rush|
+RD/ST01-KR001; Starter Deck Yuga - Cut Through! Sevens Road!! :: OP
+RD/ST01-KR001; Starter Deck Yuga - Cut Through! Sevens Road!!; SPR
+RD/KP01-KR023; Deck Mod Pack: Hyperspeed Rush Road!!; RR
+RD/GRP1-KR001; Grand Rush Pack; ScR
+RD/MRP1-KR009; Megaroad Pack :: OP
+RD/MRP1-KR009; Megaroad Pack; R
+RD/MRP1-KR009; Megaroad Pack; ScR
+RD/ORP1-KR003; Over Rush Pack :: OP
+RD/ORP1-KR003; Over Rush Pack; ORR
+RD/EPP1-KR048; Express Pack; C
+RD/EPP1-KR048; Express Pack; SR
+RD/MRP2-KR007; Megaroad Pack 2; C
+RD/5TH1-KR012; 5th Anniversary Pack; UPR
+RD/SD0E-KR023; Structure Deck: Black Magic Ritual; C
+}}
+
+{{Card gallery|region=EN|type=anime|
+SV
+SV; AA
+}}
+
+{{Card gallery|region=JP|type=anime|
+SV
+SV :: NC
+SV; AA
+SV; 2 :: NC
+GR :: NC // file :: RoadArmsSevensLance; description :: [[Equip]]ped with "[[Road Arms - Sevens Lance (anime)|Road Arms - Sevens Lance]]"
+GR :: NC // file :: RoadArmsSwordBreaker; description :: [[Equip]]ped with "[[Road Arms - Sword Breaker (anime)|Road Arms - Sword Breaker]]"
+}}
+
+{{Card gallery|region=JP|type=manga|
+SV
+SV :: NC
+LP
+LP :: NC
+GR
+GR :: NC
+}}
+
+{{Card gallery|region=EN|type=game|
+CRDU
+DULI
+DULI :: NC
+DULI; 2
+DULI; 2-ORR
+DULI; 2 :: NC
+}}
+
+{{Card gallery|region=JP|type=game|
+DBR :: artwork
+DBR :: NC
+G002 :: artwork
+G002 :: NC
+G002; 2 :: artwork
+G002; 2 :: NC
+G002; 3 :: artwork
+G002; 3 :: NC
+}}
+
+{{Card gallery|region=JP|type=other|
+SevensRoadMagician-OW.png // caption :: [https://twitter.com/YuGiOh_RUSHDUEL/status/1246263721472778243 Yu-Gi-Oh! Rush Duel Twitter]
+SevensRoadMagician-OW-2.png // caption :: [https://twitter.com/YuGiOh_RUSHDUEL/status/1610033323153260544 Yu-Gi-Oh! Rush Duel Twitter]
+SevensRoadMAgician-ConceptArt.png // caption :: Concept art
+}}

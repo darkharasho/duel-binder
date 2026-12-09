@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { openRushCache } from '../../scripts/catalog/rush/cache'
 import { logRush, runRushStep, type RushStepOpts } from '../../scripts/catalog/rush'
 import { openDatabase } from '../../src/main/db/database'
@@ -111,6 +111,21 @@ describe('runRushStep', () => {
     const lines: string[] = []
     logRush(out.report!, (l) => lines.push(l))
     expect(lines[0]).toMatch(/^Rush: 2 cards read/)
+  })
+
+  test('RUSH_LIMIT caps the pages read and leaves the rest for an uncapped run', async () => {
+    const { client } = wiki()
+    vi.stubEnv('RUSH_LIMIT', '1')
+    try {
+      const out = await run(client)
+      expect(out.report!.cards).toBe(1)
+      expect(revs().has(HOLE.title)).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    const rest = await run(client)
+    expect(rest.report!.cards).toBe(1)
+    expect(count('SELECT COUNT(*) FROM rush_cards')).toBe(2)
   })
 
   test('a second run with no revision changes reads no page and writes nothing', async () => {

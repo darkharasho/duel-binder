@@ -9,6 +9,12 @@ import { writeRush, type RushReport } from './write'
 const CATEGORY = 'Category:Rush Duel cards'
 const galleryTitle = (title: string): string => `Card Gallery:${title}`
 
+/** The RUSH_LIMIT env (a positive whole number), or null when unset or not one. */
+function rushLimit(): number | null {
+  const n = Number(process.env['RUSH_LIMIT'])
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
 export interface RushStepOpts {
   /** The job-local source cache (catalog-work/rush-src.sqlite). */
   cachePath: string
@@ -59,7 +65,7 @@ export async function runRushStep(
     )
     // A gallery page that doesn't exist has no revision: it counts as 0 rather than as unread.
     const newRevs = new Map<string, number>()
-    const changed = listed.filter((p) => {
+    const unread = listed.filter((p) => {
       const card = revs.get(p.title)
       const gallery = revs.get(galleryTitle(p.title)) ?? 0
       if (card === undefined) {
@@ -74,6 +80,15 @@ export async function runRushStep(
         stored.get(galleryTitle(p.title)) !== gallery
       )
     })
+
+    // RUSH_LIMIT (dry runs only; unset = no cap) caps how many card pages are read. The pages
+    // left unread keep no stored revision, so a later uncapped night reads them.
+    const limit = rushLimit()
+    const changed = limit === null ? unread : unread.slice(0, limit)
+    for (const p of unread.slice(changed.length)) {
+      newRevs.delete(p.title)
+      newRevs.delete(galleryTitle(p.title))
+    }
 
     const sources: RushSource[] = []
     if (changed.length > 0) {

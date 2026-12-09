@@ -204,6 +204,12 @@ describe('Rush Duel rarity words', () => {
     expect(rushRarityOf('Gold Rush Rare')).toBe('Gold Rush Rare')
   })
 
+  it('N/A and C/ are not Common', () => {
+    expect(rushRarityOf('KP01-JP023 N/A')).toBeNull()
+    expect(rushRarityOf('KP01-JP023 Condition N/A')).toBeNull()
+    expect(rushRarityOf('KP01-JP023 C/NM')).toBeNull()
+  })
+
   it('two different rarities, none, or a bare version colour read as nothing', () => {
     expect(rushRarityOf('KP01-JP023 RR ORR')).toBeNull()
     expect(rushRarityOf('KP01-JP023 Japanese NM')).toBeNull()

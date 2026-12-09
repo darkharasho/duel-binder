@@ -107,7 +107,12 @@ export interface RushSetPrinting {
   code: string
   /** The catalog rarity, as written (`Rush Rare (Special Red Version)`). */
   rarity: string
+  /** False for a printing that must not take a price (missing from the API, or market-priced); it still counts as one of the code's printings. */
+  eligible?: boolean
 }
+
+/** A colour or "Ver." word: a seller naming a version. "Blue-Eyes" and "Red-Eyes" are card names. */
+const VERSION_WORD = /(?<![A-Za-z0-9-])(?:red|blue|purple|black|version|ver)(?![A-Za-z0-9-])/i
 
 /**
  * The prices one set's listings support, by printing id. A listing prices a printing only when its
@@ -136,9 +141,14 @@ export function rushSetPrices(
     const rarities = byCode.get(parsed.code)
     if (!rarities) continue
     let p: RushSetPrinting | null | undefined
-    if (parsed.rarity !== null) p = rarities.get(parsed.rarity)
-    else if (counts.get(parsed.code) === 1) p = [...rarities.values()][0]
-    if (!p) continue
+    if (parsed.rarity !== null) {
+      // "Rush Rare Red" or "UR Blue" may be the version printing, spelled short: when the code has one
+      // of this rarity, a version word keeps the listing off the plain printing.
+      const versioned = [...rarities.keys()].some((r) => r.startsWith(`${parsed.rarity} (`))
+      if (versioned && VERSION_WORD.test(item.title.replace(JAPANESE_CODE, ' '))) continue
+      p = rarities.get(parsed.rarity)
+    } else if (counts.get(parsed.code) === 1) p = [...rarities.values()][0]
+    if (!p || p.eligible === false) continue
     let sellers = seen.get(p.id)
     if (!sellers) seen.set(p.id, (sellers = new Map()))
     sellers.set(item.seller, Math.min(sellers.get(item.seller) ?? Infinity, item.price))
@@ -189,11 +199,15 @@ export function refreshRushQueue(db: SqlDb, now: Date): number {
   return n
 }
 
-/** A set's unpriced-by-market Japanese printings. The plus signs keep the planner on the set-code index. */
-export const RUSH_PRINTINGS_SQL = `SELECT p.id AS id, p.set_code AS code, p.set_rarity AS rarity
+/**
+ * A set's Japanese printings, all of them, so a code's printing count is true; `eligible` marks the
+ * ones that may take a price (in the API, no market price). The plus signs keep the planner on the
+ * set-code index.
+ */
+export const RUSH_PRINTINGS_SQL = `SELECT p.id AS id, p.set_code AS code, p.set_rarity AS rarity,
+    (+p.missing_from_api = 0 AND p.market_price IS NULL) AS eligible
   FROM card_printings p
-  WHERE +p.language = 'ja' AND +p.game = 'rush' AND p.set_code LIKE ? AND +p.contributed = 0
-    AND +p.missing_from_api = 0 AND p.market_price IS NULL`
+  WHERE +p.language = 'ja' AND +p.game = 'rush' AND p.set_code LIKE ? AND +p.contributed = 0`
 
 /** Writes one set's result. Never erases: a card with no good listings this week keeps its last price. */
 export function assignRushSweep(
@@ -203,7 +217,9 @@ export function assignRushSweep(
   result: PokemonListings,
   now: Date
 ): { priced: number } {
-  const printings = db.prepare(RUSH_PRINTINGS_SQL).all(`RD/${set}-%`) as RushSetPrinting[]
+  const printings = (
+    db.prepare(RUSH_PRINTINGS_SQL).all(`RD/${set}-%`) as (RushSetPrinting & { eligible: number })[]
+  ).map((p) => ({ ...p, eligible: p.eligible === 1 }))
   const prices = rushSetPrices(result.items, printings, set)
   const checkedAt = result.checkedAt ?? now.toISOString()
   const upsert = db.prepare(

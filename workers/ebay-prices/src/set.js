@@ -199,17 +199,18 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // Whole words only, so R never matches inside "Rescue". Short tokens (N, R, SR...) must be
 // upper case and not touch a hyphen or apostrophe, so "Rock 'n' Roll" and "Link-R" stay unread.
 const isShort = (token) => token === token.toUpperCase()
-const aliasPatterns = (aliases) =>
+const aliasPatterns = (aliases, shortEdge = "A-Za-z0-9'\u2019-") =>
   Object.entries(aliases).map(([token, rarity]) => {
     const short = isShort(token)
-    const edge = short ? "A-Za-z0-9'\u2019-" : 'A-Za-z0-9'
+    const edge = short ? shortEdge : 'A-Za-z0-9'
     return {
       rarity,
       re: new RegExp(`(?<![${edge}])${escape(token)}(?![${edge}])`, short ? 'g' : 'gi')
     }
   })
 const ALIAS_PATTERNS = aliasPatterns(RARITY_ALIASES)
-const RUSH_ALIAS_PATTERNS = aliasPatterns(RUSH_RARITY_ALIASES)
+// Rush also keeps a slash off a short token, so "N/A" is not a Common.
+const RUSH_ALIAS_PATTERNS = aliasPatterns(RUSH_RARITY_ALIASES, "A-Za-z0-9'\u2019/-")
 
 // The rarities the text names, from `patterns`. A name inside a longer name of another rarity is part
 // of that one ("Over Rush Rare" is not also a "Rush Rare").

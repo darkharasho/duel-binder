@@ -148,6 +148,63 @@ describe('rushSetPrices', () => {
     expect(priced(red)).toEqual({ 3: 31 })
   })
 
+  it.each([
+    'KP01-JP023 Rush Rare Red Japanese',
+    'KP01-JP023 RR Red Ver. Japanese',
+    'KP01-JP023 Red Rush Rare',
+    'KP01-JP023 RR Red'
+  ])('%s never prices the plain printing when a red version exists', (title) => {
+    expect(rushSetPrices(items(title, [3, 3.5, 4]), printings, 'KP01').size).toBe(0)
+  })
+
+  it('a colour word skips the plain printing only when the code has that version printing', () => {
+    const more = [
+      ...printings,
+      P(7, 'RD/KP01-JP030', 'Ultra Rare'),
+      P(8, 'RD/KP01-JP031', 'Ultra Rare'),
+      P(9, 'RD/KP01-JP031', 'Ultra Rare (Special Blue Version)'),
+      P(10, 'RD/KP01-JP032', 'Over Rush Rare'),
+      P(11, 'RD/KP01-JP032', 'Over Rush Rare (Premium Black Version)')
+    ]
+    expect(rushSetPrices(items('KP01-JP031 UR Blue', [5, 5, 5]), more, 'KP01').size).toBe(0)
+    expect(rushSetPrices(items('KP01-JP032 ORR Black', [5, 5, 5]), more, 'KP01').size).toBe(0)
+    // No version printing on this code: the word names nothing, and the plain one is priced.
+    expect(priced(rushSetPrices(items('KP01-JP030 UR Blue', [5, 6, 7]), more, 'KP01'))).toEqual({
+      7: 6
+    })
+    // Blue-Eyes and Red-Eyes are card names, not versions.
+    expect(
+      priced(rushSetPrices(items('KP01-JP031 Blue-Eyes UR Japanese', [5, 6, 7]), more, 'KP01'))
+    ).toEqual({ 8: 6 })
+    expect(
+      priced(rushSetPrices(items('KP01-JP023 Red-Eyes Rush Rare', [5, 6, 7]), printings, 'KP01'))
+    ).toEqual({ 1: 6 })
+  })
+
+  it('N/A is not a Common', () => {
+    const one = [P(20, 'RD/KP01-JP040', 'Common'), P(21, 'RD/KP01-JP040', 'Rush Rare')]
+    expect(parseRushListing('KP01-JP040 N/A Japanese', 'KP01')).toEqual({
+      code: 'RD/KP01-JP040',
+      rarity: null
+    })
+    expect(rushSetPrices(items('KP01-JP040 Condition N/A', [1, 1, 1]), one, 'KP01').size).toBe(0)
+  })
+
+  it("a flagged sibling still counts: a rarity-less title can't price the other printing", () => {
+    const two = [
+      { id: 30, code: 'RD/KP01-JP050', rarity: 'Rush Rare' },
+      { id: 31, code: 'RD/KP01-JP050', rarity: 'Over Rush Rare', eligible: false }
+    ]
+    expect(rushSetPrices(items('KP01-JP050 Japanese', [5, 6, 7]), two, 'KP01').size).toBe(0)
+    // A rarity named still prices an eligible printing, never the ineligible one.
+    expect(
+      priced(rushSetPrices(items('KP01-JP050 Rush Rare Japanese', [5, 6, 7]), two, 'KP01'))
+    ).toEqual({ 30: 6 })
+    expect(
+      rushSetPrices(items('KP01-JP050 Over Rush Rare Japanese', [5, 6, 7]), two, 'KP01').size
+    ).toBe(0)
+  })
+
   it('a code with several printings and no rarity words gets nothing', () => {
     expect(rushSetPrices(items('KP01-JP023 Japanese', [10, 11, 12]), printings, 'KP01').size).toBe(
       0
@@ -384,6 +441,23 @@ describe('the Rush sweep', () => {
       )
       expect(row('orr')).toBeDefined()
       for (const t of ['enTwin', 'ygo', 'sd']) expect(row(t)).toBeUndefined()
+    })
+
+    it('a sibling flagged missing or already market-priced still counts as a printing', () => {
+      printing('gone', 'RD/KP01-JP060', 'Common')
+      printing('alone', 'RD/KP01-JP061', 'Common')
+      printing('marketed', 'RD/KP01-JP061', 'Rush Rare')
+      db.prepare('UPDATE card_printings SET missing_from_api = 1 WHERE id = ?').run(ids.orr)
+      db.prepare('UPDATE card_printings SET market_price = 2 WHERE id = ?').run(ids.marketed)
+      rushSet('KP01')
+      assignRushSweep(db, 'KP01', 'ja', listings('KP01-JP061 Japanese', [5, 6, 7]), NOW)
+      assignRushSweep(db, 'KP01', 'ja', listings('KP01-JP060 Japanese', [5, 6, 7]), NOW)
+      expect(row('alone')).toBeUndefined()
+      expect(row('gone')).toBeDefined()
+      // Missing printing: never priced, and its rarity-less sibling title prices nothing.
+      assignRushSweep(db, 'KP01', 'ja', listings('KP01-JP023 Japanese', [5, 6, 7]), NOW)
+      expect(row('rr')).toBeUndefined()
+      expect(row('orr')).toBeUndefined()
     })
 
     it('plans on the set-code index without stats', () => {

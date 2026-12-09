@@ -38,7 +38,13 @@ export function seedRush(db: SqlDb): {
     const rushImage = db.prepare('INSERT INTO rush_images (image_id, file, proof) VALUES (?, ?, ?)')
     imageIds.forEach((id, order) => {
       image.run(id, cardId, order)
-      rushImage.run(id, order === 0 ? 'SevensRoadMagician-RD-KP01-JP-OP.png' : 'SevensRoadMagician-RD-KP01-JP-C.png', order === 0 ? 1 : 0)
+      rushImage.run(
+        id,
+        order === 0
+          ? 'SevensRoadMagician-RD-KP01-JP-OP.png'
+          : 'SevensRoadMagician-RD-KP01-JP-C.png',
+        order === 0 ? 1 : 0
+      )
     })
     const set = db.prepare(
       "INSERT INTO sets (game, language, set_name, set_code) VALUES ('rush', 'ja', ?, ?)"

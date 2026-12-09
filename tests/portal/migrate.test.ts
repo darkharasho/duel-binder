@@ -827,6 +827,23 @@ describe('server-42 feeds mtg_cards', () => {
 })
 
 describe('server-57 feeds rush_cards', () => {
+  it('a rush_cards write marks the Rush rollup changed, not another game', () => {
+    const db = freshDb()
+    migrateServer(db)
+    const { cardIds } = seedRush(db)
+    const changed = (): string[] =>
+      (db.prepare('SELECT game FROM catalog_rollup_changes ORDER BY game').all() as { game: string }[]).map(
+        (r) => r.game
+      )
+    expect(changed()).toContain('rush')
+    db.prepare('DELETE FROM catalog_rollup_changes').run()
+    db.prepare('UPDATE rush_cards SET effect = ? WHERE card_id = ?').run('x', cardIds[0])
+    expect(changed()).toEqual([]) // game text no rollup reads
+    db.prepare('UPDATE rush_cards SET level = 8 WHERE card_id = ?').run(cardIds[0])
+    expect(changed()).toEqual(['rush'])
+    db.close()
+  })
+
   it('stamps the rows and tombstones deletes for game rush', () => {
     const db = freshDb()
     migrateServer(db)

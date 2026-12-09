@@ -9,7 +9,7 @@ import { catalogChanges } from '../../workers/portal/src/catalogFeed'
 import { migrateServer } from '../../workers/portal/src/migrate'
 import { seedMagic } from '../fixtures/magic'
 import { seedRush } from '../fixtures/rush'
-import { databaseAt, seededDb } from './helpers'
+import { databaseAt } from './helpers'
 
 const names = (db: Database.Database, type: string): string[] =>
   (db.prepare('SELECT name FROM sqlite_master WHERE type = ?').all(type) as { name: string }[]).map(
@@ -17,9 +17,7 @@ const names = (db: Database.Database, type: string): string[] =>
   )
 
 describe('migration V54 (rush_cards and rush_images)', () => {
-  it('creates both tables, keeps every pkey, and takes the Rush fixture', async () => {
-    const db = await seededDb()
-    db.close()
+  it('creates both tables, keeps every pkey, and takes the Rush fixture', () => {
     const old = databaseAt(53)
     seedMagic(old)
     const before = old.prepare('SELECT pkey FROM card_printings ORDER BY id').all()
@@ -37,14 +35,18 @@ describe('migration V54 (rush_cards and rush_images)', () => {
     expect(printingIds).toHaveLength(3)
     expect(
       old
-        .prepare("SELECT set_code, set_rarity, language FROM card_printings WHERE game = 'rush' ORDER BY id")
+        .prepare(
+          "SELECT set_code, set_rarity, language FROM card_printings WHERE game = 'rush' ORDER BY id"
+        )
         .all()
     ).toEqual([
       { set_code: 'RD/KP01-JP023', set_rarity: 'Rush Rare', language: 'ja' },
       { set_code: 'RD/KP01-JP023', set_rarity: 'Over Rush Rare', language: 'ja' },
       { set_code: 'RD/MRP1-JP009', set_rarity: 'Secret Rare', language: 'ja' }
     ])
-    expect(old.prepare("SELECT COUNT(*) AS n FROM sets WHERE game = 'rush'").get()).toEqual({ n: 2 })
+    expect(old.prepare("SELECT COUNT(*) AS n FROM sets WHERE game = 'rush'").get()).toEqual({
+      n: 2
+    })
     expect(old.prepare('PRAGMA foreign_key_check').all()).toEqual([])
     old.close()
   })
@@ -107,9 +109,11 @@ describe('migration V54 (rush_cards and rush_images)', () => {
       { card_id: cardIds[0], level: 7, atk: 2400, types: '["Spellcaster","Effect"]' }
     ])
     expect(
-      (client.prepare('SELECT image_id FROM rush_images ORDER BY image_id').all() as { image_id: number }[]).map(
-        (r) => r.image_id
-      )
+      (
+        client.prepare('SELECT image_id FROM rush_images ORDER BY image_id').all() as {
+          image_id: number
+        }[]
+      ).map((r) => r.image_id)
     ).toEqual(imageIds)
     expect(client.prepare('PRAGMA foreign_key_check').all()).toEqual([])
     client.close()

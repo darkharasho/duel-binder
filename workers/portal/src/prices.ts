@@ -4,6 +4,7 @@ import { refreshIntlPrices } from '../../../src/main/prices/refresh'
 import { refreshSweepQueue, runSweep, type SweepClient } from './sweep'
 import { runPokemonSweep } from './pokemonSweep'
 import { runOnePieceSweep } from './onePieceSweep'
+import { runRushSweep } from './rushSweep'
 import { runGradedPrices } from './gradedPrices'
 import type { GradedPriceClient } from '../../../src/main/prices/client'
 
@@ -26,6 +27,8 @@ export interface PriceEnv {
   POKEMON_SWEEP_DAILY_CALLS?: string
   /** Browse calls a day for the Japanese One Piece sweep. Unset or "0" is off; see onePieceSweep.ts. */
   ONEPIECE_SWEEP_DAILY_CALLS?: string
+  /** Browse calls a day for the Japanese Rush Duel sweep. Unset or "0" is off; see rushSweep.ts. */
+  RUSH_SWEEP_DAILY_CALLS?: string
 }
 
 /**
@@ -102,6 +105,7 @@ export async function runPriceAlarm(
     limit?: number
     pokemonDailyCalls?: number
     onePieceDailyCalls?: number
+    rushDailyCalls?: number
     /** Prices the slabs people own (gradedPrices.ts); left out, none are priced. */
     graded?: GradedPriceClient | null
   } = {}
@@ -133,7 +137,22 @@ export async function runPriceAlarm(
     else {
       await runPokemonSweep(db, sweep, at, opts.pokemonDailyCalls ?? 0)
       // What Yu-Gi-Oh! and Pokémon leave; it reserves Pokémon's unspent allowance, so it never takes it.
-      await runOnePieceSweep(db, sweep, at, opts.onePieceDailyCalls ?? 0, opts.pokemonDailyCalls ?? 0)
+      await runOnePieceSweep(
+        db,
+        sweep,
+        at,
+        opts.onePieceDailyCalls ?? 0,
+        opts.pokemonDailyCalls ?? 0
+      )
+      // What the three leave; it reserves Pokémon's and One Piece's unspent allowances.
+      await runRushSweep(
+        db,
+        sweep,
+        at,
+        opts.rushDailyCalls ?? 0,
+        opts.pokemonDailyCalls ?? 0,
+        opts.onePieceDailyCalls ?? 0
+      )
     }
   } catch (e) {
     console.error('Set sweep failed', e)

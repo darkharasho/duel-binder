@@ -1,4 +1,4 @@
-import { sweepKey, parseListing, setPrices } from '../src/set.js'
+import { sweepKey, parseListing, setPrices, RUSH_RARITY_ALIASES, rushRarityOf } from '../src/set.js'
 
 const item = (title, value, currency = 'USD') => ({
   title,
@@ -164,5 +164,59 @@ describe('setPrices', () => {
       'CORI-JP'
     )
     expect(codes['CORI-JP002'].all).toEqual({ price: 11, listingCount: 2 })
+  })
+})
+
+describe('Rush Duel rarity words', () => {
+  it.each([
+    ['KP01-JP023 RR Japanese', 'Rush Rare'],
+    ['KP01-JP023 Rush Rare', 'Rush Rare'],
+    ['KP01-JP023 ORR', 'Over Rush Rare'],
+    ['KP01-JP023 Over Rush Rare', 'Over Rush Rare'],
+    ['KP01-JP023 Over Rush', 'Over Rush Rare'],
+    ['KP01-JP023 Full Over Rush Rare', 'Full Over Rush Rare'],
+    ['KP01-JP023 FORR', 'Full Over Rush Rare'],
+    ['KP01-JP023 GRR', 'Gold Rush Rare'],
+    ['KP01-JP023 Gold Rush Rare', 'Gold Rush Rare'],
+    ['KP01-JP023 Gold Rush', 'Gold Rush Rare'],
+    ['KP01-JP023 Secret Rare', 'Secret Rare'],
+    ['KP01-JP023 ScR', 'Secret Rare'],
+    ['KP01-JP023 SE', 'Secret Rare'],
+    ['KP01-JP023 Secret', 'Secret Rare'],
+    ['KP01-JP023 UR', 'Ultra Rare'],
+    ['KP01-JP023 SR', 'Super Rare'],
+    ['KP01-JP023 R', 'Rare'],
+    ['KP01-JP023 N', 'Common'],
+    ['KP01-JP023 C', 'Common'],
+    ['KP01-JP023 NPR', 'Normal Parallel Rare'],
+    ['KP01-JP023 SPR', 'Super Parallel Rare'],
+    ['KP01-JP023 UPR', 'Ultra Parallel Rare'],
+    ['KP01-JP023 Rush Rare Red Version', 'Rush Rare (Special Red Version)'],
+    ['KP01-JP023 RRRed', 'Rush Rare (Special Red Version)'],
+    ['KP01-JP023 Ultra Rare Special Purple Version', 'Ultra Rare (Special Purple Version)'],
+    ['KP01-JP023 ORRBlack', 'Over Rush Rare (Premium Black Version)'],
+    ['KP01-JP023 Over Rush Rare Premium Black Version', 'Over Rush Rare (Premium Black Version)']
+  ])('%s -> %s', (title, rarity) => expect(rushRarityOf(title)).toBe(rarity))
+
+  it('the longest name wins over the shorter one inside it', () => {
+    expect(rushRarityOf('Full Over Rush Rare')).toBe('Full Over Rush Rare')
+    expect(rushRarityOf('Over Rush Rare')).toBe('Over Rush Rare')
+    expect(rushRarityOf('Gold Rush Rare')).toBe('Gold Rush Rare')
+  })
+
+  it('two different rarities, none, or a bare version colour read as nothing', () => {
+    expect(rushRarityOf('KP01-JP023 RR ORR')).toBeNull()
+    expect(rushRarityOf('KP01-JP023 Japanese NM')).toBeNull()
+    expect(rushRarityOf('KP01-JP023 Red Version')).toBeNull()
+    expect(rushRarityOf('KP01-JP023 Rare card')).toBeNull()
+  })
+
+  it('short tokens are whole upper-case words only', () => {
+    expect(rushRarityOf('Rescue Rush Duel card')).toBeNull()
+    expect(rushRarityOf("Rock 'n' Roll")).toBeNull()
+  })
+
+  it('every alias names a Rush rarity', () => {
+    expect(Object.values(RUSH_RARITY_ALIASES).every((r) => /Rare|Common/.test(r))).toBe(true)
   })
 })

@@ -60,6 +60,11 @@ export function onePieceDailyCalls(raw: string | undefined): number {
   return Number.isInteger(n) && n > 0 ? Math.min(n, ONEPIECE_MAX_DAILY_CALLS) : 0
 }
 
+/** Calls the One Piece sweep may still spend today, of `dailyCalls` (what the Rush sweep leaves it). */
+export function onePieceCallsLeft(db: SqlDb, now: Date, dailyCalls: number): number {
+  return Math.max(0, dailyCalls - readSweepDay(db, DAY_META, utcDay(now)).calls)
+}
+
 /** `OP17-005` → `OP17`; null for a prefix too short to search (`P-084`) or anything else. */
 export function opPrefixOf(number: string): string | null {
   const m = /^([A-Z]{2,3}[0-9]{2})-[0-9]{3}$/.exec(number)
@@ -111,7 +116,7 @@ const JAPANESE = /\bjapan(?:ese)?\b|\bjpn?\b|日本語|日本版|日版/i
 const OTHER_LANGUAGE =
   /\benglish\b|\beng?\b|\bchinese\b|\bcn\b|\bsimplified\b|\btraditional\b|\bkorean\b|\bkr\b|\bthai\b|\bfrench\b|\basian?\b|中文|简体|繁體|韓国/i
 /** Sealed product, supplies and lots; "poster" stays out of it (a Wanted Poster is a version). */
-const NOT_A_CARD =
+export const NOT_A_CARD =
   /\b(?:booster|sealed|box|tin|starter\s+deck|deck\s+set|sleeves?|playmat|binder|cases?|display|acrylic|frame[ds]?|figures?|keychain|lot|bundle|card\s+set|set\s+of)\b/i
 /** Event, promotional and special printings: other printings than the catalog's, or not priced here. */
 const OTHER_PRINTING =

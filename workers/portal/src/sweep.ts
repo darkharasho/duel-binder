@@ -18,8 +18,10 @@ export const SET_MAX_CALLS = 5
 export const POKEMON_KEY_PREFIX = 'pkm:'
 /** Japanese One Piece rows in price_sweeps have keys with this prefix; see onePieceSweep.ts. */
 export const ONEPIECE_KEY_PREFIX = 'op:'
+/** Japanese Rush Duel rows in price_sweeps have keys with this prefix; see rushSweep.ts. */
+export const RUSH_KEY_PREFIX = 'rush:'
 /** SQL condition on price_sweeps: a Yu-Gi-Oh! row, i.e. no other game's key prefix. */
-export const YUGIOH_KEYS = `key NOT LIKE '${POKEMON_KEY_PREFIX}%' AND key NOT LIKE '${ONEPIECE_KEY_PREFIX}%'`
+export const YUGIOH_KEYS = `key NOT LIKE '${POKEMON_KEY_PREFIX}%' AND key NOT LIKE '${ONEPIECE_KEY_PREFIX}%' AND key NOT LIKE '${RUSH_KEY_PREFIX}%'`
 
 export const DAY_MS = 24 * 3600 * 1000
 export const WEEK_MS = 7 * DAY_MS
@@ -69,6 +71,8 @@ export interface SweepClient {
   pokemonListings(codes: string[], lang: string): Promise<PokemonListings>
   /** One One Piece number prefix's raw listings (the price Worker's /v1/onepiece-listings), same shape. */
   onePieceListings(code: string, lang: string): Promise<PokemonListings>
+  /** One Rush Duel set's raw listings (the price Worker's /v1/rush-listings), same shape. */
+  rushListings(code: string, lang: string): Promise<PokemonListings>
   quota(): Promise<{ remaining: number | null }>
 }
 
@@ -123,6 +127,14 @@ export function sweepClientFor(env: PriceEnv): SweepClient | null {
       if (res.status !== 200) throw new Error(`One Piece sweep returned ${res.status}`)
       const body = (await res.json()) as Partial<PokemonListings> | null
       if (!body || !Array.isArray(body.items)) throw new Error('One Piece sweep returned an unexpected response')
+      return body as PokemonListings
+    },
+    async rushListings(code, lang) {
+      const res = await get(`/v1/rush-listings?${new URLSearchParams({ code, lang })}`)
+      if (res.status === 429) throw new SweepRateLimited()
+      if (res.status !== 200) throw new Error(`Rush sweep returned ${res.status}`)
+      const body = (await res.json()) as Partial<PokemonListings> | null
+      if (!body || !Array.isArray(body.items)) throw new Error('Rush sweep returned an unexpected response')
       return body as PokemonListings
     },
     async quota() {

@@ -72,6 +72,8 @@ export type MetaKey =
   | 'sweep_pokemon_day'
   | 'price_sweeps_op_listed_at'
   | 'sweep_onepiece_day'
+  | 'price_sweeps_rush_listed_at'
+  | 'sweep_rush_day'
   /** The portal's eBay sweep calls for one UTC day, as `YYYY-MM-DD:N`. */
   | 'sweep_calls_day'
   /** Graded-price eBay calls for one UTC day, as `YYYY-MM-DD:N` (workers/portal/src/gradedPrices.ts). */

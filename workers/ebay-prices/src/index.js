@@ -53,6 +53,11 @@ const CCG_SINGLES_CATEGORY = '183454'
 const ONEPIECE_MAX_PAGES = 3
 const ONEPIECE_LANGS = new Set(['ja'])
 const ONEPIECE_CODE = /^[A-Z]{2,3}[0-9]{2}$/
+// Rush Duel sweep: one set (KP01, SD01; a code without its RD/) in Japanese, at most 3 calls, in the same
+// category; the portal picks the listings (rushSweep.ts).
+const RUSH_MAX_PAGES = 3
+const RUSH_LANGS = new Set(['ja'])
+const RUSH_CODE = /^[A-Z0-9]{3,5}$/
 // 'ygo-collection-tracker' is what app versions before the Duel Binder rename send.
 const CLIENTS = new Set(['duel-binder', 'ygo-collection-tracker'])
 
@@ -294,6 +299,11 @@ function lookupOnePieceListings(env, code, lang) {
   return rawListings(env, `${code} ${EBAY_WORDS[lang]}`, CCG_SINGLES_CATEGORY, ONEPIECE_MAX_PAGES)
 }
 
+// One Japanese Rush Duel set's raw listings; the portal picks them (rushSweep.ts).
+function lookupRushListings(env, code) {
+  return rawListings(env, `${code} rush duel`, CCG_SINGLES_CATEGORY, RUSH_MAX_PAGES)
+}
+
 // Remaining Browse calls for the day; null fields on any failure.
 async function lookupQuota(env) {
   try {
@@ -513,6 +523,26 @@ export default {
         if (e?.status === 429) return respond({ error: 'rate limited' }, 429)
         console.error(
           'ebay onepiece listings failed',
+          String(e?.message ?? '')
+            .split(' ')
+            .slice(0, 2)
+            .join(' ')
+        )
+        return respond({ error: 'upstream' }, 502)
+      }
+    }
+    if (url.pathname === '/v1/rush-listings') {
+      const code = url.searchParams.get('code') ?? ''
+      const lang = url.searchParams.get('lang') ?? ''
+      if (!clientOk || !RUSH_LANGS.has(lang) || !RUSH_CODE.test(code)) {
+        return respond({ error: 'bad request' }, 400)
+      }
+      try {
+        return respond(await lookupRushListings(env, code))
+      } catch (e) {
+        if (e?.status === 429) return respond({ error: 'rate limited' }, 429)
+        console.error(
+          'ebay rush listings failed',
           String(e?.message ?? '')
             .split(' ')
             .slice(0, 2)

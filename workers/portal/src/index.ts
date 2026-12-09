@@ -26,6 +26,7 @@ import { sweepClientFor } from './sweep'
 import { gradedClientFor } from './gradedPrices'
 import { pokemonDailyCalls } from './pokemonSweep'
 import { onePieceDailyCalls } from './onePieceSweep'
+import { rushDailyCalls } from './rushSweep'
 import { handleSite } from './site/handler'
 import { routeHost, withAssetCache } from './site/host'
 import { createReleaseSource, type Downloads } from './site/releases'
@@ -44,6 +45,8 @@ export interface WorkerEnv extends Env {
   POKEMON_SWEEP_DAILY_CALLS?: string
   /** Browse calls a day for the Japanese One Piece sweep (wrangler.toml); see onePieceSweep.ts. */
   ONEPIECE_SWEEP_DAILY_CALLS?: string
+  /** Browse calls a day for the Japanese Rush Duel sweep (wrangler.toml); see rushSweep.ts. */
+  RUSH_SWEEP_DAILY_CALLS?: string
 }
 
 /** The single Durable Object holding the catalog and every user's collection. */
@@ -89,6 +92,7 @@ export class Store extends DurableObject<WorkerEnv> {
       {
         pokemonDailyCalls: pokemonDailyCalls(this.env.POKEMON_SWEEP_DAILY_CALLS),
         onePieceDailyCalls: onePieceDailyCalls(this.env.ONEPIECE_SWEEP_DAILY_CALLS),
+        rushDailyCalls: rushDailyCalls(this.env.RUSH_SWEEP_DAILY_CALLS),
         graded: gradedClientFor(this.env)
       }
     )

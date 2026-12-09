@@ -730,10 +730,11 @@
   transform: scaleX(-1);
 }
 
-/* ---- ADA: a black label, white rules and type, QR and cert beside the grade ---- */
+/* ---- ADA: a smoked, see-through label like TAG's clear plastic (the case shows through),
+   white rules and type, QR and cert beside the grade ---- */
 .slab-ada .slab-label {
   padding: calc(3 * var(--u)) calc(4 * var(--u));
-  background: #0d0d0d;
+  background: rgb(0 0 0 / 0.38);
   border: 1px solid rgb(255 255 255 / 0.85);
   color: #f2f2f2;
   font-weight: 700;
@@ -931,7 +932,7 @@
   box-shadow: inset 0 0 0 4cqw #f0b90b;
 }
 .slab-thumb.slab-ada .slab-strip {
-  background: #0d0d0d;
+  background: rgb(0 0 0 / 0.38);
   color: #fff;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.85);
 }

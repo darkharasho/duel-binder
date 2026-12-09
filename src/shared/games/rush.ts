@@ -15,7 +15,15 @@ export const RUSH_RARITIES = [
 
 export const RUSH_CARD_TYPES = ['Monster', 'Spell', 'Trap'] as const
 
-export const RUSH_ATTRIBUTES = ['LIGHT', 'DARK', 'EARTH', 'WATER', 'FIRE', 'WIND', 'DIVINE'] as const
+export const RUSH_ATTRIBUTES = [
+  'LIGHT',
+  'DARK',
+  'EARTH',
+  'WATER',
+  'FIRE',
+  'WIND',
+  'DIVINE'
+] as const
 
 export const RUSH: GameDef = {
   id: 'rush',

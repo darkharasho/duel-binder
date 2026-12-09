@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto'
 import type Database from 'better-sqlite3'
-import { mtgBackImageId, mtgImageId, onePieceImageId, rushId, tokenId } from '../../src/shared/games/ids'
+import {
+  mtgBackImageId,
+  mtgImageId,
+  onePieceImageId,
+  rushId,
+  tokenId
+} from '../../src/shared/games/ids'
 import {
   BULBAGARDEN_IMAGE_PREFIX,
   HAND_ART_PREFIX,

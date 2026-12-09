@@ -505,7 +505,12 @@ function resolve(deps: AppDeps, path: string): Target | null {
     if (game === 'rush') {
       // rush: Yugipedia source in step 2. Until then only what is already in R2 is served, and an
       // id never falls through to YGOPRODeck's imageUrl().
-      return { key: cardArtKey(kind, n), source: async () => null, cache: CARD_CACHE, anonymous: true }
+      return {
+        key: cardArtKey(kind, n),
+        source: async () => null,
+        cache: CARD_CACHE,
+        anonymous: true
+      }
     }
     if (game === 'op') {
       const row = deps.db

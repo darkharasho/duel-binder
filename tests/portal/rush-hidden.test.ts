@@ -97,13 +97,15 @@ describe('Rush Duel is hidden on every route', () => {
       [nami, 'nami']
     ] as const)
       db.prepare(
-        "INSERT INTO sessions (token_hash, user_id, kind, created_at, expires_at) VALUES (?, ?, 'desktop', ?, ?)"
+        `INSERT INTO sessions (token_hash, user_id, kind, created_at, expires_at)
+         VALUES (?, ?, 'desktop', ?, ?)`
       ).run(sha(name), id, NOW.toISOString(), '2099-01-01T00:00:00.000Z')
     for (const id of [luffy, nami])
       db.prepare("INSERT INTO game_testers (game, user_id) VALUES ('rush', ?)").run(id)
     for (const id of [zoro, nami])
       db.prepare(
-        "INSERT INTO friendships (requester_id, addressee_id, status, created_at, updated_at) VALUES (?, ?, 'accepted', ?, ?)"
+        `INSERT INTO friendships (requester_id, addressee_id, status, created_at, updated_at)
+         VALUES (?, ?, 'accepted', ?, ?)`
       ).run(id, luffy, T, T)
 
     const scope = userScope(luffy, 'rush')

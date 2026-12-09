@@ -237,7 +237,8 @@ describe('string branches on game, Rush decided explicitly', () => {
     setGame(db, 'mtg')
     addEntry(db, { printingId: mtg.printingIds[0], imageId: mtg.imageIds[0], quantity: 2 }, now)
     const card = db.prepare(
-      `INSERT INTO cards (id, game, name, type, frame_type, race, "desc", atk, level, attribute, updated_at)
+      `INSERT INTO cards (id, game, name, type, frame_type, race, "desc", atk, level, attribute,
+         updated_at)
        VALUES (?, 'rush', ?, 'Monster', 'rush', 'Dragon', '', ?, ?, 'LIGHT', '2026-12-08')`
     )
     card.run(aaaId, 'Aaa', 9000, 10)

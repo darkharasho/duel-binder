@@ -545,11 +545,21 @@ describe('per-game catalog feed', () => {
     expect(count('rush_cards')).toBe(1)
     expect(count('rush_images')).toBe(imageIds.length)
     expect(rush).toHaveLength(1 + 2 + 3 + 2 + 1 + 2)
-    for (const c of rush) if ('row' in c && c.row.game !== undefined) expect(c.row.game).toBe('rush')
+    for (const c of rush) {
+      if ('row' in c && c.row.game !== undefined) expect(c.row.game).toBe('rush')
+    }
 
-    for (const qs of ['?since=0&limit=5000&game=pkm', '?since=0&limit=5000&game=mtg', '?since=0&limit=5000&game=ygo', '?since=0&limit=5000']) {
+    for (const qs of [
+      '?since=0&limit=5000&game=pkm',
+      '?since=0&limit=5000&game=mtg',
+      '?since=0&limit=5000&game=ygo',
+      '?since=0&limit=5000'
+    ]) {
       const other = (await feed(qs)).changes
-      expect(other.some((c) => c.table === 'rush_cards' || c.table === 'rush_images'), qs).toBe(false)
+      expect(
+        other.some((c) => c.table === 'rush_cards' || c.table === 'rush_images'),
+        qs
+      ).toBe(false)
       expect(other.some((c) => 'row' in c && c.row.game === 'rush'), qs).toBe(false)
     }
   })

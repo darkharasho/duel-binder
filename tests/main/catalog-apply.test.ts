@@ -393,7 +393,8 @@ describe('applyChanges', () => {
       const db = await seededDb()
       const { imageIds, printingIds, cardIds } = seedRush(db)
       db.prepare(
-        `INSERT INTO collection_entries (uid, game, printing_id, image_id, quantity, created_at, updated_at)
+        `INSERT INTO collection_entries (uid, game, printing_id, image_id, quantity, created_at,
+           updated_at)
          VALUES ('rush-entry', 'rush', ?, ?, 1, 'x', 'x')`
       ).run(printingIds[0], imageIds[1])
       apply(db, [

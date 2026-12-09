@@ -24,12 +24,15 @@ export function seedRush(db: SqlDb): {
   db.transaction(() => {
     db.prepare(
       `INSERT INTO cards (id, game, name, type, frame_type, race, "desc", updated_at)
-       VALUES (?, 'rush', 'Sevens Road Magician', 'Monster', 'rush', 'Spellcaster', '', '2026-12-08')`
+       VALUES (?, 'rush', 'Sevens Road Magician', 'Monster', 'rush', 'Spellcaster', '',
+         '2026-12-08')`
     ).run(cardId)
     db.prepare(
-      `INSERT INTO rush_cards (card_id, page_id, ja_name, card_type, attribute, types, level, atk, def,
+      `INSERT INTO rush_cards (card_id, page_id, ja_name, card_type, attribute, types, level, atk,
+         def,
          legend, requirement, effect, archseries)
-       VALUES (?, ?, 'Sevens Road Magician', 'Monster', 'DARK', '["Spellcaster","Effect"]', 7, 2400, 1000,
+       VALUES (?, ?, 'Sevens Road Magician', 'Monster', 'DARK', '["Spellcaster","Effect"]', 7,
+         2400, 1000,
          0, 'Discard 1 card.', 'Draw 1 card.', '["Sevens Road"]')`
     ).run(cardId, PAGE_ID)
     const image = db.prepare(

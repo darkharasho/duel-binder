@@ -36,7 +36,8 @@ describe('migration V54 (rush_cards and rush_images)', () => {
     expect(
       old
         .prepare(
-          "SELECT set_code, set_rarity, language FROM card_printings WHERE game = 'rush' ORDER BY id"
+          `SELECT set_code, set_rarity, language FROM card_printings WHERE game = 'rush'
+           ORDER BY id`
         )
         .all()
     ).toEqual([
@@ -51,7 +52,7 @@ describe('migration V54 (rush_cards and rush_images)', () => {
     old.close()
   })
 
-  it('writing rush_cards drops the Rush rollups it feeds, not other games or unread columns', () => {
+  it('writing rush_cards drops the Rush rollups it feeds, not other games or unread ones', () => {
     const db = new Database(':memory:')
     db.pragma('foreign_keys = ON')
     migrate(db)

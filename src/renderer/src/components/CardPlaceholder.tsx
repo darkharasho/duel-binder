@@ -204,7 +204,10 @@ function MtgPlaceholder({
   )
 }
 
-/** Rush Duel's: a plain rounded card at its own aspect, with a thin inner border and no frame detail. */
+/**
+ * Rush Duel's: a plain rounded card at its own aspect, with a thin inner border and no frame
+ * detail.
+ */
 function RushPlaceholder({
   className,
   label,

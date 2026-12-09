@@ -59,7 +59,9 @@ export function tcgplayerUrl(t: BuyTarget, ids: AffiliateIds = AFFILIATE): strin
   let target: string
   if (t.tcgProductId) target = `https://www.tcgplayer.com/product/${t.tcgProductId}`
   else if (t.language === 'en')
-    target = `https://www.tcgplayer.com/search/${line}/product?q=${encodeURIComponent(words(t.name, t.setCode))}`
+    target = `https://www.tcgplayer.com/search/${line}/product?q=${encodeURIComponent(
+      words(t.name, t.setCode)
+    )}`
   else return null
   return `${ids.tcgplayerImpactBase}?u=${encodeURIComponent(target)}`
 }

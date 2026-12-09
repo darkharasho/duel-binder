@@ -371,7 +371,7 @@ async function resolveGame(raw: RawSignals, ctx: ResolveContext): Promise<ScanOu
   if (ctx.game === 'pkm') return resolvePokemonSignals(raw, ctx)
   if (ctx.game === 'op') return resolveOnePieceSignals(raw, ctx)
   if (ctx.game === 'mtg') return resolveMagicSignals(raw, ctx)
-  // rush: scanner step (Rush has features.scan false; until then it would fall into Yu-Gi-Oh! here).
+  // rush: scanner step (features.scan is false; until then Rush would fall into Yu-Gi-Oh! here).
   if (!raw.found) return { kind: 'none' }
   const artCard = await confidentArt(raw, ctx)
   const code = await byCode(raw, ctx)

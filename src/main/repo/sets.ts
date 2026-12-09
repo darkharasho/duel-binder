@@ -117,7 +117,8 @@ function gameTerm(db: SqlDb): string {
  * Rare): the rarest in RUSH_RARITIES first, then anything it doesn't name.
  */
 const RUSH_RANK = `CASE
-          CASE WHEN instr(p.set_rarity, ' (') > 0 THEN substr(p.set_rarity, 1, instr(p.set_rarity, ' (') - 1)
+          CASE WHEN instr(p.set_rarity, ' (') > 0
+            THEN substr(p.set_rarity, 1, instr(p.set_rarity, ' (') - 1)
             ELSE p.set_rarity END
           ${[...RUSH_RARITIES]
             .reverse()

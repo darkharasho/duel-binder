@@ -146,8 +146,8 @@ export const CATALOG_TABLES: CatalogTable[] = [
     name: 'rush_cards',
     key: ['card_id'],
     columns: [
-      'card_id', 'page_id', 'ja_name', 'card_type', 'property', 'attribute', 'types', 'level', 'atk',
-      'def', 'maximum_atk', 'legend', 'requirement', 'effect', 'archseries'
+      'card_id', 'page_id', 'ja_name', 'card_type', 'property', 'attribute', 'types', 'level',
+      'atk', 'def', 'maximum_atk', 'legend', 'requirement', 'effect', 'archseries'
     ],
     games: ['rush']
   },

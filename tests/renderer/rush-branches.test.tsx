@@ -35,8 +35,8 @@ describe('CardPlaceholder on Rush Duel', () => {
 
 describe('CardArt printing photos on Rush Duel', () => {
   beforeEach(() => resetPrintingPhotos())
-  it('requests no printing photo for a Rush image id', () => {
-    render(
+  it('requests no printing photo for a Rush image id, only for Yu-Gi-Oh!', () => {
+    const { unmount } = render(
       <CardArt
         imageId={RUSH_ID_MIN + 2001}
         printingId={9}
@@ -45,6 +45,9 @@ describe('CardArt printing photos on Rush Duel', () => {
       />
     )
     expect(screen.queryByTestId('printing-scan')).not.toBeInTheDocument()
+    unmount()
+    render(<CardArt imageId={5} printingId={9} size="small" alt="Kuriboh" />)
+    expect(screen.getByTestId('printing-scan')).toBeInTheDocument()
   })
 })
 

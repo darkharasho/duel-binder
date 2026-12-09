@@ -15,6 +15,7 @@ import { exportDeck } from './deckExport'
  * Piece its list, OPlay deck code or OPlay link.
  */
 export function ExportMenu({
+  // rush: decks step decides its export; never .ydk
   game = 'ygo',
   name,
   cards,

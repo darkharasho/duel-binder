@@ -415,7 +415,13 @@ describe('uploadCatalog', () => {
       '/admin/catalog/warm  ',
       '/admin/catalog/warm  '
     ])
-    expect(calls.map((c) => c.body.game).filter(Boolean)).toEqual(['ygo', 'pkm', 'op', 'mtg', 'rush'])
+    expect(calls.map((c) => c.body.game).filter(Boolean)).toEqual([
+      'ygo',
+      'pkm',
+      'op',
+      'mtg',
+      'rush'
+    ])
     expect(calls.find((c) => c.path === '/admin/catalog/finish')!.body.meta).toEqual({ db_version: '9.9', last_sync_at: NOW.toISOString() })
     expect(calls.every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
     work.close()

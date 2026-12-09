@@ -150,9 +150,8 @@ describe('game tester list', () => {
   })
 
   it('a Rush Duel tester sees Rush Duel and nothing else hidden', async () => {
-    expect((await post('/admin/testers', 'tok-owner', { game: 'rush', username: 'Kaiba' })).status).toBe(
-      200
-    )
+    const added = await post('/admin/testers', 'tok-owner', { game: 'rush', username: 'Kaiba' })
+    expect(added.status).toBe(200)
     expect(gamesFor(deps, kaiba)).toEqual(['ygo', 'pkm', 'rush'])
     expect(testerGames(db, kaiba)).toEqual(['rush'])
     expect((await list('tok-owner')).filter((r) => r.game === 'rush')).toHaveLength(1)

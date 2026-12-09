@@ -310,8 +310,56 @@ describe('Rush Duel is hidden on every route', () => {
   })
 
   it('art is not hidden', async () => {
+    // Not refused for access; with an empty bucket it answers 404 like any image (Task 3).
     const res = await send(`/img/small/${rush.imageIds[0]}`, null)
-    expect(res.status).not.toBe(403)
+    expect(res.status).toBe(404)
+  })
+
+  it('old client on a tester account sees only Yu-Gi-Oh! and leaves Rush untouched', async () => {
+    // A v0.20 client: bearer only, no game header, no game= parameter.
+    const legacy = (path: string, init: RequestInit = {}): Promise<Response> =>
+      handle(
+        new Request(BASE + path, {
+          ...init,
+          headers: { 'content-type': 'application/json', ...bearer('luffy') }
+        }),
+        deps
+      )
+    const rushRows = (): unknown[] =>
+      db.prepare("SELECT * FROM collection_entries WHERE game = 'rush' ORDER BY id").all()
+    const before = rushRows()
+    expect(before).toHaveLength(1)
+    const ygo = db
+      .prepare(
+        `SELECT p.pkey, i.image_id AS imageId FROM card_printings p
+         JOIN card_images i ON i.card_id = p.card_id
+         WHERE p.game = 'ygo' AND p.language = 'en' ORDER BY p.id, i.sort_order LIMIT 1`
+      )
+      .get() as { pkey: string; imageId: number }
+    const entry = {
+      uid: Z1,
+      pkey: ygo.pkey,
+      imageId: ygo.imageId,
+      quantity: 1,
+      notes: '',
+      createdAt: T,
+      updatedAt: T,
+      deletedAt: null
+    }
+    const pushed = await legacy('/api/sync/push', {
+      method: 'POST',
+      body: JSON.stringify({ entries: [entry] })
+    })
+    expect(((await pushed.json()) as { results: unknown[] }).results).toEqual([
+      { uid: Z1, status: 'applied' }
+    ])
+    const pulled = (await (await legacy('/api/sync/pull?cursor=0')).json()) as {
+      entries: { uid: string; pkey: string }[]
+    }
+    expect(pulled.entries.map((e) => e.uid)).toEqual([Z1])
+    expect(JSON.stringify(pulled)).not.toContain(rushPkey)
+    // The Rush entry is exactly as it was: same server_seq, not deleted.
+    expect(rushRows()).toEqual(before)
   })
 
   it('removed tester', async () => {

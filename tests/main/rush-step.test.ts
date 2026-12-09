@@ -230,6 +230,20 @@ describe('runRushStep', () => {
     expect(revs().get(SEVENS.title)).toBe(10)
   })
 
+  test('a card page the catalog leaves out is counted and logged, not a problem', async () => {
+    const { client, state } = wiki()
+    state.texts.set(HOLE.title, fx('Mokey Mokey King (Rush Duel)'))
+    const logs: string[] = []
+    const out = await run(client, logs)
+    expect(out.problems).toEqual([])
+    expect(out.skipped).toEqual({ 'no Japanese printing': 1 })
+    expect(out.report!.cards).toBe(1)
+    expect(revs().get(HOLE.title)).toBe(20)
+    expect(logs.some((l) => l.includes(HOLE.title) && l.includes('no Japanese printing'))).toBe(
+      true
+    )
+  })
+
   test('a corrupt cache file is an error, not a throw', async () => {
     const { client } = wiki()
     const { writeFileSync } = await import('node:fs')

@@ -113,6 +113,24 @@ export function parseRushPage(wikitext: string): RushPage | null {
   }
 }
 
+/** Why a Rush card page holds nothing the catalog keeps. */
+export type RushSkipReason = 'not a card' | 'no Japanese printing'
+
+/**
+ * Why `parseRushPage` leaves a real card page out, or null when it doesn't (it reads the card)
+ * or the page isn't one (no {{CardTable2}}: a problem, not a skip). Duel Markers, Skill Cards and
+ * non-game pages aren't cards; announced cards (`RD/KP28-JP0??` with no rarity), English-only
+ * prints and set-less event cards have no Japanese printing yet.
+ */
+export function rushSkipReason(wikitext: string): RushSkipReason | null {
+  const f = cardTable(wikitext)
+  if (!f || parseRushPage(wikitext)) return null
+  const rawType = f.get('card_type')?.trim() || 'Monster'
+  // "???": an announced card whose type isn't out yet.
+  if (rawType !== '???' && !CARD_TYPES.some((t) => t === rawType)) return 'not a card'
+  return 'no Japanese printing'
+}
+
 /** One entry of a card gallery's Japanese Rush block. */
 export interface RushGalleryLine {
   code: string

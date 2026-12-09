@@ -434,7 +434,7 @@ function rushStep(): ServerStep {
       .concat(
         rollupTriggers44(
           'rush_cards',
-          ['card_id', 'card_type', 'attribute', 'types', 'level'],
+          ['card_id', 'card_type', 'attribute', 'types', 'level', 'legend', 'maximum_atk'],
           () => "'rush'"
         )
       )

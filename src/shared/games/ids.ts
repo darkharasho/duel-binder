@@ -150,7 +150,12 @@ export const mtgCardId = (lang: string, oracleId: string): number =>
 export const mtgImageId = (scryfallId: string): number => mtgId(`${scryfallId.toLowerCase()}#img`)
 export const mtgBackImageId = (scryfallId: string): number => mtgId(`${scryfallId.toLowerCase()}#back`)
 
-export const rushId = (pageId: number): number => RUSH_ID_MIN + pageId
+export const rushId = (pageId: number): number => {
+  // Stay inside the Rush range: past 2 ** 37 the id would reach the next game's.
+  if (!Number.isInteger(pageId) || pageId < 0 || pageId >= RUSH_ID_MIN)
+    throw new RangeError(`Rush page id out of range: ${pageId}`)
+  return RUSH_ID_MIN + pageId
+}
 export const isRushId = (id: number): boolean => id >= RUSH_ID_MIN && id < MTG_ID_MIN
 
 export function gameOfId(id: number): GameId {

@@ -71,6 +71,13 @@ describe('migration V54 (rush_cards and rush_images)', () => {
     expect(rollups()).toBe(2) // game text no rollup reads
     db.prepare('UPDATE rush_cards SET level = 8 WHERE card_id = ?').run(cardIds[0])
     expect(db.prepare('SELECT key FROM catalog_rollups').all()).toEqual([{ key: 'mtg' }])
+    // The LEGEND and MAXIMUM filter values read these two columns, so each alone drops the rollup.
+    reset()
+    db.prepare('UPDATE rush_cards SET legend = 1 WHERE card_id = ?').run(cardIds[0])
+    expect(db.prepare('SELECT key FROM catalog_rollups').all()).toEqual([{ key: 'mtg' }])
+    reset()
+    db.prepare('UPDATE rush_cards SET maximum_atk = 4000 WHERE card_id = ?').run(cardIds[0])
+    expect(db.prepare('SELECT key FROM catalog_rollups').all()).toEqual([{ key: 'mtg' }])
     db.close()
   })
 

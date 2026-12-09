@@ -844,6 +844,13 @@ describe('server-57 feeds rush_cards', () => {
     expect(changed()).toEqual([]) // game text no rollup reads
     db.prepare('UPDATE rush_cards SET level = 8 WHERE card_id = ?').run(cardIds[0])
     expect(changed()).toEqual(['rush'])
+    // The LEGEND and MAXIMUM filter values read these two columns, so each alone marks it.
+    db.prepare('DELETE FROM catalog_rollup_changes').run()
+    db.prepare('UPDATE rush_cards SET legend = 1 WHERE card_id = ?').run(cardIds[0])
+    expect(changed()).toEqual(['rush'])
+    db.prepare('DELETE FROM catalog_rollup_changes').run()
+    db.prepare('UPDATE rush_cards SET maximum_atk = 4000 WHERE card_id = ?').run(cardIds[0])
+    expect(changed()).toEqual(['rush'])
     db.close()
   })
 

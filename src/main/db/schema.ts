@@ -815,10 +815,10 @@ CREATE TABLE rush_images (image_id INTEGER PRIMARY KEY REFERENCES card_images(im
  * games' rollups alone. The plain triggers are created first, then made game-aware.
  */
 export const SCHEMA_V54 = `${RUSH_TABLES}
-${rollupTriggers('rush_cards', ['card_id', 'card_type', 'attribute', 'types', 'level'])}
+${rollupTriggers('rush_cards', ['card_id', 'card_type', 'attribute', 'types', 'level', 'legend', 'maximum_atk'])}
 ${gameRollupTriggers(
   'rush_cards',
-  ['card_id', 'card_type', 'attribute', 'types', 'level'],
+  ['card_id', 'card_type', 'attribute', 'types', 'level', 'legend', 'maximum_atk'],
   () => "'rush'"
 )}
 `

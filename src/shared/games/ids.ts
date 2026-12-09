@@ -4,8 +4,9 @@ import type { GameId } from './types'
 export const PKM_ID_MIN = 2 ** 40
 
 /**
- * Rush Duel ids live in [2^37, 2^38): above every Yu-Gi-Oh! id (passcodes, token ids below 2^31), below
- * Magic's. A card or image is a Yugipedia page id added to RUSH_ID_MIN, so it is stable and names its page.
+ * Rush Duel ids live in [2^37, 2^38): above every Yu-Gi-Oh! id (passcodes, token ids below 2^31),
+ * below Magic's. A card or image is a Yugipedia page id added to RUSH_ID_MIN, so it is stable and
+ * names its page.
  */
 export const RUSH_ID_MIN = 2 ** 37
 
@@ -153,9 +154,13 @@ export const rushId = (pageId: number): number => RUSH_ID_MIN + pageId
 export const isRushId = (id: number): boolean => id >= RUSH_ID_MIN && id < MTG_ID_MIN
 
 export function gameOfId(id: number): GameId {
-  return id >= PKM_ID_MIN ? 'pkm' : id >= ONEPIECE_ID_MIN ? 'op' : id >= MTG_ID_MIN
-          ? 'mtg'
-          : id >= RUSH_ID_MIN
-            ? 'rush'
-            : 'ygo'
+  return id >= PKM_ID_MIN
+    ? 'pkm'
+    : id >= ONEPIECE_ID_MIN
+      ? 'op'
+      : id >= MTG_ID_MIN
+        ? 'mtg'
+        : id >= RUSH_ID_MIN
+          ? 'rush'
+          : 'ygo'
 }

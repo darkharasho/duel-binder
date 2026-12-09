@@ -25,7 +25,8 @@ const DEMO_USER: Me = {
   username: 'demo',
   displayName: 'Demo Duelist',
   avatarUrl: null,
-  // Every game, so the switch can be looked at; the demo catalog is Yu-Gi-Oh! only.
+  // Every game, so the switch can be looked at; the demo catalog is Yu-Gi-Oh! only (Rush and the
+  // others show an empty catalog).
   games: ['ygo', 'pkm', 'op', 'mtg', 'rush']
 }
 

@@ -295,6 +295,7 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
     opts.checkAccuracy ??
     ((w: Database.Database, bytes: Uint8Array, game: GameId) =>
       // Magic's file goes up ungated (below), so it never reaches the Yu-Gi-Oh! shots.
+      // rush: scanner step (no fingerprint stage; it would read the Yu-Gi-Oh! shots here).
       checkAccuracy(w, bytes, game === 'pkm' ? PKM_FIXTURES_DIR : FIXTURES_DIR, game))
   // The catalog is the job's main product, so a fingerprint failure never stops its upload; it
   // is reported as a problem instead. Each game's file is gated and uploaded on its own.

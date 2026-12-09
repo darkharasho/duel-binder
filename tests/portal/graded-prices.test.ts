@@ -140,6 +140,18 @@ describe('graded prices', () => {
     ).toMatchObject({ code: 'LOB-EN001' })
   })
 
+  it('never searches a Rush Duel slab (the eBay Worker has no Rush category yet)', () => {
+    const row = {
+      set_code: 'RD/KP01-JP023',
+      set_name: 'Rush Duel Kaiser Pack 01',
+      language: 'ja',
+      name: 'Sevens Road Magician',
+      set_rarity: 'Rush Rare',
+      first_in_set: 0
+    }
+    expect(gradedQuery({ game: 'rush', pkey: 'k', company: 'PSA', grade: '10' }, row)).toBeNull()
+  })
+
   it('prices each owned key once, skips removed slabs, and stores what it found', async () => {
     slab('first')
     slab('first') // A second copy of the same key: one lookup.

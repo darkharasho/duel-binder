@@ -816,7 +816,11 @@ CREATE TABLE rush_images (image_id INTEGER PRIMARY KEY REFERENCES card_images(im
  */
 export const SCHEMA_V54 = `${RUSH_TABLES}
 ${rollupTriggers('rush_cards', ['card_id', 'card_type', 'attribute', 'types', 'level'])}
-${gameRollupTriggers('rush_cards', ['card_id', 'card_type', 'attribute', 'types', 'level'], () => "'rush'")}
+${gameRollupTriggers(
+  'rush_cards',
+  ['card_id', 'card_type', 'attribute', 'types', 'level'],
+  () => "'rush'"
+)}
 `
 
 /** The server keeps rollups out, as V24 does. */

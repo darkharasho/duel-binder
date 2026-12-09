@@ -419,8 +419,8 @@ const SERVER_57_RUSH_IMAGES: FrozenTable = {
 
 /**
  * The Rush Duel tables join the change feed: `catalog_seq`, its index and the seq triggers, whose
- * tombstones are Rush Duel ones, and the game's rollup triggers (as server-44 has for Magic). Desktop step 54 runs first and the tables start empty, so there is
- * nothing to backfill.
+ * tombstones are Rush Duel ones, and the game's rollup triggers (as server-44 has for Magic).
+ * Desktop step 54 runs first and the tables start empty, so there is nothing to backfill.
  */
 function rushStep(): ServerStep {
   return {

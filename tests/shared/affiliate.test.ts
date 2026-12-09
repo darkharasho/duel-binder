@@ -41,6 +41,16 @@ describe('affiliate buy links', () => {
     expect(inner(tcgplayerUrl(target({ game: 'mtg' }), ids))).toContain('/search/magic/')
   })
 
+  it('Rush Duel has no TCGplayer link (TCGplayer has no Japanese Rush), only eBay', () => {
+    for (const t of [
+      target({ game: 'rush', name: 'Sevens Road Magician', setCode: 'RD/KP01-JP023' }),
+      target({ game: 'rush', language: 'ja', tcgProductId: 9 })
+    ]) {
+      expect(tcgplayerUrl(t, ids)).toBeNull()
+      expect(buyLinks(t, ids).map((l) => l.store)).toEqual(['ebay'])
+    }
+  })
+
   it('non-English printing without id has no TCGplayer link', () => {
     expect(tcgplayerUrl(target({ language: 'ja' }), ids)).toBeNull()
     expect(

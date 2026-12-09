@@ -432,7 +432,8 @@ export function getFacets(db: SqlDb, scope: Scope = LOCAL): Facets {
   const owned = new Set(distinct('p.language'))
   const game = scopeGame(db, scope)
   const pkm = game === 'pkm'
-  // These three are Yu-Gi-Oh columns; 'pkm', 'op' and 'mtg' have their own facets below.
+  // These three are Yu-Gi-Oh columns; 'pkm', 'op' and 'mtg' have their own facets below, and 'rush'
+  // has none until step 2.
   const ygo = game === 'ygo'
   const ownedCards = `SELECT p.card_id FROM collection_entries e JOIN card_printings p ON p.id = e.printing_id AND +p.game = ${scope.game} WHERE ${scope.where('e')}`
   return {

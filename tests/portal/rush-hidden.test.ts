@@ -191,7 +191,14 @@ describe('Rush Duel is hidden on every route', () => {
     ).toEqual([{ uid: Z1, status: 'unknown-printing' }])
     expect(
       await post('wishlist-push', [
-        { pkey: rushPkey, game: 'rush', quantity: null, createdAt: T, updatedAt: T, deletedAt: null }
+        {
+          pkey: rushPkey,
+          game: 'rush',
+          quantity: null,
+          createdAt: T,
+          updatedAt: T,
+          deletedAt: null
+        }
       ])
     ).toEqual([{ pkey: rushPkey, status: 'skipped' }])
     expect(

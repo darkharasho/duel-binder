@@ -522,7 +522,8 @@ export function browseFacets(db: SqlDb, scope: Scope = LOCAL, language?: Languag
     )
   const game = scopeGame(db, scope)
   const pkm = game === 'pkm'
-  // These four are Yu-Gi-Oh columns; 'pkm', 'op' and 'mtg' have their own facets below.
+  // These four are Yu-Gi-Oh columns; 'pkm', 'op' and 'mtg' have their own facets below, and 'rush'
+  // has none until step 2.
   const ygo = game === 'ygo'
   return {
     cardTypes: ygo ? col('type') : [],

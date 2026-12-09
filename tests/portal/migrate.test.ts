@@ -486,7 +486,8 @@ describe('server-18 (pokemon_cards traditional_twin_id)', () => {
     runSteps(old, [
       ...MIGRATIONS,
       ...SERVER_STEPS.filter(
-        (s) => s.name !== 'server-18' &&
+        (s) =>
+          s.name !== 'server-18' &&
           s.name !== 'server-40' &&
           s.name !== 'server-44' &&
           s.name !== 'server-57'
@@ -832,9 +833,11 @@ describe('server-57 feeds rush_cards', () => {
     migrateServer(db)
     const { cardIds } = seedRush(db)
     const changed = (): string[] =>
-      (db.prepare('SELECT game FROM catalog_rollup_changes ORDER BY game').all() as { game: string }[]).map(
-        (r) => r.game
-      )
+      (
+        db.prepare('SELECT game FROM catalog_rollup_changes ORDER BY game').all() as {
+          game: string
+        }[]
+      ).map((r) => r.game)
     expect(changed()).toContain('rush')
     db.prepare('DELETE FROM catalog_rollup_changes').run()
     db.prepare('UPDATE rush_cards SET effect = ? WHERE card_id = ?').run('x', cardIds[0])

@@ -30,7 +30,8 @@ export const RARITY_ABBREVIATIONS: Record<GameId, Record<string, string>> = {
     str: 'Starlight Rare'
   },
   op: { sp: 'SP', sec: 'SEC' },
-  mtg: {}
+  mtg: {},
+  rush: {}
 }
 
 const MAX_SET_WORDS = 6

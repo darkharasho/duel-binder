@@ -21,7 +21,8 @@ export const ART_BOX: Record<GameId, ArtBox> = {
   ygo: { x: 0, y: 0, w: 1, h: 1 },
   pkm: CARD_ART,
   op: CARD_ART,
-  mtg: CARD_ART
+  mtg: CARD_ART,
+  rush: CARD_ART
 }
 
 const SIZE = 32
@@ -215,6 +216,10 @@ const GAME_COLOURS: Record<GameId, [RGB, RGB]> = {
   mtg: [
     [194, 65, 12],
     [245, 158, 11]
+  ],
+  rush: [
+    [225, 29, 72],
+    [251, 113, 133]
   ]
 }
 

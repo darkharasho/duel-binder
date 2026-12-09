@@ -86,7 +86,8 @@ export function getStats(db: SqlDb, scope: Scope = LOCAL): CollectionStats {
       ygo: () => [...frames],
       pkm: () => pokemonCategories(db, scope),
       op: () => onePieceCardTypes(db, scope),
-      mtg: () => magicCardTypes(db, scope)
+      mtg: () => magicCardTypes(db, scope),
+      rush: () => []
     })()
       .map(([frameType, count]) => ({ frameType, count }))
       .sort((a, b) => b.count - a.count),

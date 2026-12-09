@@ -357,7 +357,9 @@ export function listEntries(db: SqlDb, f: CollectionFilters, scope: Scope = LOCA
         where.push(fin.sql)
         params.push(...fin.args)
       }
-    }
+    },
+    // Rush's own filters (rushCardTypes and the rest) are wired in step 2.
+    rush: () => {}
   })()
   inList('p.set_name', f.setNames)
   // Magic's rarity is the base rarity: Rare also takes the foil and etched printings.

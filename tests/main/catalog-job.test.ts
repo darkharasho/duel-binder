@@ -412,9 +412,10 @@ describe('uploadCatalog', () => {
       '/admin/catalog/warm  ',
       '/admin/catalog/warm  ',
       '/admin/catalog/warm  ',
+      '/admin/catalog/warm  ',
       '/admin/catalog/warm  '
     ])
-    expect(calls.map((c) => c.body.game).filter(Boolean)).toEqual(['ygo', 'pkm', 'op', 'mtg'])
+    expect(calls.map((c) => c.body.game).filter(Boolean)).toEqual(['ygo', 'pkm', 'op', 'mtg', 'rush'])
     expect(calls.find((c) => c.path === '/admin/catalog/finish')!.body.meta).toEqual({ db_version: '9.9', last_sync_at: NOW.toISOString() })
     expect(calls.every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
     work.close()
@@ -514,6 +515,7 @@ describe('uploadCatalog', () => {
       '/admin/catalog/warm ',
       '/admin/catalog/warm ',
       '/admin/catalog/warm ',
+      '/admin/catalog/warm ',
       '/admin/catalog/warm '
     ])
     base.close()
@@ -532,8 +534,8 @@ describe('uploadCatalog', () => {
       upserted: 1,
       deleted: 0
     })
-    expect(calls.filter((c) => c.path === '/admin/catalog/warm')).toHaveLength(4)
-    expect(warn).toHaveBeenCalledTimes(4)
+    expect(calls.filter((c) => c.path === '/admin/catalog/warm')).toHaveLength(5)
+    expect(warn).toHaveBeenCalledTimes(5)
     warn.mockRestore()
     base.close()
     work.close()

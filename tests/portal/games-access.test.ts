@@ -121,7 +121,7 @@ describe('per-user game access', () => {
   })
 
   it('/api/me lists Pokémon only for the ADMIN_DISCORD_ID account', async () => {
-    expect((await meFor(co)).games).toEqual(['ygo', 'pkm', 'op', 'mtg'])
+    expect((await meFor(co)).games).toEqual(['ygo', 'pkm', 'op', 'mtg', 'rush'])
     expect((await meFor(cb)).games).toEqual(['ygo'])
   })
 
@@ -286,7 +286,7 @@ describe('/api/me games list', () => {
       const res = await handle(new Request(BASE + '/api/me', { headers: { cookie: `session=${token}` } }), deps)
       return ((await res.json()) as { games: string[] }).games
     }
-    expect(await gamesOf(ownerId, 'o')).toEqual(['ygo', 'pkm', 'op', 'mtg'])
+    expect(await gamesOf(ownerId, 'o')).toEqual(['ygo', 'pkm', 'op', 'mtg', 'rush'])
     expect(await gamesOf(otherId, 'x')).toEqual(['ygo', 'pkm'])
     GAMES.mtg.access = 'everyone'
     GAMES.op.access = 'everyone'

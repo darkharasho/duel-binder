@@ -34,6 +34,8 @@ export function chaseTier(game: GameId | undefined, rarity: string | null, name 
     },
     op: () => (OP_TOP.test(r) ? 2 : OP_CHASE.test(r) ? 1 : 0),
     mtg: () => (MTG_TOP.test(r) ? 2 : MTG_CHASE.test(r) ? 1 : 0),
+    // Rush's own tiers come with its rarities in step 2.
+    rush: () => 0,
     ygo: () => (YGO_TOP.test(r) ? 2 : YGO_CHASE.test(r) ? 1 : 0)
   })()
 }

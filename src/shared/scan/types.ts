@@ -78,7 +78,7 @@ export interface ScanDraft {
   flag: 'check-rarity' | 'pick-printing' | 'other-set' | null
   via: 'code' | 'art' | 'name'
   /** A Pokémon or One Piece card; left out for Yu-Gi-Oh, so its drafts are as they always were. */
-  game?: 'pkm' | 'op' | 'mtg'
+  game?: 'pkm' | 'op' | 'mtg' | 'rush'
   /** Shown in a graded slab; priced as the raw card. */
   slab?: true
   /** What the slab's label was read as (grader, grade, cert), once read; only with `slab`. */

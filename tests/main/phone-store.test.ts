@@ -914,6 +914,10 @@ describe('phone store', () => {
     db.prepare(
       "INSERT INTO cards (id, game, name, type, frame_type, race, \"desc\", updated_at) VALUES (?, 'mtg', 'Bolt', 'Instant', 'mtg', '', '', '2026-10-29')"
     ).run(2 ** 38 + 1)
+    // The owner also sees Rush Duel, which has no catalog yet; a row keeps its emptiness from re-opening the limit.
+    db.prepare(
+      "INSERT INTO cards (id, game, name, type, frame_type, race, \"desc\", updated_at) VALUES (?, 'rush', 'Rush Card', 'Monster', 'rush', '', '', '2026-10-29')"
+    ).run(2 ** 37 + 1)
 
     // Once it has rows, the daily limit holds again.
     requests = []
@@ -940,6 +944,10 @@ describe('phone store', () => {
     db.prepare(
       "INSERT INTO cards (id, game, name, type, frame_type, race, \"desc\", updated_at) VALUES (?, 'mtg', 'Bolt', 'Instant', 'mtg', '', '', '2026-10-29')"
     ).run(2 ** 38 + 1)
+    // The owner also sees Rush Duel, which has no catalog yet; a row keeps its emptiness from re-opening the limit.
+    db.prepare(
+      "INSERT INTO cards (id, game, name, type, frame_type, race, \"desc\", updated_at) VALUES (?, 'rush', 'Rush Card', 'Monster', 'rush', '', '', '2026-10-29')"
+    ).run(2 ** 37 + 1)
 
     clock = new Date(SERVER_NOW.getTime() + 3_600_000)
     requests = []

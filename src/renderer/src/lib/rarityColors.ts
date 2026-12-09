@@ -55,7 +55,7 @@ const MAGIC_COLORS: Record<string, string> = {
 
 /** A game's rarity colours (exact labels). */
 export const rarityColors = (game: GameId): Record<string, string> =>
-  byGame(game, { ygo: RARITY_COLORS, pkm: POKEMON_COLORS, op: ONE_PIECE_COLORS, mtg: MAGIC_COLORS })
+  byGame(game, { ygo: RARITY_COLORS, pkm: POKEMON_COLORS, op: ONE_PIECE_COLORS, mtg: MAGIC_COLORS, rush: {} })
 
 /** A Pokémon version with its subtype in front ("Shadowless Holofoil") takes its base version's colour. */
 function pokemonColor(version: string): string | undefined {
@@ -73,7 +73,9 @@ export function rarityColor(rarity: string, game: GameId = 'ygo'): string {
     pkm: () => pokemonColor(rarity),
     // A version label ("SR (Alternate Art)") takes its rarity code's colour.
     op: () => ONE_PIECE_COLORS[rarity.split(' ')[0]],
-    mtg: () => MAGIC_COLORS[rarity.split(' (')[0]]
+    mtg: () => MAGIC_COLORS[rarity.split(' (')[0]],
+    // No Rush rarity colours until step 2.
+    rush: () => undefined
   })()
   return own ?? '#9ca3af'
 }

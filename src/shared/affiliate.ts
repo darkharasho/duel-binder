@@ -37,7 +37,9 @@ const TCGPLAYER_LINE: Record<GameId, string> = {
   ygo: 'yugioh',
   pkm: 'pokemon',
   mtg: 'magic',
-  op: 'one-piece-card-game'
+  op: 'one-piece-card-game',
+  // TCGplayer has no Rush Duel line; its Yu-Gi-Oh! search is the neutral stand-in until step 2.
+  rush: 'yugioh'
 }
 
 const words = (...parts: string[]): string =>

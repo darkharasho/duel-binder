@@ -471,6 +471,12 @@ async function bootstrap(): Promise<void> {
       portal,
       game: 'mtg',
       token: () => tokens.get()
+    }),
+    rush: createFingerprintStore({
+      dir: join(userData, 'scan'),
+      portal,
+      game: 'rush',
+      token: () => tokens.get()
     })
   }
   /** Re-downloads the files of the games this account can see (a game it can't has no file for it). */

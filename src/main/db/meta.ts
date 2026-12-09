@@ -30,6 +30,8 @@ export type MetaKey =
   | 'catalog_cursor:op'
   /** The same for Magic. */
   | 'catalog_cursor:mtg'
+  /** The same for Rush Duel. */
+  | 'catalog_cursor:rush'
   /**
    * Seq of the last change downloaded into `catalog_staging`: the switch's snapshot until it's done,
    * then a delta pull not yet applied (Yu-Gi-Oh!).
@@ -41,6 +43,8 @@ export type MetaKey =
   | 'catalog_staging_cursor:op'
   /** The same for a Magic delta pull. */
   | 'catalog_staging_cursor:mtg'
+  /** The same for a Rush Duel delta pull. */
+  | 'catalog_staging_cursor:rush'
   /** Where a snapshot import of a game has got to, as JSON (see catalog/snapshot.ts). */
   | 'catalog_snapshot:pkm'
   | 'catalog_snapshot:op'

@@ -62,7 +62,9 @@ export const DECK_FORMATS: Record<GameId, readonly DeckFormat[]> = {
     { id: 'vintage', label: 'Vintage', sections: MTG_SECTIONS, priceRegion: 'en' },
     { id: 'pauper', label: 'Pauper', sections: MTG_SECTIONS, priceRegion: 'en' },
     { id: 'commander', label: 'Commander', sections: MTG_COMMANDER_SECTIONS, priceRegion: 'en' }
-  ]
+  ],
+  // Decks for Rush Duel are not built yet.
+  rush: []
 }
 
 export function formatOf(game: GameId, id: string): DeckFormat | null {

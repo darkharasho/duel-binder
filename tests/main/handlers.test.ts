@@ -112,7 +112,8 @@ async function makeHandlers(
       ygo: noFingerprints,
       pkm: noFingerprints,
       op: noFingerprints,
-      mtg: noFingerprints
+      mtg: noFingerprints,
+      rush: noFingerprints
     },
     ocr: {
       read: async () => [],

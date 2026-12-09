@@ -106,7 +106,8 @@ export const gameFactsRead = (game: GameId): { cols: string; join: string } =>
     ygo: NO_ONEPIECE,
     pkm: NO_ONEPIECE,
     op: { cols: `, ${ONEPIECE_COLS}`, join: 'LEFT JOIN onepiece_cards oc ON oc.card_id = c.id' },
-    mtg: { cols: `, ${MTG_COLS}`, join: 'LEFT JOIN mtg_cards mc ON mc.card_id = c.id' }
+    mtg: { cols: `, ${MTG_COLS}`, join: 'LEFT JOIN mtg_cards mc ON mc.card_id = c.id' },
+    rush: NO_ONEPIECE
   })
 
 export function parseTypes(json: string | null | undefined): string[] {
@@ -469,7 +470,8 @@ function searchCardRows(db: SqlDb, text: string, limit: number, scope: Scope): C
       pkm: { table: 'pokemon_cards', col: 'local_name', text },
       op: null,
       // Magic matches a lowercased copy: SQLite folds ASCII case only (magicNameSearchKey).
-      mtg: { table: 'mtg_cards', col: 'local_name_search', text: magicNameSearchKey(text) }
+      mtg: { table: 'mtg_cards', col: 'local_name_search', text: magicNameSearchKey(text) },
+      rush: null
     }
   )
   if (localNames) {

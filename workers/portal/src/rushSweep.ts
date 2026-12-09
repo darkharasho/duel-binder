@@ -218,7 +218,9 @@ export function assignRushSweep(
   now: Date
 ): { priced: number } {
   const printings = (
-    db.prepare(RUSH_PRINTINGS_SQL).all(`RD/${set}-%`) as (RushSetPrinting & { eligible: number })[]
+    db.prepare(RUSH_PRINTINGS_SQL).all(`RD/${set}-%`) as (Omit<RushSetPrinting, 'eligible'> & {
+      eligible: number
+    })[]
   ).map((p) => ({ ...p, eligible: p.eligible === 1 }))
   const prices = rushSetPrices(result.items, printings, set)
   const checkedAt = result.checkedAt ?? now.toISOString()

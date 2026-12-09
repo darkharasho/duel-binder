@@ -13,6 +13,7 @@ function fakeClient(files: Record<string, string[]>): YugipediaClient & {
 } {
   return {
     listCategoryPages: async () => [],
+    pageRevisions: async () => new Map(),
     filePageIds: async () => new Map(),
     imageUrlsByPageId: async () => new Map(),
     listSetListTitles: async () => [],

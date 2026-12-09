@@ -129,18 +129,121 @@ export const RARITY_ALIASES = Object.freeze({
   'Ultra Rare (Special Purple Version)': 'Ultra Rare (Special Purple Version)'
 })
 
+// Japanese Rush Duel: title tokens -> the Rush catalog's set_rarity names. Kept apart from
+// RARITY_ALIASES (R, SR, UR... mean other things there). The abbreviations are src/shared/games/rush.ts
+// RUSH_RARITY_ABBR's (tests/shared/rush-rarity-aliases.test.ts keeps the two in step). A bare "Rare",
+// "Red Version" or "Special Blue Version" is never read: the first is in too many titles, the others
+// belong to more than one rarity.
+const rushVersions = (base, abbr, rarity, versions) =>
+  Object.fromEntries([
+    [abbr, rarity],
+    [rarity, rarity],
+    ...versions.flatMap((v) => [
+      [`${base} ${v}`, rarity],
+      [`${base} (${v})`, rarity],
+      [`${base} ${v.replace('Special ', '')}`, rarity]
+    ])
+  ])
+export const RUSH_RARITY_ALIASES = Object.freeze({
+  N: 'Common',
+  C: 'Common',
+  Common: 'Common',
+  R: 'Rare',
+  SR: 'Super Rare',
+  'Super Rare': 'Super Rare',
+  UR: 'Ultra Rare',
+  'Ultra Rare': 'Ultra Rare',
+  SE: 'Secret Rare',
+  ScR: 'Secret Rare',
+  Secret: 'Secret Rare',
+  'Secret Rare': 'Secret Rare',
+  RR: 'Rush Rare',
+  'Rush Rare': 'Rush Rare',
+  ORR: 'Over Rush Rare',
+  'Over Rush': 'Over Rush Rare',
+  'Over Rush Rare': 'Over Rush Rare',
+  GRR: 'Gold Rush Rare',
+  'Gold Rush': 'Gold Rush Rare',
+  'Gold Rush Rare': 'Gold Rush Rare',
+  FORR: 'Full Over Rush Rare',
+  'Full Over Rush': 'Full Over Rush Rare',
+  'Full Over Rush Rare': 'Full Over Rush Rare',
+  NPR: 'Normal Parallel Rare',
+  'Normal Parallel Rare': 'Normal Parallel Rare',
+  UPR: 'Ultra Parallel Rare',
+  'Ultra Parallel Rare': 'Ultra Parallel Rare',
+  SPR: 'Super Parallel Rare',
+  'Super Parallel Rare': 'Super Parallel Rare',
+  ...rushVersions('Ultra Rare', 'URBlue', 'Ultra Rare (Special Blue Version)', [
+    'Special Blue Version'
+  ]),
+  ...rushVersions('Ultra Rare', 'URPurple', 'Ultra Rare (Special Purple Version)', [
+    'Special Purple Version'
+  ]),
+  ...rushVersions('Ultra Rare', 'URRed', 'Ultra Rare (Special Red Version)', [
+    'Special Red Version'
+  ]),
+  ...rushVersions('Secret Rare', 'ScRBlue', 'Secret Rare (Special Blue Version)', [
+    'Special Blue Version'
+  ]),
+  ...rushVersions('Secret Rare', 'ScRRed', 'Secret Rare (Special Red Version)', [
+    'Special Red Version'
+  ]),
+  ...rushVersions('Rush Rare', 'RRRed', 'Rush Rare (Special Red Version)', ['Special Red Version']),
+  ...rushVersions('Over Rush Rare', 'ORRBlack', 'Over Rush Rare (Premium Black Version)', [
+    'Premium Black Version'
+  ])
+})
+
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // Whole words only, so R never matches inside "Rescue". Short tokens (N, R, SR...) must be
 // upper case and not touch a hyphen or apostrophe, so "Rock 'n' Roll" and "Link-R" stay unread.
 const isShort = (token) => token === token.toUpperCase()
-const ALIAS_PATTERNS = Object.entries(RARITY_ALIASES).map(([token, rarity]) => {
-  const short = isShort(token)
-  const edge = short ? "A-Za-z0-9'\u2019-" : 'A-Za-z0-9'
-  return {
-    rarity,
-    re: new RegExp(`(?<![${edge}])${escape(token)}(?![${edge}])`, short ? 'g' : 'gi')
+const aliasPatterns = (aliases, shortEdge = "A-Za-z0-9'\u2019-") =>
+  Object.entries(aliases).map(([token, rarity]) => {
+    const short = isShort(token)
+    const edge = short ? shortEdge : 'A-Za-z0-9'
+    return {
+      rarity,
+      re: new RegExp(`(?<![${edge}])${escape(token)}(?![${edge}])`, short ? 'g' : 'gi')
+    }
+  })
+const ALIAS_PATTERNS = aliasPatterns(RARITY_ALIASES)
+// Rush also keeps a slash off a short token, so "N/A" is not a Common.
+const RUSH_ALIAS_PATTERNS = aliasPatterns(RUSH_RARITY_ALIASES, "A-Za-z0-9'\u2019/-")
+
+// The rarities the text names, from `patterns`. A name inside a longer name of another rarity is part
+// of that one ("Over Rush Rare" is not also a "Rush Rare").
+function raritiesIn(text, patterns) {
+  const spans = []
+  for (const { rarity, re } of patterns) {
+    for (const m of text.matchAll(re))
+      spans.push({ rarity, start: m.index, end: m.index + m[0].length })
   }
-})
+  const kept = spans.filter(
+    (a) =>
+      !spans.some(
+        (b) =>
+          b.rarity !== a.rarity &&
+          b.start <= a.start &&
+          b.end >= a.end &&
+          b.end - b.start > a.end - a.start
+      )
+  )
+  return [...new Set(kept.map((s) => s.rarity))]
+}
+
+// The one rarity the text names; null for none or for two different ones.
+function rarityIn(text, patterns) {
+  const rarities = raritiesIn(text, patterns)
+  return rarities.length === 1 ? rarities[0] : null
+}
+
+/** Every Rush Duel rarity (catalog set_rarity names) the text names. */
+export const rushRaritiesIn = (text) => raritiesIn(String(text), RUSH_ALIAS_PATTERNS)
+
+/** The Rush Duel rarity (a catalog set_rarity) a listing title names; null for none or two. */
+export const rushRarityOf = (text) => rarityIn(String(text), RUSH_ALIAS_PATTERNS)
 
 /** CORI-JP025 -> CORI-JP. */
 export function sweepKey(code) {
@@ -155,24 +258,8 @@ export function parseListing(title, key) {
   // Blank the code out so its own letters are never read as a rarity token.
   const rest = text.slice(0, found.index) + ' ' + text.slice(found.index + found[0].length)
 
-  const spans = []
-  for (const { rarity, re } of ALIAS_PATTERNS) {
-    for (const m of rest.matchAll(re))
-      spans.push({ rarity, start: m.index, end: m.index + m[0].length })
-  }
-  // A match inside a longer match for another rarity is part of that longer name.
-  const kept = spans.filter(
-    (a) =>
-      !spans.some(
-        (b) =>
-          b.rarity !== a.rarity &&
-          b.start <= a.start &&
-          b.end >= a.end &&
-          b.end - b.start > a.end - a.start
-      )
-  )
-  const rarities = new Set(kept.map((s) => s.rarity))
-  return { code: found[0].toUpperCase(), rarity: rarities.size === 1 ? [...rarities][0] : null }
+  const rarity = rarityIn(rest, ALIAS_PATTERNS)
+  return { code: found[0].toUpperCase(), rarity }
 }
 
 export function setPrices(items, key) {

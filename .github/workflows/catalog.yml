@@ -133,6 +133,15 @@ jobs:
             catalog-work/magic-src.sqlite-wal
           key: catalog-mtg-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: catalog-mtg-
+      # Rush Duel's page revisions: their own cache (catalog-rush-, which no other prefix starts with).
+      - name: Restore Rush sources
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            catalog-work/rush-src.sqlite
+            catalog-work/rush-src.sqlite-wal
+          key: catalog-rush-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: catalog-rush-
       - name: Restore base snapshot
         uses: actions/cache/restore@v4
         with:
@@ -211,6 +220,16 @@ jobs:
         run: npm run catalog:job -- --stage magic
       - name: Flag a failed Magic step
         if: steps.magic.outcome == 'failure'
+        run: echo "CATALOG_PROBLEMS=1" >> "$GITHUB_ENV"
+      # Yugipedia's Rush Duel cards (about 3,300 pages): the first night reads them all, then only the
+      # pages whose revision moved. Bounded and never blocks the upload.
+      - name: Refresh Rush Duel
+        id: rush
+        timeout-minutes: 90
+        continue-on-error: true
+        run: npm run catalog:job -- --stage rush
+      - name: Flag a failed Rush step
+        if: steps.rush.outcome == 'failure'
         run: echo "CATALOG_PROBLEMS=1" >> "$GITHUB_ENV"
       - name: Upload catalog
         id: upload
@@ -328,6 +347,14 @@ jobs:
             catalog-work/magic-src.sqlite
             catalog-work/magic-src.sqlite-wal
           key: catalog-mtg-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save Rush sources
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            catalog-work/rush-src.sqlite
+            catalog-work/rush-src.sqlite-wal
+          key: catalog-rush-${{ github.run_id }}-${{ github.run_attempt }}
       # Whenever the upload went through, whatever failed after it: the portal holds this state now,
       # and without it the next run diffs against an older base (or none) and sends every row again.
       # On 2026-11-12 two runs failed on fingerprints after uploading, so each re-sent 3.3M rows.

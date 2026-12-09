@@ -68,7 +68,7 @@ export function normalizeRarity(raw: string): string {
   return canonRarity(Object.hasOwn(RARITIES, raw) ? RARITIES[raw] : raw)
 }
 
-function splitRarities(raw: string | undefined): string[] {
+export function splitRarities(raw: string | undefined): string[] {
   if (!raw) return []
   return raw
     .split(',')
@@ -304,7 +304,7 @@ const ENGLISH_SETS = ['en_sets', 'na_sets', 'eu_sets', 'au_sets', 'oc_sets']
 const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i
 
 /** The fields of a page's {{CardTable2}}, a value running over the lines after its `| name =`. */
-function cardTable(wikitext: string): Map<string, string> | null {
+export function cardTable(wikitext: string): Map<string, string> | null {
   const start = wikitext.indexOf('{{CardTable2')
   if (start === -1) return null
   const fields = new Map<string, string>()

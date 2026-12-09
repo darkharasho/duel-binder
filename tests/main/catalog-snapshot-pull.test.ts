@@ -191,6 +191,23 @@ describe('pullGame with a snapshot', () => {
     expect(client.download).not.toHaveBeenCalled()
   })
 
+  it('Rush falls back to the feed while no snapshot of it exists yet (before the first nightly run)', async () => {
+    // The portal answers 404 for a game with no manifest, which the cloud client turns into null.
+    const client = fakeClient({ catalogSnapshot: vi.fn(async () => null) })
+    await pullGame({
+      db,
+      client,
+      game: 'rush',
+      applier: inProcessApplier(db),
+      set: () => {},
+      snapshotDir: dir,
+      snapshotRetryDelayMs: 0
+    })
+    expect(client.catalogSnapshot).toHaveBeenCalledWith('rush', expect.any(String))
+    expect(client.feedSince).toEqual([0])
+    expect(client.download).not.toHaveBeenCalled()
+  })
+
   it('does not use a snapshot for a game already pulled', async () => {
     setMeta(db, 'catalog_cursor:mtg', '77')
     const client = fakeClient()

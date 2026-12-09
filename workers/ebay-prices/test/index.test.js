@@ -810,3 +810,66 @@ describe('GET /v1/onepiece-listings', () => {
     expect((await settle(worker.fetch(req(URL_), env))).status).toBe(429)
   })
 })
+
+describe('GET /v1/rush-listings', () => {
+  const URL_ = 'https://w.test/v1/rush-listings?code=KP01&lang=ja'
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout'] }))
+  const listing = (title, extra = {}) => ({
+    title,
+    price: { value: '12.00', currency: 'USD' },
+    seller: { username: 'dealer' },
+    conditionId: '4000',
+    ...extra
+  })
+  const page = (n) => ({ itemSummaries: Array.from({ length: n }, (_, i) => listing(`Card ${i}`)) })
+
+  it('searches the CCG singles category for the set and "rush duel", fixed price only', async () => {
+    const f = makeFetch([json({ itemSummaries: [listing('KP01-JP023 Over Rush Rare Japanese')] })])
+    vi.stubGlobal('fetch', f)
+    const res = await settle(worker.fetch(req(URL_), env))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      items: [{ title: 'KP01-JP023 Over Rush Rare Japanese', price: 12, seller: 'dealer' }],
+      calls: 1
+    })
+    const url = new URL(f.mock.calls.at(-1)[0])
+    expect(url.searchParams.get('q')).toBe('KP01 rush duel')
+    expect(url.searchParams.get('category_ids')).toBe('183454')
+    expect(url.searchParams.get('filter')).toBe('buyingOptions:{FIXED_PRICE}')
+  })
+
+  it('stops at three pages', async () => {
+    const f = makeFetch([json(page(200)), json(page(200)), json(page(200)), json(page(200))])
+    vi.stubGlobal('fetch', f)
+    expect((await (await settle(worker.fetch(req(URL_), env))).json()).calls).toBe(3)
+  })
+
+  it.each([
+    ['https://w.test/v1/rush-listings?code=KP01&lang=zh-hans'],
+    ['https://w.test/v1/rush-listings?code=KP01&lang=en'],
+    ['https://w.test/v1/rush-listings?lang=ja'],
+    ['https://w.test/v1/rush-listings?code=K&lang=ja'],
+    ['https://w.test/v1/rush-listings?code=KP0123&lang=ja'],
+    ['https://w.test/v1/rush-listings?code=KP01%20OR%20x&lang=ja'],
+    ['https://w.test/v1/rush-listings?code=kp01&lang=ja'],
+    ['https://w.test/v1/rush-listings?code=RD/KP01&lang=ja']
+  ])('refuses %s', async (url) => {
+    vi.stubGlobal('fetch', makeFetch([]))
+    expect((await worker.fetch(req(url), env)).status).toBe(400)
+  })
+
+  it('refuses a missing X-Client header', async () => {
+    vi.stubGlobal('fetch', makeFetch([]))
+    expect((await worker.fetch(req(URL_, {}), env)).status).toBe(400)
+  })
+
+  it('passes through 429', async () => {
+    vi.stubGlobal('fetch', makeFetch([json({}, 429), json({}, 429), json({}, 429)]))
+    expect((await settle(worker.fetch(req(URL_), env))).status).toBe(429)
+  })
+
+  it('answers 502 when eBay fails', async () => {
+    vi.stubGlobal('fetch', makeFetch([json({}, 500), json({}, 500), json({}, 500)]))
+    expect((await settle(worker.fetch(req(URL_), env))).status).toBe(502)
+  })
+})

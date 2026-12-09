@@ -22,6 +22,8 @@ export interface CardRow {
   onePiece?: OnePieceFacts
   /** A Magic card's own facts (from mtg_cards); absent on the other games. */
   magic?: MagicFacts
+  /** A Rush Duel card's own facts (from rush_cards); absent on the other games. */
+  rush?: RushFacts
 }
 
 export interface PokemonFacts {
@@ -68,6 +70,23 @@ export interface MagicFacts {
   layout?: string
   /** The artist(s) of the card's art, joined with ', '. Only the card details fill it. */
   artist?: string | null
+}
+
+export interface RushFacts {
+  cardType: string
+  attribute: string | null
+  types: string[]
+  level: number | null
+  atk: number | null
+  def: number | null
+  maximumAtk: number | null
+  /** True on a LEGEND card; the details show it only then. */
+  legend: boolean
+  requirement: string | null
+  effect: string | null
+  /** The card's Japanese name, when it has one. */
+  jaName: string | null
+  archseries: string[]
 }
 
 export interface Printing {
@@ -197,6 +216,11 @@ export interface CollectionFilters {
   attributes?: string[]
   levelMin?: number
   levelMax?: number
+  /** Rush Duel only. */
+  atkMin?: number
+  atkMax?: number
+  defMin?: number
+  defMax?: number
   archetypes?: string[]
   setNames?: string[]
   rarities?: string[]
@@ -223,6 +247,12 @@ export interface CollectionFilters {
   mtgIdentityIn?: string[]
   mtgTypes?: string[]
   mtgFinishes?: string[]
+  /** Rush Duel only. */
+  rushCardTypes?: string[]
+  rushAttributes?: string[]
+  rushTypes?: string[]
+  rushRarities?: string[]
+  rushSets?: string[]
   manaValueMin?: number
   manaValueMax?: number
   mtgPowerMin?: number
@@ -259,6 +289,11 @@ export interface BrowseFilters {
   rarities?: string[]
   levelMin?: number
   levelMax?: number
+  /** Rush Duel only. */
+  atkMin?: number
+  atkMax?: number
+  defMin?: number
+  defMax?: number
   owned?: 'all' | 'owned' | 'missing'
   /** Only cards with a printing in this language, and its sets and rarities; none is every language. */
   language?: Language
@@ -286,6 +321,12 @@ export interface BrowseFilters {
   mtgIdentityIn?: string[]
   mtgTypes?: string[]
   mtgFinishes?: string[]
+  /** Rush Duel only. */
+  rushCardTypes?: string[]
+  rushAttributes?: string[]
+  rushTypes?: string[]
+  rushRarities?: string[]
+  rushSets?: string[]
   manaValueMin?: number
   manaValueMax?: number
   mtgPowerMin?: number
@@ -372,6 +413,12 @@ export interface BrowseFacets {
   mtgColors?: string[]
   mtgTypes?: string[]
   mtgFinishes?: string[]
+  /** Rush Duel only. */
+  rushCardTypes?: string[]
+  rushAttributes?: string[]
+  rushTypes?: string[]
+  rushRarities?: string[]
+  rushSets?: string[]
 }
 
 export interface Facets {
@@ -399,6 +446,12 @@ export interface Facets {
   mtgColors?: string[]
   mtgTypes?: string[]
   mtgFinishes?: string[]
+  /** Rush Duel only. */
+  rushCardTypes?: string[]
+  rushAttributes?: string[]
+  rushTypes?: string[]
+  rushRarities?: string[]
+  rushSets?: string[]
 }
 
 export interface CollectionStats {

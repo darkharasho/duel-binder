@@ -10,12 +10,12 @@ const MARKET_ONLY_GAMES = Object.values(GAMES)
 export const isMarketOnly = `+p.game IN (${MARKET_ONLY_GAMES})`
 
 /**
- * Chinese Pokémon and Japanese One Piece have no TCGplayer market, so the portal's eBay set sweeps
- * (workers/portal/src/pokemonSweep.ts, onePieceSweep.ts) are their price: that language's listings
+ * Chinese Pokémon, Japanese One Piece and Japanese Rush Duel have no TCGplayer market, so the portal's eBay set
+ * sweeps (workers/portal/src/pokemonSweep.ts, onePieceSweep.ts, rushSweep.ts) are their price: that language's listings
  * only, always USD, never another language's card. By game: Pokémon Japanese is not swept, and
  * nothing sweeps Magic, so a stray eBay row never prices a Chinese Magic card.
  */
-const SWEPT_BY_GAME: Record<string, string[]> = { pkm: ['zh-hans', 'zh-hant'], op: ['ja'] }
+const SWEPT_BY_GAME: Record<string, string[]> = { pkm: ['zh-hans', 'zh-hant'], op: ['ja'], rush: ['ja'] }
 
 /** True when a market-price-only game's printing in this language may use its swept eBay price. */
 export const sweptPrinting = (game: unknown, language: string): boolean =>

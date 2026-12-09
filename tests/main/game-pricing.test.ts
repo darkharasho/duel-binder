@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type Database from 'better-sqlite3'
 import { seededDb } from './helpers'
 import { seedPokemon } from '../fixtures/pokemon'
-import { onePieceCardId, onePieceImageId, pokemonId } from '../../src/shared/games'
+import { onePieceCardId, onePieceImageId, pokemonId, rushId } from '../../src/shared/games'
 import { addEntry, listEntries } from '../../src/main/repo/collection'
 import { getCardDetail } from '../../src/main/repo/cards'
 import { printingsByCode } from '../../src/main/repo/scan'
@@ -282,6 +282,59 @@ describe('Japanese One Piece takes its swept eBay price', () => {
     const prices = Object.fromEntries(getCardDetail(db, JA_CARD)!.printings.map((p) => [p.id, p.setPrice]))
     expect(prices[jaPriced]).toBe(6.5)
     expect(prices[jaUnpriced]).toBeNull()
+  })
+})
+
+describe('Japanese Rush Duel takes its swept eBay price', () => {
+  let db: Database.Database
+  let priced: number
+  let unpriced: number
+  let english: number
+  const CARD = rushId(1234)
+  const IMAGE = rushId(5678)
+
+  beforeEach(async () => {
+    db = await seededDb()
+    db.prepare(
+      `INSERT INTO cards (id, game, name, type, frame_type, race, "desc", updated_at) VALUES (?, 'rush', 'Sevens Road Magician', 'Monster', 'normal', '', '', '2026-12-09')`
+    ).run(CARD)
+    const printing = db.prepare(
+      `INSERT INTO card_printings (game, card_id, language, set_name, set_code, set_rarity, set_rarity_code, market_price)
+       VALUES ('rush', ?, ?, 'Kaiser Pack', 'RD/KP01-JP023', ?, 'X', ?)`
+    )
+    priced = Number(printing.run(CARD, 'ja', 'Over Rush Rare', null).lastInsertRowid)
+    unpriced = Number(printing.run(CARD, 'ja', 'Rush Rare', null).lastInsertRowid)
+    english = Number(printing.run(CARD, 'en', 'Rush Rare', null).lastInsertRowid)
+    const add = db.prepare(
+      'INSERT INTO intl_prices (printing_id, price, listing_count, checked_at) VALUES (?, ?, 3, ?)'
+    )
+    add.run(priced, 4.5, NOW.toISOString())
+    // Nothing sweeps a non-Japanese Rush printing, so a stray row never shows.
+    add.run(english, 9.99, NOW.toISOString())
+    db.prepare(
+      "INSERT INTO card_images (image_id, game, card_id, sort_order) VALUES (?, 'rush', ?, 0)"
+    ).run(IMAGE, CARD)
+    setGame(db, 'rush')
+    for (const id of [priced, unpriced, english])
+      addEntry(db, { printingId: id, imageId: IMAGE, quantity: 1 }, NOW)
+  })
+
+  const entry = (id: number): ReturnType<typeof listEntries>[number] =>
+    listEntries(db, ALL).find((e) => e.printing.id === id)!
+
+  it('a Japanese printing shows its swept price as an eBay price', () => {
+    expect(entry(priced)).toMatchObject({
+      unitPrice: 4.5,
+      priceSource: 'ebay',
+      priceListingCount: 3
+    })
+    expect(entry(unpriced)).toMatchObject({ unitPrice: null, priceSource: null })
+    expect(entry(english)).toMatchObject({ unitPrice: null, priceSource: null })
+  })
+
+  it('a Rush printing never enters the per-card price candidates', () => {
+    expect(priceCandidates(db, NOW).map((c) => c.id)).toEqual([])
+    expect(countCandidates(db, NOW)).toBe(0)
   })
 })
 

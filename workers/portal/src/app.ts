@@ -98,8 +98,8 @@ export interface AppDeps {
   /** Card images whose upstream fetch recently failed, so signed-out misses on them answer 404 without fetching; images too big to keep answer 404 for everyone. */
   anonMisses?: MissCache
   printingArt: PrintingArtResolver
-  /** The Yugipedia URL of a token image (see TOKEN_ID_MIN); null when it has none. */
-  tokenArt?: (imageId: number) => Promise<string | null>
+  /** The Yugipedia URL of a file page's image (a token's or a Rush card's); null when it has none. */
+  yugipediaArt?: (filePageId: number) => Promise<string | null>
   /** Queues an eBay price run after a write. */
   prices: PriceQueue
   env: Env

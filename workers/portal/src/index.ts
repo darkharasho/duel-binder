@@ -6,7 +6,6 @@ import {
 } from '../../../src/main/yugipedia/artResolver'
 import { createTcgplayerLookup } from '../../../src/main/tcgplayer/catalog'
 import { createYugipediaClient } from '../../../src/main/yugipedia/client'
-import { TOKEN_ID_MIN } from '../../../src/shared/games/ids'
 import { handle, type Env } from './app'
 import { withAppCors } from './appCors'
 import { bindingSender } from './emailSend'
@@ -27,6 +26,7 @@ import { sweepClientFor } from './sweep'
 import { gradedClientFor } from './gradedPrices'
 import { pokemonDailyCalls } from './pokemonSweep'
 import { onePieceDailyCalls } from './onePieceSweep'
+import { rushDailyCalls } from './rushSweep'
 import { handleSite } from './site/handler'
 import { routeHost, withAssetCache } from './site/host'
 import { createReleaseSource, type Downloads } from './site/releases'
@@ -45,6 +45,8 @@ export interface WorkerEnv extends Env {
   POKEMON_SWEEP_DAILY_CALLS?: string
   /** Browse calls a day for the Japanese One Piece sweep (wrangler.toml); see onePieceSweep.ts. */
   ONEPIECE_SWEEP_DAILY_CALLS?: string
+  /** Browse calls a day for the Japanese Rush Duel sweep (wrangler.toml); see rushSweep.ts. */
+  RUSH_SWEEP_DAILY_CALLS?: string
 }
 
 /** The single Durable Object holding the catalog and every user's collection. */
@@ -90,6 +92,7 @@ export class Store extends DurableObject<WorkerEnv> {
       {
         pokemonDailyCalls: pokemonDailyCalls(this.env.POKEMON_SWEEP_DAILY_CALLS),
         onePieceDailyCalls: onePieceDailyCalls(this.env.ONEPIECE_SWEEP_DAILY_CALLS),
+        rushDailyCalls: rushDailyCalls(this.env.RUSH_SWEEP_DAILY_CALLS),
         graded: gradedClientFor(this.env)
       }
     )
@@ -123,10 +126,8 @@ export class Store extends DurableObject<WorkerEnv> {
       anonImageQuota: this.anonImageQuota,
       anonMisses: this.anonMisses,
       printingArt: this.printingArt,
-      tokenArt: async (imageId) => {
-        const pageId = imageId - TOKEN_ID_MIN
-        return (await this.yugipedia.imageUrlsByPageId([pageId])).get(pageId) ?? null
-      },
+      yugipediaArt: async (filePageId) =>
+        (await this.yugipedia.imageUrlsByPageId([filePageId])).get(filePageId) ?? null,
       prices: this.prices,
       env: this.env,
       email: this.env.EMAIL ? bindingSender(this.env.EMAIL) : undefined,

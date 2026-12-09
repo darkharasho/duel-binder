@@ -12,7 +12,7 @@ const RECENT_ENTRY_LIMIT = 8
 function copiesBy(
   db: SqlDb,
   scope: Scope,
-  table: 'pokemon_cards' | 'onepiece_cards',
+  table: 'pokemon_cards' | 'onepiece_cards' | 'rush_cards',
   col: 'category' | 'card_type'
 ): [string, number][] {
   const rows = db
@@ -33,6 +33,13 @@ const pokemonCategories = (db: SqlDb, scope: Scope): [string, number][] =>
 /** Owned copies per One Piece card type (Leader/Character/Event/…), the same way. */
 const onePieceCardTypes = (db: SqlDb, scope: Scope): [string, number][] =>
   copiesBy(db, scope, 'onepiece_cards', 'card_type')
+
+/**
+ * Owned copies per Rush card type (Monster/Spell/Trap). MAXIMUM and LEGEND are flags on a Monster,
+ * not buckets here: the breakdown adds up to the copies owned.
+ */
+const rushCardTypes = (db: SqlDb, scope: Scope): [string, number][] =>
+  copiesBy(db, scope, 'rush_cards', 'card_type')
 
 /** Owned copies per Magic card type (cards.type: Creature/Instant/Land/…). */
 const magicCardTypes = (db: SqlDb, scope: Scope): [string, number][] =>
@@ -87,7 +94,7 @@ export function getStats(db: SqlDb, scope: Scope = LOCAL): CollectionStats {
       pkm: () => pokemonCategories(db, scope),
       op: () => onePieceCardTypes(db, scope),
       mtg: () => magicCardTypes(db, scope),
-      rush: () => []
+      rush: () => rushCardTypes(db, scope)
     })()
       .map(([frameType, count]) => ({ frameType, count }))
       .sort((a, b) => b.count - a.count),

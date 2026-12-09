@@ -148,6 +148,7 @@ function fake(over: Partial<YugipediaClient> = {}): YugipediaClient {
     fetchImageUrls: async () => new Map(),
     listPageImages: async () => new Map(),
     imageUrlsByPageId: async () => new Map(),
+    pageRevisions: async () => new Map(),
     listCategoryPages: async (category) =>
       Object.entries(
         category === 'Category:Cards printed without a password' ? NO_PASSWORD_PAGES : CARD_PAGES

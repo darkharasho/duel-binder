@@ -17,6 +17,7 @@ import { getMeta } from '../db/meta'
 import { LOCAL, favouriteSql, scopeGame, type Scope } from './scope'
 import { pokemonFacets, pokemonSearch, pokemonWhere } from './pkmFilters'
 import { magicFacets, magicLocalName, magicWhere, mtgFinishWhere } from './mtgFilters'
+import { rushFacets, rushLocalName, rushRarityWhere, rushSetWhere, rushWhere } from './rushFilters'
 import { mtgBaseRaritySql } from '../../shared/games/magic'
 import { onePieceFacets, onePieceWhere, opRarityWhere, opVersionWhere } from './opFilters'
 import { twinPrice } from './enTwin'
@@ -291,6 +292,11 @@ export function listEntries(db: SqlDb, f: CollectionFilters, scope: Scope = LOCA
       parts.push(local.sql)
       params.push(...local.params)
     }
+    if (game === 'rush') {
+      const ja = rushLocalName(text)
+      parts.push(ja.sql)
+      params.push(...ja.params)
+    }
     if (!own?.numeric) {
       const fts = buildFtsQuery(text)
       parts.push(`p.set_code LIKE ? ESCAPE '\\'`)
@@ -358,8 +364,21 @@ export function listEntries(db: SqlDb, f: CollectionFilters, scope: Scope = LOCA
         params.push(...fin.args)
       }
     },
-    // Rush's own filters (rushCardTypes and the rest) are wired in step 2.
-    rush: () => {}
+    rush: () => {
+      const r = rushWhere(f)
+      if (r) {
+        where.push(r.sql)
+        params.push(...r.args)
+      }
+      for (const label of [
+        rushRarityWhere(f.rushRarities, 'p.set_rarity'),
+        rushSetWhere(f.rushSets, 'p.set_name')
+      ]) {
+        if (!label) continue
+        where.push(label.sql)
+        params.push(...label.args)
+      }
+    }
   })()
   inList('p.set_name', f.setNames)
   // Magic's rarity is the base rarity: Rare also takes the foil and etched printings.
@@ -432,8 +451,7 @@ export function getFacets(db: SqlDb, scope: Scope = LOCAL): Facets {
   const owned = new Set(distinct('p.language'))
   const game = scopeGame(db, scope)
   const pkm = game === 'pkm'
-  // These three are Yu-Gi-Oh columns; 'pkm', 'op' and 'mtg' have their own facets below, and 'rush'
-  // has none until step 2.
+  // These three are Yu-Gi-Oh columns; the other games have their own facets below.
   const ygo = game === 'ygo'
   const ownedCards = `SELECT p.card_id FROM collection_entries e JOIN card_printings p ON p.id = e.printing_id AND +p.game = ${scope.game} WHERE ${scope.where('e')}`
   return {
@@ -453,6 +471,16 @@ export function getFacets(db: SqlDb, scope: Scope = LOCAL): Facets {
             (r) => r.card_id
           ),
           { ownedFinishes: true }
+        )
+      : {}),
+    ...(game === 'rush'
+      ? rushFacets(
+          db,
+          scope,
+          (db.prepare(ownedCards.replace('SELECT', 'SELECT DISTINCT')).all() as { card_id: number }[]).map(
+            (r) => r.card_id
+          ),
+          { owned: true }
         )
       : {})
   }

@@ -8,6 +8,7 @@ import type { ScanPrinting } from '../../shared/scan/types'
 import type { CollectorNumber } from '../../shared/scan/collectorNumber'
 import { gameOfId, mtgImageId } from '../../shared/games/ids'
 import { opPrintingImageId } from '../../shared/games/onePiece'
+import { rushPrintingImageId } from '../../shared/games/rush'
 import { twinPrice } from './enTwin'
 import { isMarketOnly, MARKET_ONLY_PRICE } from './priceRule'
 import { LOCAL, type Scope } from './scope'
@@ -230,7 +231,9 @@ function withImages(db: SqlDb, rows: PrintingRow[], scope: Scope, twins = false)
           ? opPrintingImageId(r.language, rarityCode)
           : game === 'mtg' && rarityCode
             ? mtgImageId(rarityCode)
-            : null
+            : game === 'rush' && rarityCode
+              ? rushPrintingImageId(rarityCode)
+              : null
       return {
         ...r,
         price: parsePrice(rawPrice),

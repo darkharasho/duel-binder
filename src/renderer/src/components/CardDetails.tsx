@@ -4,6 +4,7 @@ import { useGame } from '@/lib/game'
 /** A fact's text: lists joined, numbers as digits, empty and missing as ''. */
 function factText(v: unknown): string {
   if (Array.isArray(v)) return v.join(', ')
+  if (typeof v === 'boolean') return v ? 'Yes' : ''
   return v === null || v === undefined ? '' : String(v)
 }
 
@@ -32,7 +33,7 @@ export function CardDetails({
         ].filter(Boolean)
       : []
   // Only a Leader has a life, and an unset fact (a null block icon) is empty, so neither shows.
-  const gameFacts = (card.pokemon ?? card.onePiece ?? card.magic) as object | undefined
+  const gameFacts = (card.pokemon ?? card.onePiece ?? card.magic ?? card.rush) as object | undefined
   const own = def.details
     .map(({ key, label }) => ({ label, value: factText(gameFacts?.[key as never]) }))
     .filter((f) => f.value)

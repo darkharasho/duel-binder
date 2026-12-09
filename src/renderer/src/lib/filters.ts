@@ -23,6 +23,11 @@ type GameKey =
   | 'mtgColors'
   | 'mtgTypes'
   | 'mtgFinishes'
+  | 'rushCardTypes'
+  | 'rushAttributes'
+  | 'rushTypes'
+  | 'rushRarities'
+  | 'rushSets'
 export type ListKey = GameKey | 'setNames' | 'rarities'
 
 /** The part of a page's filters the card facets and ranges read and write. */
@@ -47,7 +52,12 @@ const GAME_KEYS: readonly string[] = [
   'opBlocks',
   'mtgColors',
   'mtgTypes',
-  'mtgFinishes'
+  'mtgFinishes',
+  'rushCardTypes',
+  'rushAttributes',
+  'rushTypes',
+  'rushRarities',
+  'rushSets'
 ] satisfies GameKey[]
 
 /** The pages' own names for some of the games' filters. */
@@ -75,9 +85,10 @@ export function facetsFor(
           (scope === 'browse' || f.key !== 'races')
       )
       .map((f) => ({ key: f.key, label: LABELS[f.key] ?? f.label })),
-    { key: 'setNames', label: 'Set' },
+    // Rush's Set is its own facet (rushSets), in the game's filters above.
+    ...(def.id === 'rush' ? [] : [{ key: 'setNames' as const, label: 'Set' }]),
     // One Piece's rarity is its code facet (opRarities); a second Rarity of printing labels would repeat it.
-    ...(byGame(def.id, { ygo: true, pkm: true, op: false, mtg: true, rush: true })
+    ...(byGame(def.id, { ygo: true, pkm: true, op: false, mtg: true, rush: false })
       ? [{ key: 'rarities' as const, label: def.vocab.rarity }]
       : [])
   ]
@@ -176,7 +187,7 @@ export const HIDDEN_SORTS: Record<GameId, readonly string[]> = {
   op: ['atk', 'def', 'level', 'hp'],
   // Cost and Power are One Piece's; Magic has no sort on them.
   mtg: ['atk', 'def', 'level', 'hp', 'cost', 'power'],
-  // Rush has no sorts of its own until step 2.
+  // Rush has no sorts of its own.
   rush: ['atk', 'def', 'level', 'hp', 'cost', 'power']
 }
 

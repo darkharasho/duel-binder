@@ -279,6 +279,7 @@ describe('TCGplayer catalog', () => {
     const listPageImages = vi.fn(async () => new Map<string, string[]>())
     const client: YugipediaClient = {
       listCategoryPages: async () => [],
+      pageRevisions: async () => new Map(),
       filePageIds: async () => new Map(),
       imageUrlsByPageId: async () => new Map(),
       listSetListTitles: async () => [],

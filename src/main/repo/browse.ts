@@ -9,6 +9,7 @@ import { LOCAL, favouriteSql, scopeGame, type Scope } from './scope'
 import { pokemonFacets, pokemonSearch, pokemonWhere } from './pkmFilters'
 import { onePieceFacets, onePieceWhere, opRarityWhere, opVersionWhere } from './opFilters'
 import { magicFacets, magicLocalName, magicWhere, mtgFinishWhere } from './mtgFilters'
+import { rushFacets, rushLocalName, rushRarityWhere, rushSetWhere, rushWhere } from './rushFilters'
 import { mtgBaseRaritySql } from '../../shared/games/magic'
 import { catalogRollup } from './rollup'
 import { marketOnlyGame, setPrice } from './priceRule'
@@ -175,6 +176,11 @@ function whereClause(
       parts.push(local.sql)
       params.push(...local.params)
     }
+    if (game === 'rush') {
+      const ja = rushLocalName(text)
+      parts.push(ja.sql)
+      params.push(...ja.params)
+    }
     if (!own?.numeric) {
       const fts = buildFtsQuery(text)
       parts.push(
@@ -246,8 +252,26 @@ function whereClause(
         params.push(...labels.flatMap((l) => l.args))
       }
     },
-    // Rush's own filters (rushCardTypes and the rest) are wired in step 2.
-    rush: () => {}
+    rush: () => {
+      const r = rushWhere(f)
+      if (r) {
+        where.push(r.sql)
+        params.push(...r.args)
+      }
+      // Rarity (the word before a version) and set are a printing's: one printing has to match both.
+      const labels = [
+        rushRarityWhere(f.rushRarities, 'set_rarity'),
+        rushSetWhere(f.rushSets, 'set_name')
+      ].filter((l) => l !== null)
+      if (labels.length) {
+        where.push(
+          `c.id IN (SELECT card_id FROM card_printings WHERE +game = ${scope.game} AND contributed = 0${lang} AND ${labels
+            .map((l) => l.sql)
+            .join(' AND ')})`
+        )
+        params.push(...labels.flatMap((l) => l.args))
+      }
+    }
   })()
   const printingFilter = (col: string, values?: string[]): void => {
     if (!values?.length) return
@@ -522,8 +546,7 @@ export function browseFacets(db: SqlDb, scope: Scope = LOCAL, language?: Languag
     )
   const game = scopeGame(db, scope)
   const pkm = game === 'pkm'
-  // These four are Yu-Gi-Oh columns; 'pkm', 'op' and 'mtg' have their own facets below, and 'rush'
-  // has none until step 2.
+  // These four are Yu-Gi-Oh columns; the other games have their own facets below.
   const ygo = game === 'ygo'
   return {
     cardTypes: ygo ? col('type') : [],
@@ -551,6 +574,9 @@ export function browseFacets(db: SqlDb, scope: Scope = LOCAL, language?: Languag
     ...(game === 'op' ? onePieceFacets(db, scope, null) : {}),
     ...(game === 'mtg'
       ? magicFacets(db, scope, null, { language: isLanguage(language) ? language : undefined })
+      : {}),
+    ...(game === 'rush'
+      ? rushFacets(db, scope, null, { language: isLanguage(language) ? language : undefined })
       : {})
   }
 }

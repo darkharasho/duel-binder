@@ -13,6 +13,18 @@ import { writeRush, type RushReport } from './write'
 const CATEGORY = 'Category:Rush Duel cards'
 const galleryTitle = (title: string): string => `Card Gallery:${title}`
 
+const RUSH_SUFFIX = ' (Rush Duel)'
+
+/**
+ * The gallery titles a card page may use, first choice first. A "<name> (Rush Duel)" page, the
+ * Rush print of an OCG card, almost always keeps its scans in a `type=rush` block of the OCG
+ * card's gallery (`Card Gallery:<name>`); a few have a gallery of their own, which wins.
+ */
+const galleryTitles = (title: string): string[] =>
+  title.endsWith(RUSH_SUFFIX)
+    ? [galleryTitle(title), galleryTitle(title.slice(0, -RUSH_SUFFIX.length))]
+    : [galleryTitle(title)]
+
 /** The RUSH_LIMIT env (a positive whole number), or null when unset or not one. */
 function rushLimit(): number | null {
   const n = Number(process.env['RUSH_LIMIT'])
@@ -70,8 +82,16 @@ export async function runRushStep(
     const inCategory = new Set(listed.map((p) => p.pageId))
 
     const revs = await o.client.pageRevisions(
-      listed.flatMap((p) => [p.title, galleryTitle(p.title)])
+      listed.flatMap((p) => [p.title, ...galleryTitles(p.title)])
     )
+    // Each card's gallery: the first that exists, else its own title (no page, revision 0).
+    const gallery = new Map(
+      listed.map((p) => {
+        const titles = galleryTitles(p.title)
+        return [p.title, titles.find((t) => revs.has(t)) ?? titles[0]] as const
+      })
+    )
+    const galleryOf = (title: string): string => gallery.get(title)!
     const stored = cache.allRevs()
     const have = new Set(
       (work.prepare('SELECT page_id FROM rush_cards').pluck().all() as number[]).filter((id) =>
@@ -82,17 +102,17 @@ export async function runRushStep(
     const newRevs = new Map<string, number>()
     const unread = listed.filter((p) => {
       const card = revs.get(p.title)
-      const gallery = revs.get(galleryTitle(p.title)) ?? 0
+      const gallery = revs.get(galleryOf(p.title)) ?? 0
       if (card === undefined) {
         problems.push(`Rush page "${p.title}" has no revision`)
         return false
       }
       newRevs.set(p.title, card)
-      newRevs.set(galleryTitle(p.title), gallery)
+      newRevs.set(galleryOf(p.title), gallery)
       return (
         !have.has(p.pageId) ||
         stored.get(p.title) !== card ||
-        stored.get(galleryTitle(p.title)) !== gallery
+        stored.get(galleryOf(p.title)) !== gallery
       )
     })
 
@@ -102,20 +122,31 @@ export async function runRushStep(
     const changed = limit === null ? unread : unread.slice(0, limit)
     for (const p of unread.slice(changed.length)) {
       newRevs.delete(p.title)
-      newRevs.delete(galleryTitle(p.title))
+      newRevs.delete(galleryOf(p.title))
     }
 
     const sources: RushSource[] = []
     if (changed.length > 0) {
       const texts = await o.client.fetchPages(changed.map((p) => p.title))
-      const galleries = await o.client.listPageImages(changed.map((p) => galleryTitle(p.title)))
-      const files = new Set<string>()
-      for (const p of changed)
-        for (const f of galleries.get(galleryTitle(p.title)) ?? []) files.add(f)
+      const galleries = await o.client.listPageImages(changed.map((p) => galleryOf(p.title)))
+      const pages = new Map(
+        changed.map((p) => {
+          const text = texts.get(p.title)
+          return [p.title, text === undefined ? null : parseRushPage(text)] as const
+        })
+      )
+      // A card's files: its gallery's, plus the scan its own page shows (often the only one a
+      // card with no gallery has).
+      const cardFiles = (title: string): string[] => {
+        const own = pages.get(title)?.image
+        const files = galleries.get(galleryOf(title)) ?? []
+        return own && !files.includes(own) ? [...files, own] : files
+      }
+      const files = new Set(changed.flatMap((p) => cardFiles(p.title)))
       const ids = await o.client.filePageIds([...files])
       for (const p of changed) {
         const text = texts.get(p.title)
-        const page = text === undefined ? null : parseRushPage(text)
+        const page = pages.get(p.title) ?? null
         const skip = page || text === undefined ? null : rushSkipReason(text)
         if (skip) {
           // Not in the catalog (yet), and nothing to fix: its page is read again each night (it
@@ -128,10 +159,10 @@ export async function runRushStep(
           problems.push(`Rush page "${p.title}" is not a readable Rush Duel card`)
           // Not stored, so it is read again tomorrow (and stays a problem) until the page is fixed.
           newRevs.delete(p.title)
-          newRevs.delete(galleryTitle(p.title))
+          newRevs.delete(galleryOf(p.title))
           continue
         }
-        const galleryFiles = galleries.get(galleryTitle(p.title)) ?? []
+        const galleryFiles = cardFiles(p.title)
         sources.push({
           pageId: p.pageId,
           title: p.title,

@@ -5,6 +5,7 @@ import { seedRush } from '../fixtures/rush'
 import { rushId } from '../../src/shared/games'
 import { addEntry, getFacets, listEntries } from '../../src/main/repo/collection'
 import { browseCards, browseFacets } from '../../src/main/repo/browse'
+import { getStats } from '../../src/main/repo/stats'
 import { getCardDetail, searchCards } from '../../src/main/repo/cards'
 import { rushFacets } from '../../src/main/repo/rushFilters'
 import { LOCAL } from '../../src/main/repo/scope'
@@ -174,6 +175,13 @@ describe('Rush Duel filters, facets, details and Japanese-name search', () => {
     const big = getCardDetail(db, maximum)?.card.rush
     expect(big?.maximumAtk).toBe(6000)
     expect(big?.legend).toBe(true)
+  })
+
+  it('counts owned copies by card type for the dashboard, MAXIMUM and LEGEND included in Monster', () => {
+    expect(getStats(db).byFrameType).toEqual([
+      { frameType: 'Monster', count: 2 },
+      { frameType: 'Spell', count: 1 }
+    ])
   })
 
   it('ignores the Rush fields on another game', () => {

@@ -259,8 +259,8 @@ describe('string branches on game, Rush decided explicitly', () => {
     addEntry(db, { printingId: rush.printingIds[0], imageId: rush.imageIds[0], quantity: 3 }, now)
   })
 
-  it("stats: byFrameType is empty on 'rush'", () => {
-    expect(getStats(db).byFrameType).toEqual([])
+  it("stats: byFrameType counts copies by card type on 'rush'", () => {
+    expect(getStats(db).byFrameType).toEqual([{ frameType: 'Monster', count: 3 }])
   })
 
   it("facets: 'rush' has no Yu-Gi-Oh, Pokémon, One Piece or Magic facets", () => {

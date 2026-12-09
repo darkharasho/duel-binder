@@ -10,6 +10,7 @@ import { PKM_ID_MIN } from '../../src/shared/games'
 import { seedPokemon, SHARED_SET_NAME } from '../fixtures/pokemon'
 import { seedOnePiece } from '../fixtures/onePiece'
 import { seedMagic } from '../fixtures/magic'
+import { seedRush } from '../fixtures/rush'
 import { withOwnerOnlyPokemon } from '../fixtures/ownerOnlyGame'
 
 withOwnerOnlyPokemon()
@@ -529,6 +530,27 @@ describe('per-game catalog feed', () => {
       const other = (await feed(qs)).changes
       expect(other.some((c) => c.table === 'mtg_cards' || c.table === 'mtg_images'), qs).toBe(false)
       expect(other.some((c) => 'row' in c && c.row.game === 'mtg'), qs).toBe(false)
+    }
+  })
+
+  it('game=rush from 0 returns exactly the Rush rows, and no other feed holds one', async () => {
+    const { cardIds, printingIds, imageIds } = seedRush(db)
+    const rush = (await feed('?since=0&limit=5000&game=rush')).changes
+    const count = (t: string): number => rush.filter((c) => c.table === t).length
+    expect(rush.every((c) => 'row' in c)).toBe(true)
+    expect(count('cards')).toBe(cardIds.length)
+    expect(count('card_images')).toBe(imageIds.length)
+    expect(count('card_printings')).toBe(printingIds.length)
+    expect(count('sets')).toBe(2)
+    expect(count('rush_cards')).toBe(1)
+    expect(count('rush_images')).toBe(imageIds.length)
+    expect(rush).toHaveLength(1 + 2 + 3 + 2 + 1 + 2)
+    for (const c of rush) if ('row' in c && c.row.game !== undefined) expect(c.row.game).toBe('rush')
+
+    for (const qs of ['?since=0&limit=5000&game=pkm', '?since=0&limit=5000&game=mtg', '?since=0&limit=5000&game=ygo', '?since=0&limit=5000']) {
+      const other = (await feed(qs)).changes
+      expect(other.some((c) => c.table === 'rush_cards' || c.table === 'rush_images'), qs).toBe(false)
+      expect(other.some((c) => 'row' in c && c.row.game === 'rush'), qs).toBe(false)
     }
   })
 

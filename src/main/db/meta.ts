@@ -49,6 +49,7 @@ export type MetaKey =
   | 'catalog_snapshot:pkm'
   | 'catalog_snapshot:op'
   | 'catalog_snapshot:mtg'
+  | 'catalog_snapshot:rush'
   /** When this desktop switched to the server's catalog (ISO); absent means not yet. */
   | 'catalog_switched_at'
   /** Path of the database copy taken just before the switch. */

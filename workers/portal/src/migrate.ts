@@ -389,6 +389,52 @@ function magicStep(): ServerStep {
   }
 }
 
+/** Frozen, as of server-57: the Rush Duel tables desktop step 54 creates. */
+const SERVER_57_RUSH_CARDS: FrozenTable = {
+  name: 'rush_cards',
+  key: ['card_id'],
+  columns: [
+    'card_id',
+    'page_id',
+    'ja_name',
+    'card_type',
+    'property',
+    'attribute',
+    'types',
+    'level',
+    'atk',
+    'def',
+    'maximum_atk',
+    'legend',
+    'requirement',
+    'effect',
+    'archseries'
+  ]
+}
+const SERVER_57_RUSH_IMAGES: FrozenTable = {
+  name: 'rush_images',
+  key: ['image_id'],
+  columns: ['image_id', 'file', 'proof']
+}
+
+/**
+ * The Rush Duel tables join the change feed: `catalog_seq`, its index and the seq triggers, whose
+ * tombstones are Rush Duel ones. Desktop step 54 runs first and the tables start empty, so there is
+ * nothing to backfill.
+ */
+function rushStep(): ServerStep {
+  return {
+    name: 'server-57',
+    sql: [SERVER_57_RUSH_CARDS, SERVER_57_RUSH_IMAGES]
+      .flatMap((t) => [
+        `ALTER TABLE ${t.name} ADD COLUMN catalog_seq INTEGER NOT NULL DEFAULT 0;`,
+        `CREATE INDEX ix_${t.name}_catalog_seq ON ${t.name}(catalog_seq);`,
+        ...seqTriggers(t, "'rush'")
+      ])
+      .join('\n')
+  }
+}
+
 /** Frozen, as of server-43: server-42's `mtg_cards` entry plus `lang`, `local_name` and `local_name_search`. */
 const SERVER_43_MTG_CARDS: FrozenTable = {
   name: 'mtg_cards',
@@ -1065,7 +1111,8 @@ UPDATE scan_sessions SET cards = (
   seq = ${NEXT_SESSION_SEQ}
   WHERE uid = 'ef8c7efa-4173-4bb0-8dc8-938c3cd28f2a';
 `
-  }
+  },
+  rushStep()
 ]
 
 /**

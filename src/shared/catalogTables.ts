@@ -21,7 +21,7 @@ export interface CatalogTable {
   games: GameId[]
 }
 
-const ALL: GameId[] = ['ygo', 'pkm', 'op', 'mtg']
+const ALL: GameId[] = ['ygo', 'pkm', 'op', 'mtg', 'rush']
 const YGO: GameId[] = ['ygo']
 
 export const CATALOG_TABLES: CatalogTable[] = [
@@ -141,6 +141,21 @@ export const CATALOG_TABLES: CatalogTable[] = [
       'promo_types', 'back_image_id', 'art_from'
     ],
     games: ['mtg']
+  },
+  {
+    name: 'rush_cards',
+    key: ['card_id'],
+    columns: [
+      'card_id', 'page_id', 'ja_name', 'card_type', 'property', 'attribute', 'types', 'level', 'atk',
+      'def', 'maximum_atk', 'legend', 'requirement', 'effect', 'archseries'
+    ],
+    games: ['rush']
+  },
+  {
+    name: 'rush_images',
+    key: ['image_id'],
+    columns: ['image_id', 'file', 'proof'],
+    games: ['rush']
   }
 ]
 

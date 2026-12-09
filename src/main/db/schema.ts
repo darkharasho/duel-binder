@@ -788,6 +788,40 @@ CREATE TABLE decks (owner_id INTEGER NOT NULL DEFAULT 0, uid TEXT NOT NULL, game
 CREATE INDEX ix_decks_dirty ON decks(owner_id) WHERE dirty = 1;
 `
 
+/**
+ * Rush Duel (hidden game 'rush'), in the Yu-Gi-Oh!-like card model on the shared tables:
+ * - `cards`: one row per Yugipedia page, id `rushId(pageId)`.
+ * - `card_images`: one row per scan or official-proof image, id `rushId(imagePageId)`.
+ * - `card_printings`: one row per set code x rarity.
+ * `rush_cards` holds only game text. `types` and `archseries` are JSON arrays; `card_type` is
+ * Monster, Spell or Trap; `legend` marks a LEGEND card; `maximum_atk` is a MAXIMUM monster's ATK.
+ * `rush_images` names the Yugipedia file (without `File:`); `proof` marks an official-proof (-OP)
+ * image. A printing with no scan or proof of its own names no image. The server adds its
+ * change-feed columns in server-57.
+ */
+const RUSH_TABLES = `
+CREATE TABLE rush_cards (card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+  page_id INTEGER NOT NULL, ja_name TEXT, card_type TEXT NOT NULL,
+  property TEXT, attribute TEXT, types TEXT NOT NULL DEFAULT '[]',
+  level INTEGER, atk INTEGER, def INTEGER, maximum_atk INTEGER,
+  legend INTEGER NOT NULL DEFAULT 0, requirement TEXT, effect TEXT,
+  archseries TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE rush_images (image_id INTEGER PRIMARY KEY REFERENCES card_images(image_id),
+  file TEXT NOT NULL, proof INTEGER NOT NULL DEFAULT 0);
+`
+
+/**
+ * The rollups drop by game, as V47 does for the others: a write to `rush_cards` leaves the other
+ * games' rollups alone. The plain triggers are created first, then made game-aware.
+ */
+export const SCHEMA_V54 = `${RUSH_TABLES}
+${rollupTriggers('rush_cards', ['card_id', 'card_type', 'attribute', 'types', 'level'])}
+${gameRollupTriggers('rush_cards', ['card_id', 'card_type', 'attribute', 'types', 'level'], () => "'rush'")}
+`
+
+/** The server keeps rollups out, as V24 does. */
+export const SCHEMA_V54_SERVER = RUSH_TABLES
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, sql: SCHEMA_V1 },
   { version: 2, sql: SCHEMA_V2 },
@@ -841,5 +875,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 50, sql: SCHEMA_V50 },
   { version: 51, sql: SCHEMA_V51, server: false },
   { version: 52, sql: SCHEMA_V52, server: false },
-  { version: 53, sql: SCHEMA_V53, server: false }
+  { version: 53, sql: SCHEMA_V53, server: false },
+  { version: 54, sql: SCHEMA_V54, server: SCHEMA_V54_SERVER }
 ]

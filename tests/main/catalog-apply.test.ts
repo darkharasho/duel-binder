@@ -8,6 +8,7 @@ import { seededDb } from './helpers'
 import { seedPokemon } from '../fixtures/pokemon'
 import { seedOnePiece } from '../fixtures/onePiece'
 import { seedMagic } from '../fixtures/magic'
+import { seedRush } from '../fixtures/rush'
 
 interface P {
   id: number
@@ -366,6 +367,41 @@ describe('applyChanges', () => {
       ])
       expect(rows(db, imageIds[1])).toEqual([1, 1])
       expect(db.prepare('SELECT COUNT(*) AS n FROM mtg_cards').get()).toEqual({ n: 1 })
+    })
+  })
+
+  describe('Rush Duel image tombstones', () => {
+    const rows = (db: Database.Database, id: number): number[] =>
+      [
+        'SELECT COUNT(*) AS n FROM card_images WHERE image_id = ?',
+        'SELECT COUNT(*) AS n FROM rush_images WHERE image_id = ?'
+      ].map((q) => (db.prepare(q).get(id) as { n: number }).n)
+    const apply = (db: Database.Database, changes: CatalogChange[]): void =>
+      db.transaction(() => {
+        applyChanges(db, changes)
+      })()
+
+    it('a card_images tombstone alone commits', async () => {
+      const db = await seededDb()
+      const { imageIds } = seedRush(db)
+      apply(db, [{ seq: 1, table: 'card_images', deleted: [imageIds[1]] }])
+      expect(rows(db, imageIds[1])).toEqual([0, 0])
+      expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+    })
+
+    it('an image or card an entry uses keeps its Rush rows', async () => {
+      const db = await seededDb()
+      const { imageIds, printingIds, cardIds } = seedRush(db)
+      db.prepare(
+        `INSERT INTO collection_entries (uid, game, printing_id, image_id, quantity, created_at, updated_at)
+         VALUES ('rush-entry', 'rush', ?, ?, 1, 'x', 'x')`
+      ).run(printingIds[0], imageIds[1])
+      apply(db, [
+        { seq: 1, table: 'rush_images', deleted: [imageIds[1]] },
+        { seq: 2, table: 'rush_cards', deleted: [cardIds[0]] }
+      ])
+      expect(rows(db, imageIds[1])).toEqual([1, 1])
+      expect(db.prepare('SELECT COUNT(*) AS n FROM rush_cards').get()).toEqual({ n: 1 })
     })
   })
 })

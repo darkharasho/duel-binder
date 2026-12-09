@@ -20,6 +20,8 @@ export type CatalogTableName =
   | 'onepiece_images'
   | 'mtg_cards'
   | 'mtg_images'
+  | 'rush_cards'
+  | 'rush_images'
 
 /** The catalog tables the phone downloads; the TCGplayer tables stay off it. */
 export const PHONE_TABLES: readonly CatalogTableName[] = [
@@ -35,7 +37,9 @@ export const PHONE_TABLES: readonly CatalogTableName[] = [
   'onepiece_cards',
   'onepiece_images',
   'mtg_cards',
-  'mtg_images'
+  'mtg_images',
+  'rush_cards',
+  'rush_images'
 ]
 
 export type CatalogChange =

@@ -18,7 +18,9 @@ const CHILD_TABLES = [
   'onepiece_cards',
   'onepiece_images',
   'mtg_cards',
-  'mtg_images'
+  'mtg_images',
+  'rush_cards',
+  'rush_images'
 ]
 
 export type CatalogApplyJob =

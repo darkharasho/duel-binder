@@ -242,6 +242,7 @@ const ENTRY_REFS: Record<string, [count: number, kind: string]> = {
   'src/main/repo/shownPrinting.ts': [1, SCOPED],
   'src/main/repo/stats.ts': [2, SCOPED],
   'src/main/repo/mtgFilters.ts': [1, SCOPED],
+  'src/main/repo/rushFilters.ts': [1, SCOPED],
   'workers/portal/src/scope.ts': [3, SCOPED],
   'src/main/prices/candidates.ts': [2, LIVE],
   'src/main/dev/fakeData.ts': [5, LIVE],

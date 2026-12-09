@@ -11,7 +11,8 @@ export const RUSH_RARITIES = [
   'Secret Rare',
   'Rush Rare',
   'Gold Rush Rare',
-  'Over Rush Rare'
+  'Over Rush Rare',
+  'Full Over Rush Rare'
 ] as const
 
 /**
@@ -53,7 +54,15 @@ export function rushPrintingImageId(setRarityCode: string): number | null {
   return m ? rushId(Number(m[1])) : null
 }
 
-export const RUSH_CARD_TYPES = ['Monster', 'Spell', 'Trap'] as const
+/**
+ * The rushCardTypes values. MAXIMUM is a monster with a MAXIMUM ATK, LEGEND a card marked LEGEND;
+ * both are also Monsters (or whatever their card_type says).
+ */
+export const RUSH_CARD_TYPES = ['Monster', 'Spell', 'Trap', 'MAXIMUM', 'LEGEND'] as const
+
+/** SQL for a Rush printing's base rarity: the word before a ' (' version in `col`. */
+export const rushBaseRaritySql = (col: string): string =>
+  `CASE WHEN instr(${col}, ' (') > 0 THEN substr(${col}, 1, instr(${col}, ' (') - 1) ELSE ${col} END`
 
 export const RUSH_ATTRIBUTES = [
   'LIGHT',
@@ -80,8 +89,6 @@ export const RUSH: GameDef = {
     rarity: 'Rarity',
     regionLabel: (lang) => languageInfo(lang).label
   },
-  // Declared and ignored until step 2 wires them to the filter chains. "LEGEND" and "MAXIMUM" are
-  // rushCardTypes values added in step 2.
   filters: [
     { key: 'rushCardTypes', label: 'Card type', kind: 'multi' },
     { key: 'rushAttributes', label: 'Attribute', kind: 'multi' },
@@ -101,6 +108,7 @@ export const RUSH: GameDef = {
     { key: 'atk', label: 'ATK' },
     { key: 'def', label: 'DEF' },
     { key: 'maximumAtk', label: 'MAXIMUM ATK' },
+    { key: 'legend', label: 'LEGEND' },
     { key: 'requirement', label: 'Requirement' },
     { key: 'effect', label: 'Effect' },
     { key: 'jaName', label: 'Japanese name' },

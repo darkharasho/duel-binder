@@ -25,7 +25,7 @@ const MTG_TOP = /^(special|bonus)\b/i
 const MTG_CHASE = /^mythic\b/i
 
 /** Rush Duel, by the word before a version (`Over Rush Rare (Special Red Version)`). */
-const RUSH_TOP = /^(over rush|gold rush) rare\b/i
+const RUSH_TOP = /^(full over rush|over rush|gold rush) rare\b/i
 const RUSH_CHASE = /^secret rare\b/i
 
 /** A rarity's chase tier in its game; no game is Yu-Gi-Oh! (a draft with no game is one). */

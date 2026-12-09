@@ -282,9 +282,8 @@ describe('string branches on game, Rush decided explicitly', () => {
     for (const f of [
       { attributes: ['DARK'] },
       { cardTypes: ['Effect Monster'] },
-      { archetypes: ['Blue-Eyes'] },
-      { levelMin: 11 },
-      { levelMax: 0 }
+      // Level is Rush's own range filter now (see rush-filters.test.ts), not a Yu-Gi-Oh one.
+      { archetypes: ['Blue-Eyes'] }
     ]) {
       expect(listEntries(db, { sort: 'name', dir: 'asc', ...f }).map((e) => e.id)).toEqual(all)
       expect(

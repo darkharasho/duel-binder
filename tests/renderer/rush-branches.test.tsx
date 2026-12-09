@@ -16,6 +16,7 @@ describe('rarityColor on Rush Duel', () => {
     expect(rarityColor('Over Rush Rare', 'rush')).not.toBe(GREY)
     expect(rarityColor('Rush Rare (Special Red Version)', 'rush')).not.toBe(GREY)
     expect(rarityColor('Rush Rare', 'rush')).toBe('#e11d48')
+    expect(rarityColor('Full Over Rush Rare', 'rush')).not.toBe(GREY)
     for (const r of RUSH_RARITIES) expect(rarityColor(r, 'rush')).not.toBe(GREY)
   })
 })
@@ -54,6 +55,7 @@ describe('CardArt printing photos on Rush Duel', () => {
 describe('chaseTier on Rush Duel', () => {
   it('takes Over Rush, Gold Rush and Secret Rares for chases, by its own words', () => {
     expect(chaseTier('rush', 'Gold Rush Rare')).toBeGreaterThan(0)
+    expect(chaseTier('rush', 'Full Over Rush Rare')).toBe(2)
     expect(chaseTier('rush', 'Over Rush Rare')).toBeGreaterThan(0)
     expect(chaseTier('rush', 'Secret Rare')).toBeGreaterThan(0)
     expect(chaseTier('rush', 'Over Rush Rare (Special Red Version)')).toBeGreaterThan(0)

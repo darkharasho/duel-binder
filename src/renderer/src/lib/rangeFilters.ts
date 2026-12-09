@@ -3,6 +3,8 @@ import type { FilterDef } from '@shared/games'
 /** The filter fields behind each of the games' range filters (GameDef.filters, kind 'range'). */
 export const RANGE_FIELDS = {
   level: { min: 'levelMin', max: 'levelMax' },
+  atk: { min: 'atkMin', max: 'atkMax' },
+  def: { min: 'defMin', max: 'defMax' },
   hp: { min: 'hpMin', max: 'hpMax' },
   cost: { min: 'costMin', max: 'costMax' },
   power: { min: 'powerMin', max: 'powerMax' },

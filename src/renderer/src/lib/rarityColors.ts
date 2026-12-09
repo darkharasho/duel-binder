@@ -63,7 +63,8 @@ const RUSH_COLORS: Record<string, string> = {
   'Secret Rare': '#f0b4d0',
   'Rush Rare': '#e11d48',
   'Gold Rush Rare': '#d4a93c',
-  'Over Rush Rare': '#8b5cf6'
+  'Over Rush Rare': '#8b5cf6',
+  'Full Over Rush Rare': '#a78bfa'
 }
 
 /** A game's rarity colours (exact labels). */

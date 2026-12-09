@@ -8,7 +8,8 @@ import type {
   MagicFacts,
   OnePieceFacts,
   PokemonFacts,
-  Printing
+  Printing,
+  RushFacts
 } from '../../shared/types'
 import { byGame, gameOfId, mtgImageId, type GameId } from '../../shared/games'
 import { MAGIC_LANGUAGE_COUNT, magicNameSearchKey } from '../../shared/games/magic'
@@ -77,6 +78,20 @@ export interface CardDbRow {
   mtg_local_name?: string | null
   mtg_color_identity?: string | null
   mtg_layout?: string | null
+  /** Set when the query reads rush_cards as `rc` (see gameFactsRead); absent on the other games. */
+  rush_page_id?: number | null
+  rush_card_type?: string | null
+  rush_attribute?: string | null
+  rush_types?: string | null
+  rush_level?: number | null
+  rush_atk?: number | null
+  rush_def?: number | null
+  rush_maximum_atk?: number | null
+  rush_legend?: number | null
+  rush_requirement?: string | null
+  rush_effect?: string | null
+  rush_ja_name?: string | null
+  rush_archseries?: string | null
 }
 
 /** The pokemon_cards columns rowToCard reads, from a `LEFT JOIN pokemon_cards pc ON pc.card_id = c.id`. */
@@ -87,6 +102,12 @@ export const POKEMON_COLS = `pc.category AS pk_category, pc.hp AS pk_hp, pc.type
 export const ONEPIECE_COLS = `oc.number AS op_number, oc.card_type AS op_card_type, oc.colors AS op_colors,
   oc.cost AS op_cost, oc.life AS op_life, oc.power AS op_power, oc.counter AS op_counter,
   oc.attribute AS op_attribute, oc.traits AS op_traits, oc.block_icon AS op_block_icon`
+
+/** The rush_cards columns rowToCard reads, from a `LEFT JOIN rush_cards rc ON rc.card_id = c.id`. */
+export const RUSH_COLS = `rc.page_id AS rush_page_id, rc.card_type AS rush_card_type, rc.attribute AS rush_attribute,
+  rc.types AS rush_types, rc.level AS rush_level, rc.atk AS rush_atk, rc.def AS rush_def,
+  rc.maximum_atk AS rush_maximum_atk, rc.legend AS rush_legend, rc.requirement AS rush_requirement,
+  rc.effect AS rush_effect, rc.ja_name AS rush_ja_name, rc.archseries AS rush_archseries`
 
 const NO_ONEPIECE = { cols: '', join: '' }
 
@@ -108,7 +129,7 @@ export const gameFactsRead = (game: GameId): { cols: string; join: string } =>
     pkm: NO_ONEPIECE,
     op: { cols: `, ${ONEPIECE_COLS}`, join: 'LEFT JOIN onepiece_cards oc ON oc.card_id = c.id' },
     mtg: { cols: `, ${MTG_COLS}`, join: 'LEFT JOIN mtg_cards mc ON mc.card_id = c.id' },
-    rush: NO_ONEPIECE
+    rush: { cols: `, ${RUSH_COLS}`, join: 'LEFT JOIN rush_cards rc ON rc.card_id = c.id' }
   })
 
 export function parseTypes(json: string | null | undefined): string[] {
@@ -170,6 +191,24 @@ function magicFacts(row: CardDbRow): MagicFacts | undefined {
   }
 }
 
+function rushFacts(row: CardDbRow): RushFacts | undefined {
+  if (row.rush_page_id === null || row.rush_page_id === undefined) return undefined
+  return {
+    cardType: row.rush_card_type ?? '',
+    attribute: row.rush_attribute ?? null,
+    types: parseTypes(row.rush_types),
+    level: row.rush_level ?? null,
+    atk: row.rush_atk ?? null,
+    def: row.rush_def ?? null,
+    maximumAtk: row.rush_maximum_atk ?? null,
+    legend: row.rush_legend === 1,
+    requirement: row.rush_requirement ?? null,
+    effect: row.rush_effect ?? null,
+    jaName: row.rush_ja_name ?? null,
+    archseries: parseTypes(row.rush_archseries)
+  }
+}
+
 export interface PrintingDbRow {
   id: number
   card_id: number
@@ -212,6 +251,7 @@ export function rowToCard(row: CardDbRow): CardRow {
   const pokemon = pokemonFacts(row)
   const onePiece = onePieceFacts(row)
   const magic = magicFacts(row)
+  const rush = rushFacts(row)
   return {
     id: row.id,
     name: row.name,
@@ -228,7 +268,8 @@ export function rowToCard(row: CardDbRow): CardRow {
     tcgplayerPrice: row.tcgplayer_price,
     ...(pokemon ? { pokemon } : {}),
     ...(onePiece ? { onePiece } : {}),
-    ...(magic ? { magic } : {})
+    ...(magic ? { magic } : {}),
+    ...(rush ? { rush } : {})
   }
 }
 
@@ -473,7 +514,8 @@ function searchCardRows(db: SqlDb, text: string, limit: number, scope: Scope): C
       op: null,
       // Magic matches a lowercased copy: SQLite folds ASCII case only (magicNameSearchKey).
       mtg: { table: 'mtg_cards', col: 'local_name_search', text: magicNameSearchKey(text) },
-      rush: null
+      // Rush's Japanese name is a plain substring match.
+      rush: { table: 'rush_cards', col: 'ja_name', text }
     }
   )
   if (localNames) {

@@ -101,6 +101,48 @@ describe('affiliate buy links', () => {
     ).toBe('Lightning Bolt M10 146')
   })
 
+  it('Rush Duel eBay query adds the rarity words, without a bracketed version', () => {
+    const q = (setRarity: string): string =>
+      query(
+        ebayUrl(
+          target({
+            game: 'rush',
+            name: 'Sevens Road Magician',
+            setCode: 'RD/KP01-JP023',
+            setRarity,
+            language: 'ja'
+          }),
+          ids
+        )
+      )
+    expect(q('Over Rush Rare')).toBe('Sevens Road Magician RD/KP01-JP023 Over Rush Rare Japanese')
+    expect(q('Full Over Rush Rare')).toBe(
+      'Sevens Road Magician RD/KP01-JP023 Full Over Rush Rare Japanese'
+    )
+    expect(q('Rush Rare (Special Red Version)')).toBe(
+      'Sevens Road Magician RD/KP01-JP023 Rush Rare Japanese'
+    )
+    expect(q('')).toBe('Sevens Road Magician RD/KP01-JP023 Japanese')
+  })
+
+  it("other games' eBay links do not change when Rush gets rarity words", () => {
+    expect(
+      ebayUrl(
+        target({ game: 'op', name: 'Luffy', setCode: 'OP01-024', setRarity: 'SR (Alternate Art)', language: 'ja' }),
+        ids
+      )
+    ).toBe(
+      'https://www.ebay.com/sch/i.html?_nkw=Luffy%20OP01-024%20Japanese' +
+        '&mkcid=1&mkrid=711-53200-19255-0&siteid=0&campid=5338000000&toolid=10001&mkevt=1'
+    )
+    expect(
+      ebayUrl(target({ game: 'ygo', setCode: 'YA01-JP001', setRarity: 'Ultra Rare', language: 'ja' }), ids)
+    ).toBe(
+      'https://www.ebay.com/sch/i.html?_nkw=YA01-JP001' +
+        '&mkcid=1&mkrid=711-53200-19255-0&siteid=0&campid=5338000000&toolid=10001&mkevt=1'
+    )
+  })
+
   it('eBay query with no set code is just the name', () => {
     expect(query(ebayUrl(target({ name: 'Pikachu', setCode: '', setRarity: '' }), ids))).toBe(
       'Pikachu'

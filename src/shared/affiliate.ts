@@ -73,10 +73,13 @@ const TONED_RARITY = /^(.*?)\s*\([^()]*,\s*(color|monochrome)\)\s*$/i
 /**
  * The rarity words sellers write. Yu-Gi-Oh! rarities are theirs already. A Pokémon "rarity" is a
  * finish ("Normal", "Holofoil"), of which only Reverse Holo and 1st Edition appear in titles.
+ * A Rush Duel rarity is a seller word too ("Over Rush Rare"), without a bracketed version
+ * ("Rush Rare (Special Red Version)"), which sellers spell too many ways to search by.
  * One Piece and Magic codes ("SR (Alternate Art)", "Rare (Foil)") only narrow a search.
  */
 function sellerRarity(t: BuyTarget): string {
   if (t.game === 'ygo') return TONED_RARITY.exec(t.setRarity)?.[1] ?? t.setRarity
+  if (t.game === 'rush') return t.setRarity.replace(/\s*\(.*$/, '')
   if (t.game !== 'pkm') return ''
   return words(
     /1st edition/i.test(t.setRarity) ? '1st Edition' : '',

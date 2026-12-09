@@ -1,5 +1,6 @@
 import { CheckIcon, ChevronDownIcon, LoaderCircleIcon } from 'lucide-react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
+import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { GAMES, type GameId } from '@shared/games'
 import {
@@ -153,15 +154,25 @@ export function GameSegments(): React.JSX.Element {
   // Four or more names stack the dot over the name; they no longer all fit a 320 px phone, so the
   // row scrolls sideways rather than cut a name. Fewer keep the single row.
   const stacked = available.length > 3
+  const row = useRef<HTMLDivElement>(null)
+  // Bring the shown game's segment into view along the row; 'nearest' on both axes never moves
+  // the page when it is already visible.
+  useEffect(() => {
+    if (!stacked) return
+    row.current
+      ?.querySelector<HTMLElement>('[aria-checked="true"]')
+      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+  }, [stacked, game])
   return (
     <div
       role="radiogroup"
       aria-label="Game"
-      className={cn(
+      ref={row}
+      className={
         stacked
           ? 'flex gap-1 overflow-x-auto [scrollbar-width:none]'
           : 'grid auto-cols-fr grid-flow-col gap-1'
-      )}
+      }
     >
       {available.map((g) => (
         <button

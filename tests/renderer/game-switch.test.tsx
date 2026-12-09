@@ -205,6 +205,30 @@ describe('desktop game switch', () => {
     }
   })
 
+  it('scrolls the checked segment into view along the row when Rush is active', async () => {
+    const original = Element.prototype.scrollIntoView
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      renderWithProviders(
+        <GameProvider>
+          <GameSegments />
+        </GameProvider>,
+        { api: desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'], 'rush') }
+      )
+      const group = await screen.findByRole('radiogroup', { name: 'Game' })
+      await waitFor(() =>
+        expect(within(group).getByRole('radio', { name: /Rush Duel/ })).toBeChecked()
+      )
+      await waitFor(() =>
+        expect(scroll).toHaveBeenLastCalledWith({ inline: 'nearest', block: 'nearest' })
+      )
+      expect(scroll.mock.contexts.at(-1)).toBe(within(group).getByRole('radio', { name: /Rush/ }))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
   it('Rush Duel hides Scan and the Pokédex', async () => {
     await renderDesktop(desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'], 'rush'))
     expect(await screen.findByRole('button', { name: /switch game/i })).toHaveTextContent(

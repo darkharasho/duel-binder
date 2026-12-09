@@ -14,6 +14,7 @@ describe('admin page', () => {
     // The panel lists the testers-only game, and its script stays free of inline handlers.
     expect(html).toContain('"name":"One Piece"')
     expect(html).toContain('"name":"Magic"')
+    expect(html).toContain('"name":"Rush Duel"')
     expect(html).not.toMatch(/ on(click|submit)=/)
   })
 

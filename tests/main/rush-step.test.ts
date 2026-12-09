@@ -113,6 +113,22 @@ describe('runRushStep', () => {
     expect(lines[0]).toMatch(/^Rush: 2 cards read/)
   })
 
+  test('a "List of" page in the category is counted as not a card, not a problem', async () => {
+    const { client, state } = wiki()
+    const LIST = { pageId: 5, title: 'List of Rush Duel cards by Konami index number' }
+    state.category = [LIST, SEVENS, HOLE]
+    state.revs.set(LIST.title, 1)
+    state.texts.set(LIST.title, '* a list, not a card')
+    const log: string[] = []
+    const out = await run(client, log)
+    expect(out.problems).toEqual([])
+    expect(out.notCards).toBe(1)
+    expect(out.report!.cards).toBe(2)
+    expect(state.fetched.flat()).not.toContain(LIST.title)
+    expect(revs().has(LIST.title)).toBe(false)
+    expect(log.some((l) => /1 .*not (a )?card/i.test(l))).toBe(true)
+  })
+
   test('RUSH_LIMIT caps the pages read and leaves the rest for an uncapped run', async () => {
     const { client } = wiki()
     vi.stubEnv('RUSH_LIMIT', '1')

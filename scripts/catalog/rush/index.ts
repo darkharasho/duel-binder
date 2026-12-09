@@ -30,6 +30,8 @@ export interface RushStepResult {
   report: RushReport | null
   error: string | null
   problems: string[]
+  /** Category members left out because they are list pages, not cards (not a problem). */
+  notCards?: number
 }
 
 /**
@@ -45,13 +47,19 @@ export async function runRushStep(
 ): Promise<RushStepResult> {
   const problems: string[] = []
   let opened: RushCache | undefined
+  let notCards = 0
   try {
     // Inside the try: a corrupt or locked cache file is tonight's error, not a failed job.
     const cache = (opened = openRushCache(o.cachePath))
     const date = o.now?.() ?? new Date()
 
-    const listed = await o.client.listCategoryPages(CATEGORY)
-    if (listed.length === 0) throw new Error(`${CATEGORY} listed no pages`)
+    const members = await o.client.listCategoryPages(CATEGORY)
+    if (members.length === 0) throw new Error(`${CATEGORY} listed no pages`)
+    // The category also holds index pages ("List of Rush Duel cards by ..."): not cards, not problems.
+    // (The client lists the main namespace only.)
+    const listed = members.filter((p) => !p.title.startsWith('List of '))
+    notCards = members.length - listed.length
+    if (notCards > 0) o.log(`Rush: ${notCards} category page(s) left out as not cards (lists)`)
     const inCategory = new Set(listed.map((p) => p.pageId))
 
     const revs = await o.client.pageRevisions(
@@ -148,9 +156,9 @@ export async function runRushStep(
     } catch (e) {
       problems.push(`Rush source cache not saved: ${e instanceof Error ? e.message : String(e)}`)
     }
-    return { report, error: null, problems }
+    return { report, error: null, problems, notCards }
   } catch (e) {
-    return { report: null, error: e instanceof Error ? e.message : String(e), problems }
+    return { report: null, error: e instanceof Error ? e.message : String(e), problems, notCards }
   } finally {
     opened?.close()
   }

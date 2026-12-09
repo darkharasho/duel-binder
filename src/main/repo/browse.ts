@@ -118,7 +118,9 @@ function sortSql(sort: string, game: GameId): string {
     pkm: (s) => YGO_ONLY_SORTS.includes(s) || OP_ONLY_SORTS.includes(s),
     op: (s) => s === 'hp' || YGO_ONLY_SORTS.includes(s),
     // No Magic sorts exist yet (step 2 adds them): every game-specific sort falls back to name.
-    mtg: (s) => s === 'hp' || YGO_ONLY_SORTS.includes(s) || OP_ONLY_SORTS.includes(s)
+    mtg: (s) => s === 'hp' || YGO_ONLY_SORTS.includes(s) || OP_ONLY_SORTS.includes(s),
+    // Rush has no sorts of its own until step 2: every game-specific sort falls back to name.
+    rush: (s) => s === 'hp' || YGO_ONLY_SORTS.includes(s) || OP_ONLY_SORTS.includes(s)
   })
   if (missing(sort)) return SORT_SQL.name
   return SORT_SQL[sort as BrowseFilters['sort']]
@@ -243,7 +245,9 @@ function whereClause(
         )
         params.push(...labels.flatMap((l) => l.args))
       }
-    }
+    },
+    // Rush's own filters (rushCardTypes and the rest) are wired in step 2.
+    rush: () => {}
   })()
   const printingFilter = (col: string, values?: string[]): void => {
     if (!values?.length) return
@@ -274,7 +278,7 @@ function whereClause(
   }
   // Level is a Yu-Gi-Oh filter; 'op' sends none, so the extra clause never fires for it, and
   // 'mtg' (no level column) ignores it.
-  const level = byGame(game, { ygo: true, pkm: false, op: true, mtg: false })
+  const level = byGame(game, { ygo: true, pkm: false, op: true, mtg: false, rush: false })
   if (level && f.levelMin !== undefined) {
     where.push('COALESCE(c.level, c.linkval) >= ?')
     params.push(f.levelMin)
@@ -518,7 +522,8 @@ export function browseFacets(db: SqlDb, scope: Scope = LOCAL, language?: Languag
     )
   const game = scopeGame(db, scope)
   const pkm = game === 'pkm'
-  // These four are Yu-Gi-Oh columns; 'pkm', 'op' and 'mtg' have their own facets below.
+  // These four are Yu-Gi-Oh columns; 'pkm', 'op' and 'mtg' have their own facets below, and 'rush'
+  // has none until step 2.
   const ygo = game === 'ygo'
   return {
     cardTypes: ygo ? col('type') : [],

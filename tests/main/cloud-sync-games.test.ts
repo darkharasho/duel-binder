@@ -236,6 +236,10 @@ describe('per-game syncOnce', () => {
     expect(gamesOf({ games: ['ygo', 'mtg', 'xyz'] } as unknown as Me)).toEqual(['ygo', 'mtg'])
   })
 
+  it('a me with rush is read by gamesOf', () => {
+    expect(gamesOf({ games: ['ygo', 'rush', 'xyz'] } as unknown as Me)).toEqual(['ygo', 'rush'])
+  })
+
   it('a me with op is read by gamesOf', () => {
     expect(gamesOf({ games: ['ygo', 'op', 'xyz'] } as unknown as Me)).toEqual(['ygo', 'op'])
     setMeta(db, 'active_game', 'op')

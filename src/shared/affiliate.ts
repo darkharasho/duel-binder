@@ -33,11 +33,14 @@ export interface BuyLink {
   url: string
 }
 
-const TCGPLAYER_LINE: Record<GameId, string> = {
+/** TCGplayer's product line per game; null where TCGplayer doesn't sell the game. */
+const TCGPLAYER_LINE: Record<GameId, string | null> = {
   ygo: 'yugioh',
   pkm: 'pokemon',
   mtg: 'magic',
-  op: 'one-piece-card-game'
+  op: 'one-piece-card-game',
+  // TCGplayer sells no Japanese Rush Duel, so Rush gets no TCGplayer link.
+  rush: null
 }
 
 const words = (...parts: string[]): string =>
@@ -46,13 +49,19 @@ const words = (...parts: string[]): string =>
     .filter(Boolean)
     .join(' ')
 
-/** TCGplayer page for the printing: its product, else a search for English printings; else null. */
+/**
+ * TCGplayer page for the printing: its product, else a search for English printings; else null.
+ * Null for a game TCGplayer doesn't sell (Rush Duel).
+ */
 export function tcgplayerUrl(t: BuyTarget, ids: AffiliateIds = AFFILIATE): string | null {
-  if (!ids.tcgplayerImpactBase) return null
+  const line = TCGPLAYER_LINE[t.game]
+  if (!ids.tcgplayerImpactBase || line === null) return null
   let target: string
   if (t.tcgProductId) target = `https://www.tcgplayer.com/product/${t.tcgProductId}`
   else if (t.language === 'en')
-    target = `https://www.tcgplayer.com/search/${TCGPLAYER_LINE[t.game]}/product?q=${encodeURIComponent(words(t.name, t.setCode))}`
+    target = `https://www.tcgplayer.com/search/${line}/product?q=${encodeURIComponent(
+      words(t.name, t.setCode)
+    )}`
   else return null
   return `${ids.tcgplayerImpactBase}?u=${encodeURIComponent(target)}`
 }

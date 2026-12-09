@@ -29,7 +29,8 @@ export const SHOTS: Record<GameId, Shot[]> = {
     }
   ],
   op: [],
-  mtg: []
+  mtg: [],
+  rush: []
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))

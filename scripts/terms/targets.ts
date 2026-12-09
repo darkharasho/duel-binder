@@ -90,7 +90,10 @@ export function pickPrintings(
   return recent ? dealt.slice(0, opts.count) : dealt.slice(opts.from, opts.from + opts.count)
 }
 
-/** The eBay search for a printing: Pokémon by number, Yu-Gi-Oh! and One Piece by code, Magic by set. */
+/**
+ * The eBay search for a printing: Pokémon by number, Yu-Gi-Oh! and One Piece by code, Magic by set.
+ * Rush Duel has no English printings, so pickPrintings never deals one.
+ */
 export function harvestQuery(p: PrintingRef): string {
   if (p.game === 'pkm') return `${p.name} ${p.number}`
   if (p.game === 'mtg') return `${p.name} ${p.setName}`

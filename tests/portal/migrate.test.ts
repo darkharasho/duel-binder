@@ -7,6 +7,7 @@ import { getChecklist } from '../../src/main/repo/sets'
 import { SHARED_SET_NAME, seedPokemon } from '../fixtures/pokemon'
 import { seedOnePiece } from '../fixtures/onePiece'
 import { seedMagic } from '../fixtures/magic'
+import { seedRush } from '../fixtures/rush'
 
 function freshDb(): Database.Database {
   const db = new Database(':memory:')
@@ -192,7 +193,8 @@ function serverBefore12(): Database.Database {
           'server-41',
           'server-42',
           'server-43',
-          'server-44'
+          'server-44',
+          'server-57'
         ].includes(s.name)
     )
   ])
@@ -369,7 +371,8 @@ describe('server-13 (pokemon_cards image_url and local_name)', () => {
             'server-23',
             'server-28',
             'server-40',
-            'server-44'
+            'server-44',
+            'server-57'
           ].includes(s.name)
       )
     ])
@@ -436,7 +439,8 @@ describe('server-16 (pokemon_cards art_twin_id)', () => {
             'server-23',
             'server-28',
             'server-40',
-            'server-44'
+            'server-44',
+            'server-57'
           ].includes(s.name)
       )
     ])
@@ -482,7 +486,11 @@ describe('server-18 (pokemon_cards traditional_twin_id)', () => {
     runSteps(old, [
       ...MIGRATIONS,
       ...SERVER_STEPS.filter(
-        (s) => s.name !== 'server-18' && s.name !== 'server-40' && s.name !== 'server-44'
+        (s) =>
+          s.name !== 'server-18' &&
+          s.name !== 'server-40' &&
+          s.name !== 'server-44' &&
+          s.name !== 'server-57'
       )
     ])
     expect(cols(old)).not.toContain('traditional_twin_id')
@@ -537,7 +545,8 @@ describe('server-40 (pokemon_cards dex_no / dex_extra)', () => {
           s.name !== 'server-40' &&
           s.name !== 'server-42' &&
           s.name !== 'server-43' &&
-          s.name !== 'server-44'
+          s.name !== 'server-44' &&
+          s.name !== 'server-57'
       )
     ])
     expect(cols(old)).not.toContain('dex_no')
@@ -594,7 +603,8 @@ describe('server-14 (pokemon_set_art in the change feed)', () => {
           s.name !== 'server-40' &&
           s.name !== 'server-42' &&
           s.name !== 'server-43' &&
-          s.name !== 'server-44'
+          s.name !== 'server-44' &&
+          s.name !== 'server-57'
       )
     ])
     migrateServer(old)
@@ -812,7 +822,68 @@ describe('server-42 feeds mtg_cards', () => {
           name: string
         }
       ).name
-    ).toBe('server-56')
+    ).toBe('server-57')
+    db.close()
+  })
+})
+
+describe('server-57 feeds rush_cards', () => {
+  it('a rush_cards write marks the Rush rollup changed, not another game', () => {
+    const db = freshDb()
+    migrateServer(db)
+    const { cardIds } = seedRush(db)
+    const changed = (): string[] =>
+      (
+        db.prepare('SELECT game FROM catalog_rollup_changes ORDER BY game').all() as {
+          game: string
+        }[]
+      ).map((r) => r.game)
+    expect(changed()).toContain('rush')
+    db.prepare('DELETE FROM catalog_rollup_changes').run()
+    db.prepare('UPDATE rush_cards SET effect = ? WHERE card_id = ?').run('x', cardIds[0])
+    expect(changed()).toEqual([]) // game text no rollup reads
+    db.prepare('UPDATE rush_cards SET level = 8 WHERE card_id = ?').run(cardIds[0])
+    expect(changed()).toEqual(['rush'])
+    // The LEGEND and MAXIMUM filter values read these two columns, so each alone marks it.
+    db.prepare('DELETE FROM catalog_rollup_changes').run()
+    db.prepare('UPDATE rush_cards SET legend = 1 WHERE card_id = ?').run(cardIds[0])
+    expect(changed()).toEqual(['rush'])
+    db.prepare('DELETE FROM catalog_rollup_changes').run()
+    db.prepare('UPDATE rush_cards SET maximum_atk = 4000 WHERE card_id = ?').run(cardIds[0])
+    expect(changed()).toEqual(['rush'])
+    db.close()
+  })
+
+  it('stamps the rows and tombstones deletes for game rush', () => {
+    const db = freshDb()
+    migrateServer(db)
+    seedRush(db)
+    for (const t of ['rush_cards', 'rush_images']) {
+      const stamps = db.prepare(`SELECT catalog_seq AS s FROM ${t}`).all() as { s: number }[]
+      expect(stamps.length, t).toBeGreaterThan(0)
+      for (const r of stamps) expect(r.s, t).toBeGreaterThan(0)
+    }
+    db.prepare('DELETE FROM rush_images').run()
+    db.prepare('DELETE FROM rush_cards').run()
+    expect(
+      (
+        db.prepare('SELECT tbl, game FROM catalog_tombstones ORDER BY seq').all() as {
+          tbl: string
+          game: string
+        }[]
+      ).filter((r) => r.tbl.startsWith('rush_'))
+    ).toEqual([
+      { tbl: 'rush_images', game: 'rush' },
+      { tbl: 'rush_images', game: 'rush' },
+      { tbl: 'rush_cards', game: 'rush' }
+    ])
+    expect(
+      (
+        db.prepare('SELECT name FROM server_migrations ORDER BY rowid DESC LIMIT 1').get() as {
+          name: string
+        }
+      ).name
+    ).toBe('server-57')
     db.close()
   })
 })
@@ -825,7 +896,7 @@ describe('server-43 (mtg language and face columns)', () => {
     const old = freshDb()
     runSteps(old, [
       ...MIGRATIONS.filter((m) => m.version <= 44),
-      ...SERVER_STEPS.filter((s) => s.name !== 'server-43')
+      ...SERVER_STEPS.filter((s) => s.name !== 'server-43' && s.name !== 'server-57')
     ])
     expect(cols(old, 'mtg_cards')).not.toContain('lang')
     seedMagic(old)

@@ -149,6 +149,14 @@ describe('game tester list', () => {
     expect((await list('tok-owner')).filter((r) => r.game === 'mtg')).toHaveLength(1)
   })
 
+  it('a Rush Duel tester sees Rush Duel and nothing else hidden', async () => {
+    const added = await post('/admin/testers', 'tok-owner', { game: 'rush', username: 'Kaiba' })
+    expect(added.status).toBe(200)
+    expect(gamesFor(deps, kaiba)).toEqual(['ygo', 'pkm', 'rush'])
+    expect(testerGames(db, kaiba)).toEqual(['rush'])
+    expect((await list('tok-owner')).filter((r) => r.game === 'rush')).toHaveLength(1)
+  })
+
   it('add by app username binds at once', async () => {
     const res = await post('/admin/testers', 'tok-owner', { game: 'op', username: 'Kaiba' })
     expect(res.status).toBe(200)

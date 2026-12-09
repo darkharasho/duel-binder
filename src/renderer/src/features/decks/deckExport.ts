@@ -71,6 +71,7 @@ export async function exportDeck(
   name: string,
   cards: DeckEntry[],
   facts: Record<number, DeckCard>,
+  // rush: decks step decides its export; never .ydk
   game: GameId = 'ygo'
 ): Promise<void> {
   try {

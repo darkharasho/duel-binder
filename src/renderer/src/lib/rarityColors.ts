@@ -53,9 +53,28 @@ const MAGIC_COLORS: Record<string, string> = {
   Bonus: '#2dd4bf'
 }
 
+// Rush Duel's rarities, matched on the word before any ' (' bracket ("Rush Rare (Special Red
+// Version)" is a Rush Rare). Rush Rare takes the game's own red.
+const RUSH_COLORS: Record<string, string> = {
+  Common: '#6d6b67',
+  Rare: '#c0c4c8',
+  'Super Rare': '#8ab4f8',
+  'Ultra Rare': '#e9c46a',
+  'Secret Rare': '#f0b4d0',
+  'Rush Rare': '#e11d48',
+  'Gold Rush Rare': '#d4a93c',
+  'Over Rush Rare': '#8b5cf6'
+}
+
 /** A game's rarity colours (exact labels). */
 export const rarityColors = (game: GameId): Record<string, string> =>
-  byGame(game, { ygo: RARITY_COLORS, pkm: POKEMON_COLORS, op: ONE_PIECE_COLORS, mtg: MAGIC_COLORS })
+  byGame(game, {
+    ygo: RARITY_COLORS,
+    pkm: POKEMON_COLORS,
+    op: ONE_PIECE_COLORS,
+    mtg: MAGIC_COLORS,
+    rush: RUSH_COLORS
+  })
 
 /** A Pokémon version with its subtype in front ("Shadowless Holofoil") takes its base version's colour. */
 function pokemonColor(version: string): string | undefined {
@@ -73,7 +92,8 @@ export function rarityColor(rarity: string, game: GameId = 'ygo'): string {
     pkm: () => pokemonColor(rarity),
     // A version label ("SR (Alternate Art)") takes its rarity code's colour.
     op: () => ONE_PIECE_COLORS[rarity.split(' ')[0]],
-    mtg: () => MAGIC_COLORS[rarity.split(' (')[0]]
+    mtg: () => MAGIC_COLORS[rarity.split(' (')[0]],
+    rush: () => RUSH_COLORS[rarity.split(' (')[0]]
   })()
   return own ?? '#9ca3af'
 }

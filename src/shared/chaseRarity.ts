@@ -24,6 +24,10 @@ const OP_CHASE = /^SR\b|alternate art|parallel/i
 const MTG_TOP = /^(special|bonus)\b/i
 const MTG_CHASE = /^mythic\b/i
 
+/** Rush Duel, by the word before a version (`Over Rush Rare (Special Red Version)`). */
+const RUSH_TOP = /^(over rush|gold rush) rare\b/i
+const RUSH_CHASE = /^secret rare\b/i
+
 /** A rarity's chase tier in its game; no game is Yu-Gi-Oh! (a draft with no game is one). */
 export function chaseTier(game: GameId | undefined, rarity: string | null, name = ''): ChaseTier {
   const r = (rarity ?? '').trim()
@@ -34,6 +38,7 @@ export function chaseTier(game: GameId | undefined, rarity: string | null, name 
     },
     op: () => (OP_TOP.test(r) ? 2 : OP_CHASE.test(r) ? 1 : 0),
     mtg: () => (MTG_TOP.test(r) ? 2 : MTG_CHASE.test(r) ? 1 : 0),
+    rush: () => (RUSH_TOP.test(r) ? 2 : RUSH_CHASE.test(r) ? 1 : 0),
     ygo: () => (YGO_TOP.test(r) ? 2 : YGO_CHASE.test(r) ? 1 : 0)
   })()
 }

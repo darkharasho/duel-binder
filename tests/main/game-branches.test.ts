@@ -4,17 +4,20 @@ import { seededDb } from './helpers'
 import { seedPokemon } from '../fixtures/pokemon'
 import { seedOnePiece } from '../fixtures/onePiece'
 import { seedMagic } from '../fixtures/magic'
+import { seedRush } from '../fixtures/rush'
 import {
   gameOfId,
   mtgCardId,
   mtgImageId,
   onePieceCardId,
-  onePieceImageId
+  onePieceImageId,
+  rushId
 } from '../../src/shared/games'
 import { addEntry, getFacets, listEntries } from '../../src/main/repo/collection'
 import { browseCards, browseFacets } from '../../src/main/repo/browse'
 import { getStats } from '../../src/main/repo/stats'
 import { listSets } from '../../src/main/repo/sets'
+import { priceCandidates } from '../../src/main/prices/candidates'
 
 const now = new Date('2026-11-04T12:00:00.000Z')
 
@@ -200,5 +203,133 @@ describe('string branches on game, Magic decided explicitly', () => {
     expect(cards.every((c) => gameOfId(c.id) === 'mtg')).toBe(true)
     expect(getStats(db).totalCards).toBe(3)
     expect(listSets(db).every((s) => s.setName === 'Magic 2015')).toBe(true)
+  })
+})
+
+describe('string branches on game, Rush decided explicitly', () => {
+  let db: Database.Database
+  let rush: { cardIds: number[]; printingIds: number[]; imageIds: number[] }
+  let ygoPrintingId: number
+  // Two more Rush cards in a set with no prices: 'Aaa' (a Rare that sorts first by name and code,
+  // with a big ATK and a level) and 'Bbb' (a Rush Rare). Sevens Road Magician's Over Rush Rare
+  // printing joins them, so the cover must rank Over Rush Rare > Rush Rare > Rare.
+  const aaaId = rushId(3001)
+  const bbbId = rushId(3002)
+  const aaaImage = rushId(4001)
+  const bbbImage = rushId(4002)
+
+  beforeEach(async () => {
+    db = await seededDb()
+    const pkm = seedPokemon(db)
+    const mtg = seedMagic(db)
+    rush = seedRush(db)
+    const ygo = db
+      .prepare(
+        `SELECT p.id, i.image_id FROM card_printings p JOIN card_images i ON i.card_id = p.card_id
+         WHERE p.game = 'ygo' AND p.language = 'en' ORDER BY p.id LIMIT 1`
+      )
+      .get() as { id: number; image_id: number }
+    ygoPrintingId = ygo.id
+    setGame(db, 'ygo')
+    addEntry(db, { printingId: ygo.id, imageId: ygo.image_id, quantity: 1 }, now)
+    setGame(db, 'pkm')
+    addEntry(db, { printingId: pkm.printingIds[0], imageId: pkm.cardIds[0], quantity: 1 }, now)
+    setGame(db, 'mtg')
+    addEntry(db, { printingId: mtg.printingIds[0], imageId: mtg.imageIds[0], quantity: 2 }, now)
+    const card = db.prepare(
+      `INSERT INTO cards (id, game, name, type, frame_type, race, "desc", atk, level, attribute,
+         updated_at)
+       VALUES (?, 'rush', ?, 'Monster', 'rush', 'Dragon', '', ?, ?, 'LIGHT', '2026-12-08')`
+    )
+    card.run(aaaId, 'Aaa', 9000, 10)
+    card.run(bbbId, 'Bbb', 0, 1)
+    const image = db.prepare(
+      "INSERT INTO card_images (image_id, game, card_id, sort_order) VALUES (?, 'rush', ?, 0)"
+    )
+    image.run(aaaImage, aaaId)
+    image.run(bbbImage, bbbId)
+    const printing = db.prepare(
+      `INSERT INTO card_printings (game, card_id, language, set_name, set_code, set_rarity)
+       VALUES ('rush', ?, 'ja', 'Rush Duel Test Pack', ?, ?)`
+    )
+    printing.run(aaaId, 'RD/TST1-JP001', 'Rare')
+    printing.run(bbbId, 'RD/TST1-JP002', 'Rush Rare')
+    printing.run(rush.cardIds[0], 'RD/TST1-JP003', 'Over Rush Rare')
+    setGame(db, 'rush')
+    addEntry(db, { printingId: rush.printingIds[0], imageId: rush.imageIds[0], quantity: 3 }, now)
+  })
+
+  it("stats: byFrameType is empty on 'rush'", () => {
+    expect(getStats(db).byFrameType).toEqual([])
+  })
+
+  it("facets: 'rush' has no Yu-Gi-Oh, Pokémon, One Piece or Magic facets", () => {
+    const f = getFacets(db)
+    expect([f.cardTypes, f.attributes, f.archetypes]).toEqual([[], [], []])
+    expect(f.rarities).toEqual(['Rush Rare'])
+    const b = browseFacets(db)
+    expect([b.cardTypes, b.attributes, b.races, b.archetypes]).toEqual([[], [], [], []])
+    expect(b.setNames).toEqual([
+      'Rush Duel Kaiser Pack 01',
+      'Rush Duel Memorial Rare Pack 1',
+      'Rush Duel Test Pack'
+    ])
+  })
+
+  it("filters: a Yu-Gi-Oh filter on 'rush' doesn't throw and doesn't filter", () => {
+    const all = listEntries(db, { sort: 'name', dir: 'asc' }).map((e) => e.id)
+    expect(all.length).toBe(1)
+    for (const f of [
+      { attributes: ['DARK'] },
+      { cardTypes: ['Effect Monster'] },
+      { archetypes: ['Blue-Eyes'] },
+      { levelMin: 11 },
+      { levelMax: 0 }
+    ]) {
+      expect(listEntries(db, { sort: 'name', dir: 'asc', ...f }).map((e) => e.id)).toEqual(all)
+      expect(
+        browseCards(db, { sort: 'name', dir: 'asc', ...f, races: ['Fiend'] }).cards.map(
+          (c) => c.name
+        )
+      ).toEqual(['Aaa', 'Bbb', 'Sevens Road Magician'])
+    }
+  })
+
+  it("browse: atk, def, level and hp fall back to name on 'rush'", () => {
+    const byName = browseCards(db, { sort: 'name', dir: 'asc' }).cards.map((c) => c.name)
+    expect(byName).toEqual(['Aaa', 'Bbb', 'Sevens Road Magician'])
+    for (const sort of ['atk', 'def', 'level', 'hp'] as const) {
+      expect(browseCards(db, { sort, dir: 'desc' }).cards.map((c) => c.name)).toEqual(
+        byName.slice().reverse()
+      )
+    }
+  })
+
+  it('sets: Over Rush Rare ranks above Rush Rare above Rare for the cover, and no pack art', () => {
+    const cover = (): number | null | undefined =>
+      listSets(db).find((s) => s.setName === 'Rush Duel Test Pack')?.coverImageId
+    expect(cover()).toBe(rush.imageIds[0])
+    db.prepare("DELETE FROM card_printings WHERE set_code = 'RD/TST1-JP003'").run()
+    expect(cover()).toBe(bbbImage)
+    for (const s of listSets(db)) {
+      expect(s.packImageKey).toBeNull()
+      expect(s.logoImageKey).toBeNull()
+    }
+  })
+
+  it("nothing from another game shows while 'rush' is active", () => {
+    expect(listEntries(db, { sort: 'name', dir: 'asc' }).map((e) => e.card.id)).toEqual(
+      rush.cardIds
+    )
+    const cards = browseCards(db, { sort: 'name', dir: 'asc' }).cards
+    expect(cards.every((c) => gameOfId(c.id) === 'rush')).toBe(true)
+    expect(getStats(db).totalCards).toBe(3)
+    expect(listSets(db).every((s) => s.setName.startsWith('Rush Duel'))).toBe(true)
+  })
+
+  it('prices: the eBay candidate query takes no Rush printing (Kind A, Yu-Gi-Oh! only)', () => {
+    const ids = priceCandidates(db, now).map((c) => c.id)
+    expect(ids).toContain(ygoPrintingId)
+    for (const id of rush.printingIds) expect(ids).not.toContain(id)
   })
 })

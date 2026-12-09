@@ -10,6 +10,7 @@ import type {
 } from '../../shared/types'
 import type { Language } from '../../shared/languages'
 import type { GameId } from '../../shared/games'
+import { RUSH_RARITIES } from '../../shared/games/rush'
 import { setImageKey } from '../../shared/setImages'
 import { addEntry, CollectionError } from './collection'
 import { parseTypes, printingArtImageId } from './cards'
@@ -111,6 +112,20 @@ function gameTerm(db: SqlDb): string {
   }
 }
 
+/**
+ * Rush Duel's cover rank, by the word before a ' (' ("Rush Rare (Special Red Version)" is a Rush
+ * Rare): the rarest in RUSH_RARITIES first, then anything it doesn't name.
+ */
+const RUSH_RANK = `CASE
+          CASE WHEN instr(p.set_rarity, ' (') > 0
+            THEN substr(p.set_rarity, 1, instr(p.set_rarity, ' (') - 1)
+            ELSE p.set_rarity END
+          ${[...RUSH_RARITIES]
+            .reverse()
+            .map((r, i) => `WHEN '${r}' THEN ${i + 1}`)
+            .join('\n          ')}
+          ELSE ${RUSH_RARITIES.length + 1} END`
+
 const coversSql = (scope: Scope, game = '+p.game'): string => `
   WITH per_card AS (
     SELECT p.language, p.set_name, p.card_id, MIN(p.set_code) AS code,
@@ -143,6 +158,7 @@ const coversSql = (scope: Scope, game = '+p.game'): string => `
           WHEN 'Uncommon' THEN 5
           WHEN 'Common' THEN 6
           ELSE 7 END
+        WHEN p.game = 'rush' THEN ${RUSH_RANK}
         WHEN p.set_rarity LIKE '%Starlight%' THEN 1
         WHEN p.set_rarity LIKE '%Quarter Century%' THEN 2
         WHEN p.set_rarity LIKE '%Ghost%' THEN 3

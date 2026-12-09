@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import {
   GAMES,
+  GAME_IDS,
+  printingNoun,
   allowedGames,
   byGame,
   gameDef,
@@ -10,6 +12,10 @@ import {
   mtgId,
   mtgImageId,
   mtgBackImageId,
+  rushId,
+  isRushId,
+  tokenId,
+  isTokenId,
   onePieceCardId,
   onePieceId,
   onePieceImageId,
@@ -97,6 +103,35 @@ describe('games', () => {
     expect(mtgBackImageId(id)).toBeLessThan(2 ** 39)
     expect(mtgBackImageId(id)).not.toBe(mtgImageId(id))
   })
+  test('rush ids', () => {
+    expect(rushId(0)).toBe(2 ** 37)
+    expect(rushId(123456)).toBe(2 ** 37 + 123456)
+    expect(isRushId(rushId(1))).toBe(true)
+    expect(isRushId(rushId(2 ** 37 - 1))).toBe(true)
+    for (const bad of [-1, 1.5, NaN, Infinity, 2 ** 37])
+      expect(() => rushId(bad)).toThrow(RangeError)
+    expect(isRushId(2 ** 38)).toBe(false)
+    expect(isRushId(2 ** 37 - 1)).toBe(false)
+    expect(isTokenId(rushId(5))).toBe(false)
+    expect(gameOfId(tokenId(5))).toBe('ygo')
+    expect(gameOfId(rushId(5))).toBe('rush')
+  })
+  test('GAMES.rush', () => {
+    const r = gameDef('rush')
+    expect(r.id).toBe('rush')
+    expect(r.name).toBe('Rush Duel')
+    expect(r.color).toBe('#e11d48')
+    expect(r.features).toEqual({ scan: false, pokedex: false })
+    expect(r.cardAspect).toEqual({ width: 421, height: 614 })
+    expect([r.access, r.priceRule, r.crossLanguagePriceFallback]).toEqual([
+      'testers',
+      'marketOnly',
+      false
+    ])
+    expect(GAME_IDS.at(-1)).toBe('rush')
+    expect(printingNoun('rush')).toBe('printing')
+    expect(new Set(Object.values(GAMES).map((g) => g.color)).size).toBe(5)
+  })
   test('GAMES.mtg', () => {
     const m = gameDef('mtg')
     expect(m.name).toBe('Magic')
@@ -104,11 +139,13 @@ describe('games', () => {
     expect(m.features).toEqual({ scan: true, pokedex: false })
     expect(m.cardAspect).toEqual({ width: 488, height: 680 })
     expect([m.access, m.priceRule, m.crossLanguagePriceFallback]).toEqual(['everyone', 'marketOnly', false])
-    expect(new Set(Object.values(GAMES).map((g) => g.color)).size).toBe(4)
+    expect(new Set(Object.values(GAMES).map((g) => g.color)).size).toBe(5)
   })
   test('gameOfId boundaries', () => {
     expect(gameOfId(2 ** 31)).toBe('ygo')
-    expect(gameOfId(2 ** 38 - 1)).toBe('ygo')
+    expect(gameOfId(2 ** 37 - 1)).toBe('ygo')
+    expect(gameOfId(2 ** 37)).toBe('rush')
+    expect(gameOfId(2 ** 38 - 1)).toBe('rush')
     expect(gameOfId(2 ** 38)).toBe('mtg')
     expect(gameOfId(2 ** 39 - 1)).toBe('mtg')
     expect(gameOfId(2 ** 39)).toBe('op')
@@ -123,6 +160,9 @@ describe('games', () => {
   })
   test('access: every game is open to everyone as shipped', () => {
     expect(allowedGames({ isOwner: false, testerGames: [] })).toEqual(['ygo', 'pkm', 'op', 'mtg'])
+    const all = ['ygo', 'pkm', 'op', 'mtg', 'rush']
+    expect(allowedGames({ isOwner: true, testerGames: [] })).toEqual(all)
+    expect(allowedGames({ isOwner: false, testerGames: ['rush'] })).toEqual(all)
   })
   describe('access gate', () => {
     withGameAccess('op', 'testers')
@@ -130,7 +170,7 @@ describe('games', () => {
     test('testers see a testers game, the owner sees all', () => {
       expect(allowedGames({ isOwner: false, testerGames: [] })).toEqual(['ygo', 'pkm'])
       expect(allowedGames({ isOwner: false, testerGames: ['op'] })).toEqual(['ygo', 'pkm', 'op'])
-      expect(allowedGames({ isOwner: true, testerGames: [] })).toEqual(['ygo', 'pkm', 'op', 'mtg'])
+      expect(allowedGames({ isOwner: true, testerGames: [] })).toEqual([...GAME_IDS])
       expect(allowedGames({ isOwner: false, testerGames: ['mtg'] })).toEqual(['ygo', 'pkm', 'mtg'])
     })
   })
@@ -141,9 +181,10 @@ describe('games', () => {
     expect(op.cardAspect).toEqual({ width: 600, height: 838 })
     expect([op.access, op.priceRule, op.crossLanguagePriceFallback]).toEqual(['everyone', 'marketOnly', false])
     expect(isGameId('op')).toBe(true)
-    expect(new Set(Object.values(GAMES).map((g) => g.color)).size).toBe(4)
+    expect(new Set(Object.values(GAMES).map((g) => g.color)).size).toBe(5)
   })
-  test('byGame picks the game value', () => expect(byGame('op', { ygo: 1, pkm: 2, op: 3, mtg: 4 })).toBe(3))
+  test('byGame picks the game value', () =>
+    expect(byGame('op', { ygo: 1, pkm: 2, op: 3, mtg: 4, rush: 5 })).toBe(3))
   test('features', () => {
     expect(gameDef('ygo').features).toEqual({ scan: true, pokedex: false })
     expect(gameDef('pkm').features).toEqual({ scan: true, pokedex: true })

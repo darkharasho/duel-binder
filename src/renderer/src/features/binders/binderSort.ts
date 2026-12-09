@@ -72,7 +72,9 @@ function typeKey(c: BinderCard, game: GameId): number[] {
     op: () => [rank(OP_TYPES, card.onePiece?.cardType), rank(OP_COLORS, card.onePiece?.colors[0])],
     ygo: () => [rank(YGO_FRAMES, card.frameType)],
     // Step 1: no Magic type order yet, so every card ties and release, number and name decide.
-    mtg: () => []
+    mtg: () => [],
+    // Likewise for Rush until step 2.
+    rush: () => []
   })()
 }
 

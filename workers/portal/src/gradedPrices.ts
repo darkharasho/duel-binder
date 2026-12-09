@@ -76,6 +76,8 @@ export function gradedQuery(c: Candidate, p: PrintingRow): GradedPriceQuery | nu
   if (!(GRADING_COMPANIES as readonly string[]).includes(c.company)) return null
   if (!GRADES.includes(c.grade)) return null
   if (!isLanguage(p.language)) return null
+  // Rush Duel: the eBay Worker has no Rush category, so a Rush slab is never searched.
+  if (c.game === 'rush') return null
   const base = { game: c.game, lang: p.language, company: c.company, grade: c.grade }
   if (c.game === 'ygo' || c.game === 'op') {
     // Yu-Gi-Oh! and One Piece codes name one card: LOB-EN001, OP02-105. A DON!! has none.

@@ -77,7 +77,7 @@ export function facetsFor(
       .map((f) => ({ key: f.key, label: LABELS[f.key] ?? f.label })),
     { key: 'setNames', label: 'Set' },
     // One Piece's rarity is its code facet (opRarities); a second Rarity of printing labels would repeat it.
-    ...(byGame(def.id, { ygo: true, pkm: true, op: false, mtg: true })
+    ...(byGame(def.id, { ygo: true, pkm: true, op: false, mtg: true, rush: true })
       ? [{ key: 'rarities' as const, label: def.vocab.rarity }]
       : [])
   ]
@@ -175,7 +175,9 @@ export const HIDDEN_SORTS: Record<GameId, readonly string[]> = {
   pkm: ['atk', 'def', 'level', 'cost', 'power'],
   op: ['atk', 'def', 'level', 'hp'],
   // Cost and Power are One Piece's; Magic has no sort on them.
-  mtg: ['atk', 'def', 'level', 'hp', 'cost', 'power']
+  mtg: ['atk', 'def', 'level', 'hp', 'cost', 'power'],
+  // Rush has no sorts of its own until step 2.
+  rush: ['atk', 'def', 'level', 'hp', 'cost', 'power']
 }
 
 /** Each sort both ways, the way it starts in first: "Price: high to low", "Price: low to high". */

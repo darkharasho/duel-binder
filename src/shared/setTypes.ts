@@ -43,7 +43,8 @@ function onePieceSetType(setCode: string): SetType {
  */
 export function setType(s: { setName: string; setCode: string }, game: GameId = 'ygo'): SetType {
   if (game === 'op') return onePieceSetType(s.setCode)
-  // Pokémon, and Magic until step 2 reads Scryfall's set_type: every set a booster.
+  // Pokémon, Magic until step 2 reads Scryfall's set_type, and Rush until its step 2: every set a
+  // booster, never a Yu-Gi-Oh! name rule.
   if (game !== 'ygo') return 'booster'
   const override = OVERRIDES[s.setName]
   if (override) return override

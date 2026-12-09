@@ -1,5 +1,9 @@
 import type Database from 'better-sqlite3'
-import { parseRushPage } from '../../../src/main/yugipedia/rush'
+import {
+  parseRushPage,
+  rushSkipReason,
+  type RushSkipReason
+} from '../../../src/main/yugipedia/rush'
 import type { YugipediaClient } from '../../../src/main/yugipedia/client'
 import { pricedShareProblems, type SetStat } from '../priceShare'
 import { openRushCache, type RushCache } from './cache'
@@ -32,6 +36,8 @@ export interface RushStepResult {
   problems: string[]
   /** Category members left out because they are list pages, not cards (not a problem). */
   notCards?: number
+  /** Card pages read and left out, by reason (Duel Markers, announced cards; not a problem). */
+  skipped?: Partial<Record<RushSkipReason, number>>
 }
 
 /**
@@ -48,6 +54,7 @@ export async function runRushStep(
   const problems: string[] = []
   let opened: RushCache | undefined
   let notCards = 0
+  const skipped: Partial<Record<RushSkipReason, number>> = {}
   try {
     // Inside the try: a corrupt or locked cache file is tonight's error, not a failed job.
     const cache = (opened = openRushCache(o.cachePath))
@@ -109,6 +116,14 @@ export async function runRushStep(
       for (const p of changed) {
         const text = texts.get(p.title)
         const page = text === undefined ? null : parseRushPage(text)
+        const skip = page || text === undefined ? null : rushSkipReason(text)
+        if (skip) {
+          // Not in the catalog (yet), and nothing to fix: its page is read again each night (it
+          // has no row) and joins the catalog once Yugipedia lists a Japanese printing.
+          skipped[skip] = (skipped[skip] ?? 0) + 1
+          o.log(`Rush: left out "${p.title}" (${skip})`)
+          continue
+        }
         if (!page) {
           problems.push(`Rush page "${p.title}" is not a readable Rush Duel card`)
           // Not stored, so it is read again tomorrow (and stays a problem) until the page is fixed.
@@ -129,6 +144,9 @@ export async function runRushStep(
       }
     }
 
+    const left = Object.entries(skipped).map(([why, n]) => `${n} ${why}`)
+    if (left.length > 0) o.log(`Rush: card pages left out: ${left.join(', ')}`)
+
     const rows = rushRows(sources)
     const changedIds = new Set(rows.cards.map((c) => c.id))
     // Cards the database has whose page is no longer in the category.
@@ -136,8 +154,8 @@ export async function runRushStep(
       card_id: number
       page_id: number
     }[]
-    const left = gone.filter((r) => !inCategory.has(r.page_id))
-    for (const r of left) changedIds.add(r.card_id)
+    const departed = gone.filter((r) => !inCategory.has(r.page_id))
+    for (const r of departed) changedIds.add(r.card_id)
     const report = writeRush(work, rows, changedIds, { nowIso: date.toISOString() })
 
     // The rows are committed by now: a failure from here on is a problem, not a skipped night.
@@ -156,9 +174,15 @@ export async function runRushStep(
     } catch (e) {
       problems.push(`Rush source cache not saved: ${e instanceof Error ? e.message : String(e)}`)
     }
-    return { report, error: null, problems, notCards }
+    return { report, error: null, problems, notCards, skipped }
   } catch (e) {
-    return { report: null, error: e instanceof Error ? e.message : String(e), problems, notCards }
+    return {
+      report: null,
+      error: e instanceof Error ? e.message : String(e),
+      problems,
+      notCards,
+      skipped
+    }
   } finally {
     opened?.close()
   }

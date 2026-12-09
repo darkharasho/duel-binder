@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseRushGallery, parseRushPage, rushPrintingFile } from '../../src/main/yugipedia/rush'
+import {
+  parseRushGallery,
+  parseRushPage,
+  rushPrintingFile,
+  rushSkipReason
+} from '../../src/main/yugipedia/rush'
 import { rushId } from '../../src/shared/games/ids'
 import { rushPrintingImageId, rushRarityAbbr } from '../../src/shared/games/rush'
 
@@ -134,6 +139,33 @@ describe('parseRushPage', () => {
 
   it('is null for a page with no CardTable2', () => {
     expect(parseRushPage('{{Navigation}}\nSome text')).toBeNull()
+  })
+})
+
+describe('rushSkipReason', () => {
+  it('is "not a card" for Duel Markers, Skill Cards and non-game pages', () => {
+    expect(rushSkipReason(fx('Duel Marker (Aitsu)'))).toBe('not a card')
+    expect(rushSkipReason(fx('Romin Kassidy (Skill Card)'))).toBe('not a card')
+    expect(rushSkipReason(fx('The Legacy of Zeil'))).toBe('not a card')
+    // Written {{Cardtable2 (lower-case t), which the wiki takes as the same template
+    expect(rushSkipReason(fx('Yuga Ohdo (Skill Card)'))).toBe('not a card')
+  })
+
+  it('is "no Japanese printing" for announced, English-only and set-less event cards', () => {
+    // RD/KP28-JP0?? with no rarity yet
+    expect(parseRushPage(fx('Mokey Mokey King (Rush Duel)'))).toBeNull()
+    expect(rushSkipReason(fx('Mokey Mokey King (Rush Duel)'))).toBe('no Japanese printing')
+    // en_sets only (a World Championship prize card)
+    expect(rushSkipReason(fx('Silver Belfry Battery Bastion (Rush Duel)'))).toBe(
+      'no Japanese printing'
+    )
+    // "; Wai Wai Rush Party; Common": no set code
+    expect(rushSkipReason(fx('Monster Reborn (Wai Wai Rush Party)'))).toBe('no Japanese printing')
+  })
+
+  it('is null for a page with no CardTable2, and for a card the catalog reads', () => {
+    expect(rushSkipReason('{{Navigation}}\nSome text')).toBeNull()
+    expect(rushSkipReason(fx('Sevens Road Magician'))).toBeNull()
   })
 })
 

@@ -305,7 +305,8 @@ const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i
 
 /** The fields of a page's {{CardTable2}}, a value running over the lines after its `| name =`. */
 export function cardTable(wikitext: string): Map<string, string> | null {
-  const start = wikitext.indexOf('{{CardTable2')
+  // The wiki reads {{Cardtable2 as the same template (a few pages are written that way).
+  const start = wikitext.search(/\{\{Card[Tt]able2/)
   if (start === -1) return null
   const fields = new Map<string, string>()
   let key: string | null = null

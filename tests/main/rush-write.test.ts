@@ -141,6 +141,34 @@ describe('writeRush', () => {
     expect(count('SELECT COUNT(*) FROM rush_images WHERE image_id = ?', gone)).toBe(0)
   })
 
+  test('a changed card with no rows is removed, and kept while a collection entry holds it', () => {
+    const rows = rushRows(sources())
+    writeRush(db, rows, both, { nowIso: NOW })
+    const gone: RushRows = { ...rows, cards: rows.cards.filter((c) => c.id !== HOLE) }
+    writeRush(db, gone, new Set([HOLE]), { nowIso: NOW })
+    for (const t of ['cards WHERE id', 'rush_cards WHERE card_id', 'card_printings WHERE card_id'])
+      expect(count(`SELECT COUNT(*) FROM ${t} = ?`, HOLE)).toBe(0)
+    expect(count('SELECT COUNT(*) FROM cards WHERE id = ?', SEVENS)).toBe(1)
+
+    // Held by a collection entry: the printing is flagged and the card row stays.
+    const printing = db
+      .prepare('SELECT id FROM card_printings WHERE card_id = ? LIMIT 1')
+      .pluck()
+      .get(SEVENS) as number
+    const image = db
+      .prepare('SELECT image_id FROM card_images WHERE card_id = ?')
+      .pluck()
+      .get(SEVENS)
+    db.prepare(
+      `INSERT INTO collection_entries (uid, game, printing_id, image_id, quantity, created_at, updated_at)
+       VALUES ('e2', 'rush', ?, ?, 1, 'x', 'x')`
+    ).run(printing, image)
+    writeRush(db, { ...gone, cards: [] }, new Set([SEVENS]), { nowIso: NOW })
+    expect(count('SELECT missing_from_api FROM card_printings WHERE id = ?', printing)).toBe(1)
+    expect(count('SELECT COUNT(*) FROM cards WHERE id = ?', SEVENS)).toBe(1)
+    expect(count('SELECT COUNT(*) FROM rush_cards WHERE card_id = ?', SEVENS)).toBe(1)
+  })
+
   test('only changed cards are written; an unchanged card keeps its rows and updated_at', () => {
     const rows = rushRows(sources())
     writeRush(db, rows, both, { nowIso: NOW })

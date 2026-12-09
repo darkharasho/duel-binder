@@ -1,0 +1,209 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type Database from 'better-sqlite3'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { openRushCache } from '../../scripts/catalog/rush/cache'
+import { logRush, runRushStep, type RushStepOpts } from '../../scripts/catalog/rush'
+import { openDatabase } from '../../src/main/db/database'
+import { rushId } from '../../src/shared/games'
+
+const fx = (name: string): string =>
+  readFileSync(join(__dirname, '../fixtures/yugipedia/rush', `${name}.wikitext`), 'utf8')
+
+const FILES = [
+  'SevensRoadMagician-RDKP01-JP-RR.png',
+  'SevensRoadMagician-RDMRP1-JP-OP.png',
+  'SevensRoadMagician-RDSD0E-JP-C.png'
+]
+const NOW = new Date('2026-12-09T03:00:00Z')
+const SEVENS = { pageId: 707848, title: 'Sevens Road Magician' }
+const HOLE = { pageId: 714460, title: 'Dark Hole (Rush Duel)' }
+
+/** A stand-in Yugipedia: the fixtures, with revisions to edit and a log of what was asked. */
+function wiki() {
+  const state = {
+    category: [SEVENS, HOLE],
+    revs: new Map<string, number>([
+      [SEVENS.title, 10],
+      [`Card Gallery:${SEVENS.title}`, 11],
+      [HOLE.title, 20]
+    ]),
+    texts: new Map<string, string>([
+      [SEVENS.title, fx('Sevens Road Magician')],
+      [HOLE.title, fx('Dark Hole (Rush Duel)')]
+    ]),
+    galleries: new Map<string, string[]>([[`Card Gallery:${SEVENS.title}`, FILES]]),
+    fail: null as Error | null,
+    calls: [] as string[],
+    fetched: [] as string[][]
+  }
+  const client: RushStepOpts['client'] = {
+    async listCategoryPages() {
+      state.calls.push('listCategoryPages')
+      if (state.fail) throw state.fail
+      return state.category
+    },
+    async pageRevisions(titles) {
+      state.calls.push('pageRevisions')
+      return new Map(titles.filter((t) => state.revs.has(t)).map((t) => [t, state.revs.get(t)!]))
+    },
+    async fetchPages(titles) {
+      state.calls.push('fetchPages')
+      state.fetched.push(titles)
+      return new Map(titles.filter((t) => state.texts.has(t)).map((t) => [t, state.texts.get(t)!]))
+    },
+    async listPageImages(titles) {
+      state.calls.push('listPageImages')
+      return new Map(
+        titles.filter((t) => state.galleries.has(t)).map((t) => [t, state.galleries.get(t)!])
+      )
+    },
+    async filePageIds(files) {
+      state.calls.push('filePageIds')
+      return new Map(files.map((f) => [f, 900_000 + FILES.indexOf(f) + 1]))
+    }
+  }
+  return { state, client }
+}
+
+let dir: string
+let work: Database.Database
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'rush-step-'))
+  work = openDatabase(join(dir, 'work.sqlite'))
+})
+afterEach(() => {
+  work.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const run = (client: RushStepOpts['client'], log: string[] = []) =>
+  runRushStep(work, {
+    cachePath: join(dir, 'rush-src.sqlite'),
+    log: (l) => log.push(l),
+    client,
+    now: () => NOW
+  })
+const count = (sql: string): number => work.prepare(sql).pluck().get() as number
+const revs = (): Map<string, number> => {
+  const c = openRushCache(join(dir, 'rush-src.sqlite'))
+  const out = c.allRevs()
+  c.close()
+  return out
+}
+
+describe('runRushStep', () => {
+  test('the first run reads and writes every card, then stores their revisions', async () => {
+    const { client } = wiki()
+    const out = await run(client)
+    expect(out.error).toBeNull()
+    expect(out.problems).toEqual([])
+    expect(out.report!.cards).toBe(2)
+    expect(count("SELECT COUNT(*) FROM cards WHERE game = 'rush'")).toBe(2)
+    expect(count('SELECT COUNT(*) FROM rush_cards')).toBe(2)
+    expect(count("SELECT COUNT(*) FROM card_printings WHERE game = 'rush'")).toBe(
+      out.report!.printings
+    )
+    expect(revs().get(SEVENS.title)).toBe(10)
+    // A gallery page that doesn't exist counts as revision 0.
+    expect(revs().get(`Card Gallery:${HOLE.title}`)).toBe(0)
+    const lines: string[] = []
+    logRush(out.report!, (l) => lines.push(l))
+    expect(lines[0]).toMatch(/^Rush: 2 cards read/)
+  })
+
+  test('a second run with no revision changes reads no page and writes nothing', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    const before = work.prepare('SELECT * FROM card_printings ORDER BY id').all()
+    state.calls.length = 0
+    const out = await run(client)
+    expect(out.error).toBeNull()
+    expect(out.report!.cards).toBe(0)
+    expect(state.calls).toEqual(['listCategoryPages', 'pageRevisions'])
+    expect(work.prepare('SELECT * FROM card_printings ORDER BY id').all()).toEqual(before)
+  })
+
+  test('one changed gallery revision re-reads only that card', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    state.fetched.length = 0
+    state.revs.set(`Card Gallery:${SEVENS.title}`, 12)
+    const out = await run(client)
+    expect(state.fetched).toEqual([[SEVENS.title]])
+    expect(out.report!.cards).toBe(1)
+    expect(revs().get(`Card Gallery:${SEVENS.title}`)).toBe(12)
+  })
+
+  test('a card the work database lost is read again even though its revisions match', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    work.exec(`DELETE FROM card_printings WHERE game = 'rush'; DELETE FROM rush_images;
+      DELETE FROM card_images WHERE game = 'rush'; DELETE FROM rush_cards; DELETE FROM cards WHERE game = 'rush'`)
+    state.fetched.length = 0
+    await run(client)
+    expect(state.fetched[0].sort()).toEqual([HOLE.title, SEVENS.title].sort())
+    expect(count("SELECT COUNT(*) FROM cards WHERE game = 'rush'")).toBe(2)
+  })
+
+  test('a card whose page left the category is removed, and its revisions forgotten', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    state.category = [SEVENS]
+    const out = await run(client)
+    expect(out.error).toBeNull()
+    expect(count(`SELECT COUNT(*) FROM cards WHERE id = ${rushId(HOLE.pageId)}`)).toBe(0)
+    expect(
+      count(`SELECT COUNT(*) FROM card_printings WHERE card_id = ${rushId(HOLE.pageId)}`)
+    ).toBe(0)
+    expect(count(`SELECT COUNT(*) FROM cards WHERE id = ${rushId(SEVENS.pageId)}`)).toBe(1)
+    expect(revs().has(HOLE.title)).toBe(false)
+  })
+
+  test('an empty category listing is an error and leaves the rows', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    state.category = []
+    const out = await run(client)
+    expect(out.report).toBeNull()
+    expect(out.error).toMatch(/listed no pages/)
+    expect(count("SELECT COUNT(*) FROM cards WHERE game = 'rush'")).toBe(2)
+  })
+
+  test('a thrown client error is an error; the rows stay and no revision advances', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    state.revs.set(SEVENS.title, 99)
+    state.fail = new Error('Yugipedia is down')
+    const down = await run(client)
+    expect(down.error).toBe('Yugipedia is down')
+    expect(count("SELECT COUNT(*) FROM cards WHERE game = 'rush'")).toBe(2)
+    state.fail = null
+    // A throw after the category listing, mid-read.
+    client.fetchPages = async () => {
+      throw new Error('half way')
+    }
+    const half = await run(client)
+    expect(half.error).toBe('half way')
+    expect(revs().get(SEVENS.title)).toBe(10)
+  })
+
+  test('a page that is not a Rush card is a problem and is read again tomorrow', async () => {
+    const { client, state } = wiki()
+    state.texts.set(HOLE.title, 'not a card')
+    const out = await run(client)
+    expect(out.problems).toEqual([`Rush page "${HOLE.title}" is not a readable Rush Duel card`])
+    expect(out.report!.cards).toBe(1)
+    expect(revs().has(HOLE.title)).toBe(false)
+    expect(revs().get(SEVENS.title)).toBe(10)
+  })
+
+  test('a corrupt cache file is an error, not a throw', async () => {
+    const { client } = wiki()
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(join(dir, 'rush-src.sqlite'), 'garbage '.repeat(64))
+    const out = await run(client)
+    expect(out.error).toMatch(/not a database/i)
+  })
+})

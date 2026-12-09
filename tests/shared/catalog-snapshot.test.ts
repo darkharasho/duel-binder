@@ -20,6 +20,6 @@ describe('catalog snapshot keys', () => {
   })
 
   it('snapshots cover every game', () => {
-    expect(SNAPSHOT_GAMES).toEqual(['ygo', 'pkm', 'op', 'mtg'])
+    expect(SNAPSHOT_GAMES).toEqual(['ygo', 'pkm', 'op', 'mtg', 'rush'])
   })
 })

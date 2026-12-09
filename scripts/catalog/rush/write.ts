@@ -24,7 +24,9 @@ export interface RushReport {
 
 /**
  * Upserts the given cards' rows and drops (or flags, if owned) the printings and images those
- * cards no longer have. One transaction; a card not in `changedCardIds` is never touched.
+ * cards no longer have. A changed card id with no row in `rows` is a card that left Yugipedia: it is
+ * removed (or, while a collection entry holds one of its printings or images, flagged missing).
+ * One transaction; a card not in `changedCardIds` is never touched.
  */
 export function writeRush(
   work: Database.Database,
@@ -111,8 +113,39 @@ export function writeRush(
     "UPDATE card_images SET missing_from_api = 1 WHERE game = 'rush' AND image_id = ? AND missing_from_api = 0"
   )
 
+  const removed = [...changedCardIds].filter((id) => !rows.cards.some((c) => c.id === id))
+  const printingsOf = work.prepare(
+    "SELECT id FROM card_printings WHERE game = 'rush' AND card_id = ?"
+  )
+  const imagesLeft = work.prepare(
+    "SELECT 1 FROM card_images WHERE game = 'rush' AND card_id = ? LIMIT 1"
+  )
+  const printingsLeft = work.prepare(
+    "SELECT 1 FROM card_printings WHERE game = 'rush' AND card_id = ? LIMIT 1"
+  )
+  const deleteDetails = work.prepare('DELETE FROM rush_cards WHERE card_id = ?')
+  const deleteCard = work.prepare("DELETE FROM cards WHERE game = 'rush' AND id = ?")
+
   let cardsChanged = false
   work.transaction(() => {
+    // A card whose page left the category: its printings and images go (or are flagged when a
+    // collection entry holds them), and the card with them unless something still holds it.
+    for (const id of removed) {
+      deleteOrFlag(work, printingsOf.pluck().all(id) as number[])
+      for (const imageId of storedImages.pluck().all(id) as number[]) {
+        if (imageHeld.get(imageId)) flagImage.run(imageId)
+        else {
+          deleteFile.run(imageId)
+          deleteImage.run(imageId)
+        }
+      }
+      if (!printingsLeft.get(id) && !imagesLeft.get(id)) {
+        deleteDetails.run(id)
+        deleteCard.run(id)
+        cardsChanged = true
+      }
+    }
+
     for (const s of rows.sets) insertSet.run(s.setName, s.setCode)
 
     for (const c of cards) {

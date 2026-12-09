@@ -42,6 +42,11 @@ export interface YugipediaClient {
   /** File name (no "File:") -> its page id, for files that exist. Chunks of 50. */
   filePageIds(files: string[]): Promise<Map<string, number>>
   /**
+   * The latest revision id of each requested title (redirects followed; missing and invalid titles
+   * absent). Chunks of 50.
+   */
+  pageRevisions(titles: string[]): Promise<Map<string, number>>
+  /**
    * File page id -> the file's URL (as fetchImageUrls allows them). The original only: Yugipedia's
    * API refuses to make thumbnails for anyone but its own pages. Chunks of 50.
    */
@@ -56,6 +61,7 @@ interface FromTo {
 interface ApiPage {
   title: string
   pageid?: number
+  lastrevid?: number
   missing?: boolean
   /** A title MediaWiki can't hold ("<", "[", ...). */
   invalid?: boolean
@@ -282,6 +288,26 @@ export function createYugipediaClient(opts: {
         for (const f of part) {
           const id = byTitle.get(resolve(`File:${f}`))?.pageid
           if (typeof id === 'number' && id > 0) out.set(f, id)
+        }
+      }
+      return out
+    },
+
+    async pageRevisions(titles) {
+      const out = new Map<string, number>()
+      for (const part of chunk(titles, CHUNK_SIZE)) {
+        const body = await request({
+          action: 'query',
+          prop: 'info',
+          redirects: '1',
+          titles: part.join('|')
+        })
+        const byTitle = new Map((body.query?.pages ?? []).map((p) => [p.title, p]))
+        const resolve = resolver(body)
+        for (const t of part) {
+          const page = byTitle.get(resolve(t))
+          if (page && !page.missing && !page.invalid && typeof page.lastrevid === 'number')
+            out.set(t, page.lastrevid)
         }
       }
       return out

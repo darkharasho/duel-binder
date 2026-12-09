@@ -3,7 +3,7 @@
  * desktop app does, uploads what changed since catalog-work/base.sqlite (the last snapshot the
  * portal accepted), then makes work the new base.
  *
- *   npm run catalog:job [-- --full | --dry-run | --allow-shrink | --refresh-sets | --refresh-cards | --no-pokemon | --no-onepiece | --no-onepiece-ja | --no-magic | --stage <name>]
+ *   npm run catalog:job [-- --full | --dry-run | --allow-shrink | --refresh-sets | --refresh-cards | --no-pokemon | --no-onepiece | --no-onepiece-ja | --no-magic | --no-rush | --stage <name>]
  *
  * Env: PORTAL_URL, PORTAL_ADMIN_TOKEN (not needed for --dry-run); ONEPIECE_ART_BUDGET (a positive
  * integer) replaces the One Piece step's nightly art download budget for one run; MTG_FINGERPRINT_BUDGET
@@ -11,7 +11,7 @@
  * uploads every row; --dry-run refreshes and prints per-table counts without uploading or
  * touching the base. A refresh that would delete more than a sliver of any table (see
  * `findShrinks`) is refused unless --allow-shrink is passed, since every client applies the
- * deletes. --no-pokemon skips the Pokémon step, --no-onepiece both One Piece ones, --no-onepiece-ja only the Japanese one, --no-magic the Magic step and its fingerprints. --refresh-sets re-reads the non-English set lists and Pokémon set art now instead of on their weekly timers. --refresh-cards reads the YGOPRODeck card list and the TCGplayer catalog now instead of on their daily and weekly timers.
+ * deletes. --no-pokemon skips the Pokémon step, --no-onepiece both One Piece ones, --no-onepiece-ja only the Japanese one, --no-magic the Magic step and its fingerprints, --no-rush the Rush Duel step. --refresh-sets re-reads the non-English set lists and Pokémon set art now instead of on their weekly timers. --refresh-cards reads the YGOPRODeck card list and the TCGplayer catalog now instead of on their daily and weekly timers.
  * Problems that don't stop the upload (a failed card sync, a failed fingerprint build)
  * end the run with a non-zero exit so the workflow shows red. So does a fingerprint file that fails
  * the accuracy gate (see accuracy.ts), which is held back while clients keep the last one. Each
@@ -49,6 +49,7 @@ import {
   type JapaneseReport
 } from './onepiece/japanese'
 import { logMagic, logMagicSymbols, runMagicStep, type MagicStepResult } from './magic'
+import { logRush, runRushStep, type RushStepResult } from './rush'
 import { runPokemonStep, type PokemonReport } from './pokemon'
 import { readZhArtRecord, ZH_ART_RECORD_FILE } from './pokemon/pokipairMirror'
 import { writeZhPackArt } from './pokemon/zhPacks'
@@ -116,6 +117,14 @@ export interface JobOptions {
   magic?: (work: Database.Database) => Promise<MagicStepResult>
   /** Leaves the Magic step out (--no-magic). */
   skipMagic?: boolean
+  /**
+   * Refreshes the Rush Duel catalog in the work database; defaults to `runRushStep` over Yugipedia,
+   * with its page revisions cached in rush-src.sqlite. A non-null `error` skips Rush for the
+   * night, and each of `problems` is a job problem.
+   */
+  rush?: (work: Database.Database) => Promise<RushStepResult>
+  /** Leaves the Rush step out (--no-rush). */
+  skipRush?: boolean
   /** Uploads deletes beyond the shrink limit. */
   allowShrink?: boolean
   /** Re-reads the non-English set lists now instead of waiting for their weekly timer. */
@@ -250,6 +259,7 @@ export const STAGES = [
   'pokemon',
   'onepiece',
   'magic',
+  'rush',
   'upload',
   'fingerprints-ygo',
   'fingerprints-pkm',
@@ -523,6 +533,31 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
       if (out.report) logMagic(out.report, log)
       if ('symbols' in out && out.symbols) logMagicSymbols(out.symbols, log)
     }
+    if (on('rush') && !opts.skipRush) {
+      const step =
+        opts.rush ??
+        ((w: Database.Database) => {
+          // Not async, so this rejects the whole job: a test that forgot to stub `rush` would
+          // otherwise read live Yugipedia.
+          if (process.env['VITEST']) {
+            throw new Error('The default Rush step would read live Yugipedia; pass `rush` in tests')
+          }
+          return runRushStep(w, {
+            cachePath: join(opts.dir, 'rush-src.sqlite'),
+            log,
+            client: createYugipediaClient({ version })
+          })
+        })
+      // Whatever the step does, the other games still upload.
+      const out = await step(work).catch((e: unknown) => ({
+        report: null,
+        error: e instanceof Error ? e.message : String(e),
+        problems: [] as string[]
+      }))
+      if (out.error !== null) problem(`Rush refresh skipped: ${out.error}`)
+      for (const p of out.problems) problem(p)
+      if (out.report) logRush(out.report, log)
+    }
     if (opts.stage && !on('upload')) {
       if (on('fingerprints-ygo')) await fingerprint(true, 'ygo')
       if (on('fingerprints-pkm')) await pokemonFingerprints(true)
@@ -620,7 +655,8 @@ async function main(): Promise<void> {
     '--no-pokemon',
     '--no-onepiece',
     '--no-onepiece-ja',
-    '--no-magic'
+    '--no-magic',
+    '--no-rush'
   ]
   const at = args.indexOf('--stage')
   const stage = at < 0 ? undefined : (args.splice(at, 2)[1] as Stage)
@@ -641,6 +677,7 @@ async function main(): Promise<void> {
     skipOnePiece: args.includes('--no-onepiece'),
     skipOnePieceJapanese: args.includes('--no-onepiece-ja'),
     skipMagic: args.includes('--no-magic'),
+    skipRush: args.includes('--no-rush'),
     stage
   })
   for (const p of problems) console.log(`::error::${p}`)

@@ -47,6 +47,7 @@ const runJob = (o: JobOptions): ReturnType<typeof runRealJob> =>
     onePiece: async () => ({ report: null, error: null, problems: [] }),
     onePieceJapanese: async () => ({ report: null, error: null, problems: [] }),
     magic: async () => ({ report: null, error: null, problems: [] }),
+    rush: async () => ({ report: null, error: null, problems: [] }),
     uploadPace: NO_PAUSE,
     ...o
   })
@@ -96,6 +97,7 @@ function fakeYugipedia(): { client: YugipediaClient; calls: string[] } {
         return [{ pageId: 1, title: 'Unprinted Token' }]
       },
       filePageIds: async () => new Map(),
+      pageRevisions: async () => new Map(),
       imageUrlsByPageId: async () => new Map(),
       listSetListTitles: async () => {
         calls.push('listSetListTitles')
@@ -422,7 +424,10 @@ describe('uploadCatalog', () => {
       'mtg',
       'rush'
     ])
-    expect(calls.find((c) => c.path === '/admin/catalog/finish')!.body.meta).toEqual({ db_version: '9.9', last_sync_at: NOW.toISOString() })
+    expect(calls.find((c) => c.path === '/admin/catalog/finish')!.body.meta).toEqual({
+      db_version: '9.9',
+      last_sync_at: NOW.toISOString()
+    })
     expect(calls.every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
     work.close()
   })
@@ -677,8 +682,14 @@ describe('uploadCatalog', () => {
     const work = await workDb()
     const base = openDatabase(join(dir, 'old.sqlite'))
     const shot = (db: Database.Database, name: string, key: string | null): void => {
-      db.prepare("INSERT INTO sets (game, language, set_name, set_code, image_url, image_key) VALUES ('op', 'en', ?, ?, ?, ?)")
-        .run(name, name, key ? `https://en.onepiece-cardgame.com/renewal/images/products/${key}.webp` : null, key)
+      db.prepare(
+        "INSERT INTO sets (game, language, set_name, set_code, image_url, image_key) VALUES ('op', 'en', ?, ?, ?, ?)"
+      ).run(
+        name,
+        name,
+        key ? `https://en.onepiece-cardgame.com/renewal/images/products/${key}.webp` : null,
+        key
+      )
     }
     shot(base, 'OP01', 'ob-00000000000000000001')
     shot(work, 'OP01', 'ob-00000000000000000001')
@@ -1202,9 +1213,17 @@ describe('Pokémon step in the nightly job', () => {
     const upload = vi.fn(async () => Response.json({ ok: true }))
 
     await runJob({ ...common, fetch: upload as never, stage: 'ygo' })
-    expect([refresh.mock.calls.length, pokemon.mock.calls.length, upload.mock.calls.length]).toEqual([1, 0, 0])
+    expect([
+      refresh.mock.calls.length,
+      pokemon.mock.calls.length,
+      upload.mock.calls.length
+    ]).toEqual([1, 0, 0])
     await runJob({ ...common, fetch: upload as never, stage: 'pokemon' })
-    expect([refresh.mock.calls.length, pokemon.mock.calls.length, upload.mock.calls.length]).toEqual([1, 1, 0])
+    expect([
+      refresh.mock.calls.length,
+      pokemon.mock.calls.length,
+      upload.mock.calls.length
+    ]).toEqual([1, 1, 0])
     expect(gate).not.toHaveBeenCalled()
     await runJob({ ...common, fetch: upload as never, stage: 'fingerprints-ygo' })
     expect(gate.mock.calls.map((c) => c[2])).toEqual(['ygo'])
@@ -1290,6 +1309,7 @@ describe('One Piece step in the nightly job', () => {
       pokemon: async () => ({ reports: [], error: null }),
       onePieceJapanese: async () => ({ report: null, error: null, problems: [] }),
       magic: async () => ({ report: null, error: null, problems: [] }),
+      rush: async () => ({ report: null, error: null, problems: [] }),
       uploadPace: NO_PAUSE
     })
     expect(out.problems).toHaveLength(1)
@@ -1356,12 +1376,24 @@ describe('One Piece step in the nightly job', () => {
     await ygoAndPkm()
     const order: string[] = []
     const onePiece = vi.fn(async (w: Database.Database) => (order.push('en'), seeding(w)))
-    const onePieceJapanese = vi.fn(async () => (order.push('ja'), { report: null, error: null, problems: ['Bandai Japanese art changed: OP17-001'] }))
+    const onePieceJapanese = vi.fn(
+      async () => (
+        order.push('ja'),
+        { report: null, error: null, problems: ['Bandai Japanese art changed: OP17-001'] }
+      )
+    )
     const out = await runJob({ ...common(), dir, dryRun: true, onePiece, onePieceJapanese })
     expect(order).toEqual(['en', 'ja'])
     expect(out.problems).toContain('Bandai Japanese art changed: OP17-001')
     order.length = 0
-    await runJob({ ...common(), dir, dryRun: true, onePiece, onePieceJapanese, skipOnePieceJapanese: true })
+    await runJob({
+      ...common(),
+      dir,
+      dryRun: true,
+      onePiece,
+      onePieceJapanese,
+      skipOnePieceJapanese: true
+    })
     expect(order).toEqual(['en'])
   })
 
@@ -1529,6 +1561,66 @@ describe('Magic step in the nightly job', () => {
     const magic = vi.fn(seeding)
     await runJob({ ...common(), dir, dryRun: true, skipMagic: true, magic })
     expect(magic).not.toHaveBeenCalled()
+  })
+
+  it('skipRush leaves the Rush step out', async () => {
+    await ygoAndPkm()
+    const rush = vi.fn(async () => ({ report: null, error: null, problems: [] }))
+    await runJob({ ...common(), dir, dryRun: true, skipRush: true, rush })
+    expect(rush).not.toHaveBeenCalled()
+    await runJob({ ...common(), dir, dryRun: true, rush })
+    expect(rush).toHaveBeenCalledTimes(1)
+  })
+
+  it('a Rush error or problem is a job problem, and the upload still goes ahead', async () => {
+    await ygoAndPkm()
+    const { fetch, calls } = recordingFetch(ok)
+    const out = await runJob({
+      ...common(),
+      dir,
+      url: URL_BASE,
+      token: TOKEN,
+      fetch,
+      rush: async () => ({ report: null, error: 'boom', problems: ['Rush page "X" is bad'] })
+    })
+    expect(out.problems).toEqual(['Rush refresh skipped: boom', 'Rush page "X" is bad'])
+    expect(calls.map((c) => c.path)).toContain('/admin/catalog/finish')
+  })
+
+  it('--stage rush runs only the Rush step', async () => {
+    await ygoAndPkm()
+    const refresh = vi.fn(async () => {})
+    const pokemon = vi.fn(async () => ({ reports: [], error: null }))
+    const magic = vi.fn(seeding)
+    const rush = vi.fn(async () => ({ report: null, error: null, problems: [] }))
+    const upload = vi.fn(async () => Response.json({ ok: true }))
+    const out = await runJob({
+      ...common(),
+      dir,
+      url: URL_BASE,
+      token: TOKEN,
+      fetch: upload as never,
+      refresh,
+      pokemon,
+      magic,
+      rush,
+      stage: 'rush'
+    })
+    expect(out.problems).toEqual([])
+    expect([
+      rush.mock.calls.length,
+      magic.mock.calls.length,
+      refresh.mock.calls.length,
+      pokemon.mock.calls.length
+    ]).toEqual([1, 0, 0, 0])
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('a test without a rush stub rejects rather than reaching Yugipedia', async () => {
+    await ygoAndPkm()
+    await expect(runJob({ ...common(), dir, dryRun: true, rush: undefined })).rejects.toThrow(
+      /default Rush step would read live Yugipedia/
+    )
   })
 
   it('--stage magic runs it alone', async () => {

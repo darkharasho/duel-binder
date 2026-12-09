@@ -6,7 +6,7 @@ import type { GameId } from './games'
  * the game for the first time imports instead of reading the whole change feed. Yu-Gi-Oh!'s
  * serves fresh installs, which skip the one-time switch (see the catalog service).
  */
-export const SNAPSHOT_GAMES: readonly GameId[] = ['ygo', 'pkm', 'op', 'mtg']
+export const SNAPSHOT_GAMES: readonly GameId[] = ['ygo', 'pkm', 'op', 'mtg', 'rush']
 
 /** The extra columns the feed sends for `card_printings` (see the portal's feedColumns). */
 const PRINTING_FEED_EXTRAS = ['id', 'pkey', 'contributed']

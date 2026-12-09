@@ -1,0 +1,150 @@
+import type Database from 'better-sqlite3'
+import { parseRushPage } from '../../../src/main/yugipedia/rush'
+import type { YugipediaClient } from '../../../src/main/yugipedia/client'
+import { pricedShareProblems, type SetStat } from '../priceShare'
+import { openRushCache, type RushCache } from './cache'
+import { rushRows, type RushSource } from './rows'
+import { writeRush, type RushReport } from './write'
+
+const CATEGORY = 'Category:Rush Duel cards'
+const galleryTitle = (title: string): string => `Card Gallery:${title}`
+
+export interface RushStepOpts {
+  /** The job-local source cache (catalog-work/rush-src.sqlite). */
+  cachePath: string
+  log: (l: string) => void
+  client: Pick<
+    YugipediaClient,
+    'listCategoryPages' | 'fetchPages' | 'listPageImages' | 'filePageIds' | 'pageRevisions'
+  >
+  now?: () => Date
+}
+
+export interface RushStepResult {
+  report: RushReport | null
+  error: string | null
+  problems: string[]
+}
+
+/**
+ * The nightly job's Rush Duel step: the cards of Yugipedia's `Category:Rush Duel cards` and their
+ * Japanese galleries, as rush rows. A night costs the category listing plus one revisions call per
+ * 50 titles; only a card whose page or gallery revision moved (or that the work database lacks) is
+ * read again. A card whose page left the category is removed. Any throw is returned as `error`: the
+ * revisions are stored only after the write commits, so a failed night reads the same pages again.
+ */
+export async function runRushStep(
+  work: Database.Database,
+  o: RushStepOpts
+): Promise<RushStepResult> {
+  const problems: string[] = []
+  let opened: RushCache | undefined
+  try {
+    // Inside the try: a corrupt or locked cache file is tonight's error, not a failed job.
+    const cache = (opened = openRushCache(o.cachePath))
+    const date = o.now?.() ?? new Date()
+
+    const listed = await o.client.listCategoryPages(CATEGORY)
+    if (listed.length === 0) throw new Error(`${CATEGORY} listed no pages`)
+    const inCategory = new Set(listed.map((p) => p.pageId))
+
+    const revs = await o.client.pageRevisions(
+      listed.flatMap((p) => [p.title, galleryTitle(p.title)])
+    )
+    const stored = cache.allRevs()
+    const have = new Set(
+      (work.prepare('SELECT page_id FROM rush_cards').pluck().all() as number[]).filter((id) =>
+        inCategory.has(id)
+      )
+    )
+    // A gallery page that doesn't exist has no revision: it counts as 0 rather than as unread.
+    const newRevs = new Map<string, number>()
+    const changed = listed.filter((p) => {
+      const card = revs.get(p.title)
+      const gallery = revs.get(galleryTitle(p.title)) ?? 0
+      if (card === undefined) {
+        problems.push(`Rush page "${p.title}" has no revision`)
+        return false
+      }
+      newRevs.set(p.title, card)
+      newRevs.set(galleryTitle(p.title), gallery)
+      return (
+        !have.has(p.pageId) ||
+        stored.get(p.title) !== card ||
+        stored.get(galleryTitle(p.title)) !== gallery
+      )
+    })
+
+    const sources: RushSource[] = []
+    if (changed.length > 0) {
+      const texts = await o.client.fetchPages(changed.map((p) => p.title))
+      const galleries = await o.client.listPageImages(changed.map((p) => galleryTitle(p.title)))
+      const files = new Set<string>()
+      for (const p of changed)
+        for (const f of galleries.get(galleryTitle(p.title)) ?? []) files.add(f)
+      const ids = await o.client.filePageIds([...files])
+      for (const p of changed) {
+        const text = texts.get(p.title)
+        const page = text === undefined ? null : parseRushPage(text)
+        if (!page) {
+          problems.push(`Rush page "${p.title}" is not a readable Rush Duel card`)
+          // Not stored, so it is read again tomorrow (and stays a problem) until the page is fixed.
+          newRevs.delete(p.title)
+          newRevs.delete(galleryTitle(p.title))
+          continue
+        }
+        const galleryFiles = galleries.get(galleryTitle(p.title)) ?? []
+        sources.push({
+          pageId: p.pageId,
+          title: p.title,
+          page,
+          galleryFiles,
+          filePageIds: new Map(
+            galleryFiles.flatMap((f) => (ids.has(f) ? [[f, ids.get(f)!] as const] : []))
+          )
+        })
+      }
+    }
+
+    const rows = rushRows(sources)
+    const changedIds = new Set(rows.cards.map((c) => c.id))
+    // Cards the database has whose page is no longer in the category.
+    const gone = work.prepare('SELECT card_id, page_id FROM rush_cards').all() as {
+      card_id: number
+      page_id: number
+    }[]
+    const left = gone.filter((r) => !inCategory.has(r.page_id))
+    for (const r of left) changedIds.add(r.card_id)
+    const report = writeRush(work, rows, changedIds, { nowIso: date.toISOString() })
+
+    // The rows are committed by now: a failure from here on is a problem, not a skipped night.
+    try {
+      cache.putRevs(newRevs)
+      const leftTitles = [...stored.keys()].filter((t) => !newRevs.has(t))
+      cache.deleteRevs(leftTitles)
+      const old = new Map<string, SetStat>()
+      for (const s of report.perSet) {
+        const prev = cache.getSetStats(s.setCode)
+        if (prev) old.set(s.setCode, prev)
+      }
+      const now = report.perSet.map((s) => ({ ...s, priced: 0 }))
+      problems.push(...pricedShareProblems(old, now))
+      for (const s of now) cache.putSetStats(s)
+    } catch (e) {
+      problems.push(`Rush source cache not saved: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    return { report, error: null, problems }
+  } catch (e) {
+    return { report: null, error: e instanceof Error ? e.message : String(e), problems }
+  } finally {
+    opened?.close()
+  }
+}
+
+/** The step's summary line, then every skipped card or image. */
+export function logRush(r: RushReport, log: (line: string) => void): void {
+  log(
+    `Rush: ${r.cards} cards read, ${r.printings} printings (${r.ownArt} with their own scan, ${r.proofArt} with a proof, ${r.noArt} without), ${r.perSet.length} sets, ${r.skipped.length} skipped`
+  )
+  for (const s of r.skipped) log(`Rush skipped: ${s}`)
+}

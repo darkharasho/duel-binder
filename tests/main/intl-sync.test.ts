@@ -45,6 +45,7 @@ function fake(pages: Record<string, string>): Fake {
   }
   f.client = {
     listCategoryPages: async () => [],
+    pageRevisions: async () => new Map(),
     filePageIds: async () => new Map(),
     imageUrlsByPageId: async () => new Map(),
     listSetListTitles: async () => {

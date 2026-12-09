@@ -340,3 +340,35 @@ describe('token lookups', () => {
     expect(calls[0].url.searchParams.has('iiurlwidth')).toBe(false)
   })
 })
+
+describe('pageRevisions', () => {
+  it('gives each requested title its latest revision, through redirects, skipping missing pages', async () => {
+    const { client, calls } = setup(() =>
+      res({
+        query: {
+          redirects: [{ from: 'Old', to: 'New' }],
+          pages: [
+            { title: 'New', pageid: 1, lastrevid: 500 },
+            { title: 'Card Gallery:A', pageid: 2, lastrevid: 77 },
+            { title: 'Card Gallery:Gone', missing: true }
+          ]
+        }
+      })
+    )
+    const out = await client.pageRevisions(['Old', 'Card Gallery:A', 'Card Gallery:Gone'])
+    expect([...out]).toEqual([
+      ['Old', 500],
+      ['Card Gallery:A', 77]
+    ])
+    expect(calls[0].url.searchParams.get('prop')).toBe('info')
+    expect(calls[0].url.searchParams.get('redirects')).toBe('1')
+  })
+
+  it('asks in chunks of 50', async () => {
+    const { client, calls } = setup(() => res({ query: { pages: [] } }))
+    await client.pageRevisions(Array.from({ length: 120 }, (_, i) => `P${i}`))
+    expect(calls.map((c) => c.url.searchParams.get('titles')!.split('|').length)).toEqual([
+      50, 50, 20
+    ])
+  })
+})

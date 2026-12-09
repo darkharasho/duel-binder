@@ -432,6 +432,7 @@ describe('runJob', () => {
       onePiece: async () => ({ report: null, error: null, problems: [] }),
       onePieceJapanese: async () => ({ report: null, error: null, problems: [] }),
       magic: async () => ({ report: null, error: null, problems: [] }),
+      rush: async () => ({ report: null, error: null, problems: [] }),
       dir,
       url: 'https://portal.example',
       token: 'tok',

@@ -7,6 +7,7 @@ import {
   PRICE_MORE_MS,
   PRICE_SOON_MS,
   alarmQueue,
+  armOnStart,
   priceClientFor,
   runPriceAlarm,
   type AlarmStorage
@@ -225,6 +226,22 @@ describe('server eBay prices', () => {
 
     const none = fakeStorage()
     await alarmQueue(none, () => T).soon()
+    expect(none.alarm).toBe(T + PRICE_SOON_MS)
+  })
+
+  it('a start after a migration brings an idle alarm forward, so reset prices are looked up soon', async () => {
+    const idle = fakeStorage(T + PRICE_IDLE_MS)
+    await armOnStart(idle, alarmQueue(idle, () => T), 1)
+    expect(idle.alarm).toBe(T + PRICE_SOON_MS)
+  })
+
+  it('a normal start keeps a set alarm and arms a missing one', async () => {
+    const idle = fakeStorage(T + PRICE_IDLE_MS)
+    await armOnStart(idle, alarmQueue(idle, () => T), 0)
+    expect(idle.alarm).toBe(T + PRICE_IDLE_MS)
+
+    const none = fakeStorage()
+    await armOnStart(none, alarmQueue(none, () => T), 0)
     expect(none.alarm).toBe(T + PRICE_SOON_MS)
   })
 

@@ -25,7 +25,7 @@ const tableNames = (db: Database.Database): string[] =>
 describe('migrateServer', () => {
   it('creates the server schema and records every step', () => {
     const db = freshDb()
-    migrateServer(db)
+    const ran = migrateServer(db)
     const names = tableNames(db)
     for (const t of ['users', 'sessions', 'collection_entries', 'cards_fts'])
       expect(names).toContain(t)
@@ -38,6 +38,7 @@ describe('migrateServer', () => {
     )
     for (let v = 1; v <= 10; v++) expect(done).toContain(`desktop-${v}`)
     expect(done).toContain('server-1')
+    expect(ran).toBe(done.length)
     db.close()
   })
 
@@ -47,7 +48,7 @@ describe('migrateServer', () => {
     const count = (): number =>
       (db.prepare('SELECT count(*) AS n FROM server_migrations').get() as { n: number }).n
     const before = count()
-    expect(() => migrateServer(db)).not.toThrow()
+    expect(migrateServer(db)).toBe(0)
     expect(count()).toBe(before)
     db.close()
   })

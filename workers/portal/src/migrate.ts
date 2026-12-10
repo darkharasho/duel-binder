@@ -1141,8 +1141,10 @@ UPDATE intl_prices SET checked_at = '1970-01-01T00:00:00.000Z' WHERE printing_id
 const FRESH_ONLY_FK_OFF = new Set([3])
 
 /** Run each not-yet-recorded step in its own transaction; never issues PRAGMA. */
-export function runSteps(db: SqlDb, steps: (Migration | ServerStep)[]): void {
+/** Runs the steps not yet recorded; returns how many ran. */
+export function runSteps(db: SqlDb, steps: (Migration | ServerStep)[]): number {
   db.exec('CREATE TABLE IF NOT EXISTS server_migrations (name TEXT PRIMARY KEY)')
+  let ran = 0
   const isDone = db.prepare('SELECT 1 FROM server_migrations WHERE name = ?')
   const record = db.prepare('INSERT INTO server_migrations (name) VALUES (?)')
   for (const step of steps) {
@@ -1166,9 +1168,12 @@ export function runSteps(db: SqlDb, steps: (Migration | ServerStep)[]): void {
       if (sql !== false) db.exec(sql)
       record.run(name)
     })()
+    ran++
   }
+  return ran
 }
 
-export function migrateServer(db: SqlDb): void {
-  runSteps(db, [...MIGRATIONS, ...SERVER_STEPS])
+/** Brings the server database up to date; returns how many steps ran (0 on a normal start). */
+export function migrateServer(db: SqlDb): number {
+  return runSteps(db, [...MIGRATIONS, ...SERVER_STEPS])
 }

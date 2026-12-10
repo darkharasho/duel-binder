@@ -168,6 +168,41 @@ describe('migrateServer', () => {
     expect(clock).toBeGreaterThanOrEqual(Math.max(...seqs))
     db.close()
   })
+
+  it('server-58 marks non-English Grand Master Rare prices out of date, and only those', () => {
+    const db = freshDb()
+    runSteps(
+      db,
+      [...MIGRATIONS, ...SERVER_STEPS].filter((s) => !('name' in s && s.name === 'server-58'))
+    )
+    db.exec(
+      `INSERT INTO cards (id, name, type, frame_type, race, "desc", updated_at) VALUES (1, 'C', 'M', 'n', 'W', '', '')`
+    )
+    const rows: [string, string][] = [
+      ['Grand Master Rare', 'ja'],
+      ['Grand Master Rare', 'en'],
+      ['Ultra Rare', 'ja']
+    ]
+    rows.forEach(([rarity, lang], i) => {
+      db.exec(
+        `INSERT INTO card_printings (id, card_id, set_name, set_code, set_rarity, language, variant)
+         VALUES (${i + 1}, 1, 'S', 'X-${lang.toUpperCase()}00${i}', '${rarity}', '${lang}', 'Overframe')`
+      )
+      db.exec(
+        `INSERT INTO intl_prices (printing_id, price, listing_count, checked_at)
+         VALUES (${i + 1}, 35.88, 9, '2026-12-06T04:51:34.088Z')`
+      )
+    })
+    migrateServer(db)
+    expect(
+      db.prepare('SELECT checked_at AS c, price AS p FROM intl_prices ORDER BY printing_id').all()
+    ).toEqual([
+      { c: '1970-01-01T00:00:00.000Z', p: 35.88 },
+      { c: '2026-12-06T04:51:34.088Z', p: 35.88 },
+      { c: '2026-12-06T04:51:34.088Z', p: 35.88 }
+    ])
+    db.close()
+  })
 })
 
 /** A server as deployed before server-12, holding a few Yu-Gi-Oh! rows of every kind. */
@@ -822,7 +857,7 @@ describe('server-42 feeds mtg_cards', () => {
           name: string
         }
       ).name
-    ).toBe('server-57')
+    ).toBe('server-58')
     db.close()
   })
 })
@@ -883,7 +918,7 @@ describe('server-57 feeds rush_cards', () => {
           name: string
         }
       ).name
-    ).toBe('server-57')
+    ).toBe('server-58')
     db.close()
   })
 })

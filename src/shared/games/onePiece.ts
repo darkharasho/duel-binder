@@ -38,6 +38,7 @@ export const ONE_PIECE: GameDef = {
   features: { scan: true, pokedex: false },
   cardAspect: { width: 600, height: 838 },
   crossLanguagePriceFallback: false,
+  defaultLanguage: 'en',
   priceRule: 'marketOnly',
   access: 'everyone',
   vocab: {

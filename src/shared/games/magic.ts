@@ -71,6 +71,7 @@ export const MAGIC: GameDef = {
   features: { scan: true, pokedex: false },
   cardAspect: { width: 488, height: 680 },
   crossLanguagePriceFallback: false,
+  defaultLanguage: 'en',
   priceRule: 'marketOnly',
   access: 'everyone',
   vocab: {

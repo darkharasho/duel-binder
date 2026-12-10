@@ -1,7 +1,6 @@
 import { LANGUAGES, type LanguageFilter } from '@shared/languages'
 import { byGame, type FilterDef, type GameDef, type GameId } from '@shared/games'
 import { englishSetName } from '@shared/setNames'
-import { DEFAULT_LANGUAGE } from '@/lib/languageFilter'
 import { RANGE_FIELDS, type RangeField, type RangeKey } from '@/lib/rangeFilters'
 
 type GameKey =
@@ -147,14 +146,15 @@ export function favouritesChip(
 /** The language's chip: none on the default, which isn't a filter; removing it goes back there. */
 export function languageChip(
   language: LanguageFilter,
-  setLanguage: (l: LanguageFilter) => void
+  setLanguage: (l: LanguageFilter) => void,
+  defaultLanguage: LanguageFilter
 ): ActiveChip[] {
-  if (language === DEFAULT_LANGUAGE) return []
+  if (language === defaultLanguage) return []
   const label =
     language === 'all'
       ? 'All languages'
       : (LANGUAGES.find((l) => l.code === language)?.label ?? language)
-  return [{ key: 'language', label, onRemove: () => setLanguage(DEFAULT_LANGUAGE) }]
+  return [{ key: 'language', label, onRemove: () => setLanguage(defaultLanguage) }]
 }
 
 /** `defaults` with the search and sort of `filters`: what Clear all leaves on every page. */

@@ -44,6 +44,11 @@ export interface GameDef {
    */
   cardAspect: CardAspect
   crossLanguagePriceFallback: boolean
+  /**
+   * The language filter's starting value, and what clearing it returns to. A game whose cards are
+   * printed in one language only (Rush Duel: Japanese) starts there, not on an empty English view.
+   */
+  defaultLanguage: Language
   /** 'ygo': market, eBay, twin and set-price fallbacks. 'marketOnly': the printing's own market price, any language. */
   priceRule: 'ygo' | 'marketOnly'
   /** 'testers': the owner, plus the accounts on the game's tester list. */

@@ -10,6 +10,7 @@ export const PKM: GameDef = {
   // fallbacks are a little narrower (about 716×1000), so they lose a sliver top and bottom.
   cardAspect: { width: 600, height: 825 },
   crossLanguagePriceFallback: false,
+  defaultLanguage: 'en',
   priceRule: 'marketOnly',
   access: 'everyone',
   vocab: {

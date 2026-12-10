@@ -9,6 +9,7 @@ export const YGO: GameDef = {
   // YGOPRODeck's card images are 421×614.
   cardAspect: { width: 421, height: 614 },
   crossLanguagePriceFallback: true,
+  defaultLanguage: 'en',
   priceRule: 'ygo',
   access: 'everyone',
   vocab: {

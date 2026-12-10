@@ -172,9 +172,9 @@ describe('filter helpers', () => {
       onChange
     )
     expect(chips.map((c) => c.label)).toEqual(['MRD - Metal Raiders', 'Rare', 'Common', 'Level 4–'])
-    expect(chips.length + languageChip('ja', () => {}).length).toBe(5)
-    expect(chips.length + languageChip('all', () => {}).length).toBe(5)
-    expect(chips.length + languageChip('en', () => {}).length).toBe(4)
+    expect(chips.length + languageChip('ja', () => {}, 'en').length).toBe(5)
+    expect(chips.length + languageChip('all', () => {}, 'en').length).toBe(5)
+    expect(chips.length + languageChip('en', () => {}, 'en').length).toBe(4)
 
     chips[1].onRemove()
     expect(onChange).toHaveBeenLastCalledWith({ rarities: ['Common'] })
@@ -183,17 +183,26 @@ describe('filter helpers', () => {
   })
 
   it('the default language has no chip; any other has one that goes back to the default', () => {
-    expect(languageChip('en', () => {})).toEqual([])
+    expect(languageChip('en', () => {}, 'en')).toEqual([])
     const set = vi.fn()
-    const [ja] = languageChip('ja', set)
+    const [ja] = languageChip('ja', set, 'en')
     expect(ja.label).toBe('Japanese')
     ja.onRemove()
     expect(set).toHaveBeenLastCalledWith('en')
-    const [all] = languageChip('all', set)
+    const [all] = languageChip('all', set, 'en')
     expect(all.label).toBe('All languages')
     set.mockClear()
     all.onRemove()
     expect(set).toHaveBeenCalledWith('en')
+  })
+
+  it("Rush Duel's default is Japanese: no chip there, and English gets one back to Japanese", () => {
+    expect(languageChip('ja', () => {}, 'ja')).toEqual([])
+    const set = vi.fn()
+    const [en] = languageChip('en', set, 'ja')
+    expect(en.label).toBe('English')
+    en.onRemove()
+    expect(set).toHaveBeenLastCalledWith('ja')
   })
 
   it('clearing keeps the search and sort and nothing else', () => {

@@ -34,7 +34,7 @@ import { useFavourites } from '@/lib/favourites'
 import { formatRelative } from '@/lib/format'
 import { friendsErrorMessage } from '@/lib/friends'
 import { useGame } from '@/lib/game'
-import { DEFAULT_LANGUAGE, useLanguageFilter } from '@/lib/languageFilter'
+import { useLanguageFilter } from '@/lib/languageFilter'
 import { isPhone } from '@/lib/platform'
 import { rangeFilters } from '@/lib/rangeFilters'
 import { useSetNames } from '@/lib/setLabels'
@@ -94,7 +94,7 @@ export function CollectionPage({
   friendHeader
 }: Props): React.JSX.Element {
   const [pageFilters, setFilters] = useState<CollectionFilters>(DEFAULT_FILTERS)
-  const [languageFilter, setLanguageFilter] = useLanguageFilter()
+  const [languageFilter, setLanguageFilter, defaultLanguage] = useLanguageFilter()
   // The language is the shared app-wide setting, not page state.
   const filters = useMemo<CollectionFilters>(
     () => ({ ...pageFilters, language: languageFilter === 'all' ? undefined : languageFilter }),
@@ -156,8 +156,8 @@ export function CollectionPage({
   )
   const clearFilters = useCallback(() => {
     setFilters((f) => clearedFilters(f, DEFAULT_FILTERS))
-    setLanguageFilter(DEFAULT_LANGUAGE)
-  }, [setLanguageFilter])
+    setLanguageFilter(defaultLanguage)
+  }, [setLanguageFilter, defaultLanguage])
   const changeSearch = useCallback(
     (q: string) => onChange({ q: q === '' ? undefined : q }),
     [onChange]
@@ -229,7 +229,7 @@ export function CollectionPage({
     ...(friend ? [] : favouritesChip(filters.favourites, onChange)),
     ...cardFilterChips(filters, facetList, ranges, setNames.labelOf, onChange)
   ]
-  const chips = [...languageChip(languageFilter, setLanguageFilter), ...cardChips]
+  const chips = [...languageChip(languageFilter, setLanguageFilter, defaultLanguage), ...cardChips]
   const filtered = Boolean(filters.q) || cardChips.length > 0
   // Entries exist, but the language filter alone hides them all.
   const hiddenByLanguage =

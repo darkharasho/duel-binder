@@ -81,6 +81,7 @@ export const RUSH: GameDef = {
   features: { scan: false, pokedex: false },
   cardAspect: { width: 421, height: 614 },
   crossLanguagePriceFallback: false,
+  defaultLanguage: 'ja',
   priceRule: 'marketOnly',
   access: 'testers',
   vocab: {

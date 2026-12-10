@@ -1,21 +1,31 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import { GAMES, type GameId } from '@shared/games'
 import { isLanguage, type Language, type LanguageFilter } from '@shared/languages'
+import { useGame } from '@/lib/game'
 
-const KEY = 'language.filter'
+/**
+ * Where a game's choice is remembered. The English-first games share one, so a language picked in
+ * one holds in the others; a game that starts elsewhere (Rush Duel, Japanese only) keeps its own,
+ * so English picked for Yu-Gi-Oh! doesn't leave it on an empty view.
+ */
+const keyOf = (game: GameId): string =>
+  GAMES[game].defaultLanguage === 'en' ? 'language.filter' : `language.filter.${game}`
 
-/** What the filter starts as, and what clearing the filters returns it to. */
-export const DEFAULT_LANGUAGE: LanguageFilter = 'en'
+/** What the filter starts as in a game, and what clearing the filters returns it to. */
+export const defaultLanguageOf = (game: GameId): LanguageFilter => GAMES[game].defaultLanguage
 
 // Set only when localStorage rejects a write, so the choice still holds for the session.
-let memoryFallback: LanguageFilter | null = null
+const memoryFallback = new Map<string, LanguageFilter>()
 
-function read(): LanguageFilter {
-  if (memoryFallback !== null) return memoryFallback
+function read(game: GameId): LanguageFilter {
+  const key = keyOf(game)
+  const remembered = memoryFallback.get(key)
+  if (remembered !== undefined) return remembered
   try {
-    const v = localStorage.getItem(KEY)
-    return v === 'all' || isLanguage(v) ? v : DEFAULT_LANGUAGE
+    const v = localStorage.getItem(key)
+    return v === 'all' || isLanguage(v) ? v : defaultLanguageOf(game)
   } catch {
-    return DEFAULT_LANGUAGE
+    return defaultLanguageOf(game)
   }
 }
 
@@ -32,21 +42,26 @@ const subscribe = (cb: () => void): (() => void) => {
   }
 }
 
-function write(f: LanguageFilter): void {
+function write(game: GameId, f: LanguageFilter): void {
+  const key = keyOf(game)
   try {
-    localStorage.setItem(KEY, f)
-    memoryFallback = null
+    localStorage.setItem(key, f)
+    memoryFallback.delete(key)
   } catch {
-    memoryFallback = f // storage unavailable: remembered for this session only
+    memoryFallback.set(key, f) // storage unavailable: remembered for this session only
   }
   listeners.forEach((cb) => cb())
 }
 
-/** The shared language filter, remembered in localStorage; defaults to English. */
-export function useLanguageFilter(): [LanguageFilter, (f: LanguageFilter) => void] {
-  const filter = useSyncExternalStore(subscribe, read)
-  const set = useCallback((f: LanguageFilter) => write(f), [])
-  return [filter, set]
+/**
+ * The language filter of the game shown, remembered in localStorage, and its default (English,
+ * or Japanese for Rush Duel).
+ */
+export function useLanguageFilter(): [LanguageFilter, (f: LanguageFilter) => void, LanguageFilter] {
+  const { game } = useGame()
+  const filter = useSyncExternalStore(subscribe, () => read(game))
+  const set = useCallback((f: LanguageFilter) => write(game, f), [game])
+  return [filter, set, defaultLanguageOf(game)]
 }
 
 /**

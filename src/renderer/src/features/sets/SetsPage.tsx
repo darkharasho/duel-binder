@@ -17,7 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api, queryKeys } from '@/lib/api'
 import { languageChip, type ActiveChip, type SortOption } from '@/lib/filters'
 import { useGame } from '@/lib/game'
-import { DEFAULT_LANGUAGE, setLanguageMatcher, useLanguageFilter } from '@/lib/languageFilter'
+import { setLanguageMatcher, useLanguageFilter } from '@/lib/languageFilter'
 import { isPhone } from '@/lib/platform'
 import { useFilterPanel } from '@/lib/useFilterPanel'
 import { SetChecklist } from './SetChecklist'
@@ -146,7 +146,7 @@ export function SetsPage({
     }
   }, [openSet, main])
 
-  const [language, setLanguage] = useLanguageFilter()
+  const [language, setLanguage, defaultLanguage] = useLanguageFilter()
 
   const sets = useQuery({ queryKey: queryKeys.setsList, queryFn: () => api.sets.list() })
   const all = useMemo(() => sets.data ?? [], [sets.data])
@@ -180,7 +180,7 @@ export function SetsPage({
   const clearFilters = (): void => {
     changeTypes([])
     setFilter('all')
-    setLanguage(DEFAULT_LANGUAGE)
+    setLanguage(defaultLanguage)
   }
   const changeView = (v: string): void => {
     if (v !== 'grid' && v !== 'list') return
@@ -218,7 +218,7 @@ export function SetsPage({
   useArtWash(washCards)
 
   const chips: ActiveChip[] = [
-    ...languageChip(language, setLanguage),
+    ...languageChip(language, setLanguage, defaultLanguage),
     ...types.map((t) => ({
       key: t,
       label: SET_TYPES.find((x) => x.value === t)?.label ?? t,

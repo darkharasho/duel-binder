@@ -41,7 +41,7 @@ import { HIDDEN_SORTS, type SortOption } from '@/lib/filters'
 import { useFavourites } from '@/lib/favourites'
 import { formatUsd } from '@/lib/format'
 import { useGame } from '@/lib/game'
-import { DEFAULT_LANGUAGE, useLanguageFilter } from '@/lib/languageFilter'
+import { useLanguageFilter } from '@/lib/languageFilter'
 import { rangeFilters } from '@/lib/rangeFilters'
 import { useSetNames } from '@/lib/setLabels'
 import { useFilterPanel } from '@/lib/useFilterPanel'
@@ -92,7 +92,7 @@ interface Props {
 
 export function BrowsePage({ onAddCard }: Props): React.JSX.Element {
   const [pageFilters, setFilters] = useState<Filters>(DEFAULTS)
-  const [languageFilter, setLanguageFilter] = useLanguageFilter()
+  const [languageFilter, setLanguageFilter, defaultLanguage] = useLanguageFilter()
   // The language is the shared app-wide setting (the Collection page's), not page state.
   const language = languageFilter === 'all' ? undefined : languageFilter
   const filters = useMemo<BrowseFilters>(
@@ -152,7 +152,7 @@ export function BrowsePage({ onAddCard }: Props): React.JSX.Element {
 
   const cardChips = cardFilterChips(filters, facetList, ranges, setNames.labelOf, change)
   const chips = [
-    ...languageChip(languageFilter, setLanguageFilter),
+    ...languageChip(languageFilter, setLanguageFilter, defaultLanguage),
     ...favouritesChip(filters.favourites, change),
     ...cardChips
   ]
@@ -160,7 +160,7 @@ export function BrowsePage({ onAddCard }: Props): React.JSX.Element {
   // The Show tabs stay as they are, like the checklist's: Clear all is for the Filters panel.
   const clear = (): void => {
     setFilters((f) => ({ ...clearedFilters(f, DEFAULTS), owned: f.owned }))
-    setLanguageFilter(DEFAULT_LANGUAGE)
+    setLanguageFilter(defaultLanguage)
   }
   // The language alone hides every card (one the game has no printings in, say).
   const hiddenByLanguage =

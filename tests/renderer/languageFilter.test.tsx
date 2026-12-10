@@ -1,7 +1,14 @@
 import { act, renderHook } from '@testing-library/react'
+import type { GameId } from '@shared/games'
 import { useLanguageFilter, matchesLanguage, setLanguageMatcher } from '@/lib/languageFilter'
 
-beforeEach(() => localStorage.clear())
+const shown = vi.hoisted(() => ({ game: 'ygo' as GameId }))
+vi.mock('@/lib/game', () => ({ useGame: () => ({ game: shown.game }) }))
+
+beforeEach(() => {
+  localStorage.clear()
+  shown.game = 'ygo'
+})
 
 describe('useLanguageFilter', () => {
   it('defaults to en', () => {
@@ -21,6 +28,31 @@ describe('useLanguageFilter', () => {
     localStorage.setItem('language.filter', 'jp')
     const { result } = renderHook(() => useLanguageFilter())
     expect(result.current[0]).toBe('en')
+  })
+
+  it('starts Rush Duel on Japanese, its only language', () => {
+    shown.game = 'rush'
+    const { result } = renderHook(() => useLanguageFilter())
+    expect(result.current[0]).toBe('ja')
+    expect(result.current[2]).toBe('ja')
+  })
+
+  it("keeps Rush Duel's choice apart from the English-first games'", () => {
+    const ygo = renderHook(() => useLanguageFilter())
+    act(() => ygo.result.current[1]('en'))
+    shown.game = 'rush'
+    const rush = renderHook(() => useLanguageFilter())
+    expect(rush.result.current[0]).toBe('ja')
+    act(() => rush.result.current[1]('all'))
+    expect(localStorage.getItem('language.filter.rush')).toBe('all')
+    expect(localStorage.getItem('language.filter')).toBe('en')
+  })
+
+  it('shares one choice between the English-first games', () => {
+    const ygo = renderHook(() => useLanguageFilter())
+    act(() => ygo.result.current[1]('ja'))
+    shown.game = 'pkm'
+    expect(renderHook(() => useLanguageFilter()).result.current[0]).toBe('ja')
   })
 })
 

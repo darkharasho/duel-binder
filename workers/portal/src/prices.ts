@@ -92,6 +92,19 @@ export function alarmQueue(storage: AlarmStorage, now: () => number): PriceQueue
 }
 
 /**
+ * Durable Object start. Arms the alarm when none is set (first start, or a lost alarm) and after any
+ * migration ran: a migration can mark prices stale (resetting checked_at), and the idle alarm could
+ * otherwise sit up to PRICE_IDLE_MS before pricing them. `soon` keeps an alarm already due sooner.
+ */
+export async function armOnStart(
+  storage: AlarmStorage,
+  queue: PriceQueue,
+  migrated: number
+): Promise<void> {
+  if (migrated > 0 || (await storage.getAlarm()) === null) await queue.soon()
+}
+
+/**
  * One alarm run: refresh up to PRICE_BATCH, then re-arm (more left and something updated → +60 s;
  * all failed → +1 h; else +6 h). Never throws.
  */

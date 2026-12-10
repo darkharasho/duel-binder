@@ -21,7 +21,7 @@ import { rulesPackRoute } from './rulesPack'
 import { catalogSnapshotRoute } from './catalogSnapshot'
 import { thumbsRoute } from './thumbs'
 import { traceUploadRoute } from './traces'
-import { alarmQueue, priceClientFor, runPriceAlarm, type PriceQueue } from './prices'
+import { alarmQueue, armOnStart, priceClientFor, runPriceAlarm, type PriceQueue } from './prices'
 import { sweepClientFor } from './sweep'
 import { gradedClientFor } from './gradedPrices'
 import { pokemonDailyCalls } from './pokemonSweep'
@@ -70,9 +70,8 @@ export class Store extends DurableObject<WorkerEnv> {
     })
     this.prices = alarmQueue(ctx.storage, Date.now)
     void ctx.blockConcurrencyWhile(async () => {
-      migrateServer(this.db)
-      // First start (or a lost alarm): begin pricing what is already owned.
-      if ((await ctx.storage.getAlarm()) === null) await this.prices.soon()
+      // First start, a lost alarm, or a migration that may have marked prices stale: price soon.
+      await armOnStart(ctx.storage, this.prices, migrateServer(this.db))
     })
   }
 

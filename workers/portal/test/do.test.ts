@@ -42,6 +42,7 @@ describe('Store Durable Object SQLite', () => {
     expect(names).toContain('server-2')
     expect(names).toContain('server-55')
     expect(names).toContain('server-56')
+    expect(names).toContain('server-58')
   })
 
   it('scan trace ids count up (AUTOINCREMENT) on DO SQLite', async () => {

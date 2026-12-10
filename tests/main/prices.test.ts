@@ -287,6 +287,15 @@ test('an overframe already named in its rarity is not named twice', () => {
   expect(priceCandidates(db, NOW).find((c) => c.id === id)?.rarity).toBe('Ultra Rare (Overframe)')
 })
 
+test('a Grand Master Rare kept as an overframe is priced as a plain Grand Master Rare', () => {
+  // Every Grand Master Rare is printed overframe and sellers never say so, so an overframe
+  // lookup (which counts only listings naming overframe) found other rarities' listings.
+  const id = unowned('YAC1-JP004', 'ja')
+  db.prepare("UPDATE card_printings SET set_rarity = 'Grand Master Rare', variant = 'Overframe' WHERE id = ?").run(id)
+  request(id, ago(0))
+  expect(priceCandidates(db, NOW).find((c) => c.id === id)?.rarity).toBe('Grand Master Rare')
+})
+
 test('a requested printing priced since the request is not a candidate again', () => {
   const id = unowned('LB-JP01', 'ja')
   request(id, ago(1))

@@ -1119,7 +1119,18 @@ UPDATE scan_sessions SET cards = (
   WHERE uid = 'ef8c7efa-4173-4bb0-8dc8-938c3cd28f2a';
 `
   },
-  rushStep()
+  rushStep(),
+  // server-56's re-price never reached Grand Master Rares: the catalog keeps them as overframes, so
+  // they were looked up as "Grand Master Rare (Overframe)", whose cached pre-fix answer came back.
+  // They are now priced as plain Grand Master Rares, so their eBay prices are marked out of date
+  // again. Owned ones re-price at once; the rest wait for the set sweep, as before.
+  {
+    name: 'server-58',
+    sql: `
+UPDATE intl_prices SET checked_at = '1970-01-01T00:00:00.000Z' WHERE printing_id IN (
+  SELECT id FROM card_printings WHERE language <> 'en' AND set_rarity = 'Grand Master Rare');
+`
+  }
 ]
 
 /**

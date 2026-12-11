@@ -375,7 +375,7 @@ function Label({
       const year = /^\d{4}\b/.exec(t.yearGame)?.[0]
       return (
         <div className="slab-label">
-          {line(t.name)}
+          {line(t.name, 'slab-plate-name')}
           {line(t.setName)}
           {line(
             [year, `${t.word} ${t.grade}`.trim(), t.number.slice(1)].filter(Boolean).join(' / ')

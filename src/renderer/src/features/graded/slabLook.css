@@ -666,8 +666,17 @@
   font-size: calc(8 * var(--u));
   line-height: 1.35;
   text-transform: none;
-  /* The notch the foil and logo show through. */
-  clip-path: polygon(0 0, 60% 0, 63% 13%, 66% 19%, 100% 19%, 100% 100%, 0 100%);
+  /* The notch the foil and logo show through, a fixed depth so a short panel's grade still
+     clears the logo. */
+  clip-path: polygon(
+    0 0,
+    60% 0,
+    63% calc(6.5 * var(--u)),
+    66% calc(9.5 * var(--u)),
+    100% calc(9.5 * var(--u)),
+    100% 100%,
+    0 100%
+  );
 }
 .slab-pgs .slab-name {
   font-size: calc(9.5 * var(--u));
@@ -686,7 +695,8 @@
   position: relative;
   display: grid;
   justify-items: center;
-  padding: 0 calc(9 * var(--u));
+  /* Starts below the notch, or the grade runs up under the PGS logo. */
+  padding: calc(6 * var(--u)) calc(9 * var(--u)) 0;
   color: #1a1a1a;
   text-transform: uppercase;
 }
@@ -893,10 +903,18 @@
   background: rgb(0 0 0 / 0.6);
 }
 .slab-pcg.slab-plate .slab-label {
-  margin-top: calc(4 * var(--c));
-  padding: calc(4 * var(--u)) calc(6 * var(--u));
+  margin-top: calc(8 * var(--c));
+  /* A tall plate, about a fifth of the slab as on the real one, its lines in the middle. */
+  padding: calc(11 * var(--u)) calc(8 * var(--u));
   border-radius: calc(1.5 * var(--u));
   background:
+    /* Darker columns of hieroglyphs down both ends. */
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.1) 0 9%,
+      transparent 9% 91%,
+      rgb(0 0 0 / 0.1) 91%
+    ),
     repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 7px),
     repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 5px),
     linear-gradient(170deg, #f1f1f1, #b9bcc0 45%, #e6e7e9 60%, #a7aaae);
@@ -913,8 +931,17 @@
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
 }
 .slab-pcg.slab-plate .slab-label {
-  margin-bottom: calc(3.5 * var(--c));
-  margin-inline: calc(3.5 * var(--c));
+  margin-bottom: calc(6 * var(--c));
+  margin-inline: calc(4 * var(--c));
+}
+/* The card's name, larger than the lines under it. */
+.slab-pcg.slab-plate .slab-plate-name {
+  font-size: calc(9 * var(--u));
+  font-weight: 400;
+}
+/* "Number: 11158859" is in mixed case on the plate. */
+.slab-pcg.slab-plate .slab-mono {
+  text-transform: none;
 }
 /* The gold plate ("Gold" in the label field). */
 .slab-pcg.slab-plate-gold .slab-label {

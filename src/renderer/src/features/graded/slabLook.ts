@@ -123,6 +123,46 @@ export function pcgTopWord(s: Pick<GradedCopy, 'grade' | 'label' | 'subgrades'>)
   return /^[A-Z ]+\+?$/.test(w) ? w.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : w
 }
 
+/** One choice in the form's Label list: what's saved, and what the list shows. */
+export interface LabelOption {
+  value: string
+  text: string
+}
+
+/**
+ * The Label list's choices for a grader: the variants its slab look knows (Beckett's Black Label,
+ * CGC and TAG Pristine, PCG's metal plates). The first, saved as '', is the plain label.
+ */
+export function labelOptions(company: string): LabelOption[] {
+  switch (slabKind(company)) {
+    case 'BGS':
+      return [
+        { value: '', text: 'Standard' },
+        { value: 'Black Label', text: 'Black Label' }
+      ]
+    case 'CGC':
+    case 'TAG':
+      return [
+        { value: '', text: 'Standard' },
+        { value: 'Pristine', text: 'Pristine' }
+      ]
+    case 'PCG':
+      return [
+        { value: '', text: 'Black label' },
+        { value: 'Silver', text: 'Silver plate' },
+        { value: 'Gold', text: 'Gold plate' }
+      ]
+    default:
+      return [{ value: '', text: 'Standard' }]
+  }
+}
+
+/** The listed choice a saved label is (any case), or null for one typed by hand. */
+export function labelOptionFor(company: string, label: string): LabelOption | null {
+  const l = label.trim().toLowerCase()
+  return labelOptions(company).find((o) => o.value.toLowerCase() === l) ?? null
+}
+
 /** AGS frames its label in gold from 9.5 up, navy below. */
 export const agsGold = (s: Pick<GradedCopy, 'grade'>): boolean => Number(s.grade) >= 9.5
 

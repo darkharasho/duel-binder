@@ -224,13 +224,19 @@ describe('GradedCopies (card panel)', () => {
 
     await user.click(screen.getByRole('button', { name: /BGS 9.5 Black Label LOB-EN0011, edit/ }))
     let dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByLabelText('Label (optional)')).toHaveValue('Black Label')
+    expect(within(dialog).getByRole('combobox', { name: 'Label' })).toHaveTextContent('Black Label')
     const notes = within(dialog).getByLabelText('Notes')
     await user.type(notes, 'centered')
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith(
-        expect.objectContaining({ uid: 'a', printingId: 11, imageId: 5, notes: 'centered' })
+        expect.objectContaining({
+          uid: 'a',
+          printingId: 11,
+          imageId: 5,
+          label: 'Black Label',
+          notes: 'centered'
+        })
       )
     )
 

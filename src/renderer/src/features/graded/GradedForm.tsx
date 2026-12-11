@@ -40,6 +40,7 @@ import {
 import { api, invalidateAfterEdit } from '@/lib/api'
 import { useBackHandler } from '@/lib/backStack'
 import { QrScanDialog } from './QrScanDialog'
+import { labelOptionFor, labelOptions } from './slabLook'
 
 export interface GradedPrinting {
   id: number
@@ -64,6 +65,9 @@ function dollars(text: string): number | null | undefined {
 
 /** A subgrade picker's value for "none": Radix's Select can't hold ''. */
 const NONE = '-'
+// The Label list's plain label (saved as '') and its Custom… choice.
+const PLAIN_LABEL = 'plain'
+const CUSTOM_LABEL = 'custom'
 
 const moneyText = (n: number | null): string => (n === null ? '' : String(n))
 
@@ -153,6 +157,8 @@ function Fields({
     slab?.grade ?? (initial?.grade && GRADES.includes(initial.grade) ? initial.grade : '10')
   )
   const [label, setLabel] = useState(slab?.label ?? initial?.label ?? '')
+  // Custom… picked from the Label list: the text box shows even while it's empty.
+  const [customLabel, setCustomLabel] = useState(false)
   const [cert, setCert] = useState(slab?.cert ?? initial?.cert ?? '')
   const [value, setValue] = useState(moneyText(slab?.value ?? null))
   const [paid, setPaid] = useState(moneyText(slab?.paid ?? null))
@@ -185,6 +191,9 @@ function Fields({
 
   const companyName = company === OTHER ? otherCompany.trim() : company
   const report = slabReportUrl(companyName, cert)
+  // A label the grader's list doesn't have (typed by hand, or left from another grader) is Custom.
+  const listedLabel = labelOptionFor(companyName, label)
+  const labelChoice = customLabel || !listedLabel ? CUSTOM_LABEL : listedLabel.value || PLAIN_LABEL
   const valueNum = dollars(value)
   const paidNum = dollars(paid)
   const subsShown = hasSubgrades(companyName)
@@ -311,16 +320,40 @@ function Fields({
               </Button>
             </div>
           </Field>
-          <Field label="Label" hint="optional" htmlFor="graded-label">
-            <Input
-              id="graded-label"
-              placeholder={
-                companyName === 'PCG' ? 'Gold or Silver for a metal plate' : 'Black Label…'
-              }
-              value={label}
-              maxLength={MAX_GRADE_LABEL}
-              onChange={(e) => setLabel(e.target.value)}
-            />
+          <Field label="Label">
+            <div className="space-y-1.5">
+              <Select
+                value={labelChoice}
+                disabled={busy}
+                onValueChange={(v) => {
+                  setCustomLabel(v === CUSTOM_LABEL)
+                  if (v === CUSTOM_LABEL) setLabel(listedLabel ? '' : label)
+                  else setLabel(v === PLAIN_LABEL ? '' : v)
+                }}
+              >
+                <SelectTrigger aria-label="Label" className="w-full min-w-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {labelOptions(companyName).map((o) => (
+                    <SelectItem key={o.value} value={o.value || PLAIN_LABEL}>
+                      {o.text}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value={CUSTOM_LABEL}>Custom…</SelectItem>
+                </SelectContent>
+              </Select>
+              {labelChoice === CUSTOM_LABEL && (
+                <Input
+                  id="graded-label"
+                  aria-label="Custom label"
+                  placeholder="As printed on the label"
+                  value={label}
+                  maxLength={MAX_GRADE_LABEL}
+                  onChange={(e) => setLabel(e.target.value)}
+                />
+              )}
+            </div>
           </Field>
         </div>
         {subsShown && (

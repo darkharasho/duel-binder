@@ -4,6 +4,8 @@ import {
   bgsMetal,
   gradeWord,
   isPristine,
+  labelOptionFor,
+  labelOptions,
   labelText,
   sgcBadge,
   slabKind
@@ -94,5 +96,21 @@ describe('slab look', () => {
     })
     const undated = { ...slab, printing: { ...slab.printing, releaseDate: undefined, setCode: '' } }
     expect(labelText('PSA', undated as never)).toMatchObject({ yearGame: 'Yu-Gi-Oh!', number: '' })
+  })
+})
+
+describe('label options', () => {
+  it('lists each grader’s label variants, the plain label first', () => {
+    expect(labelOptions('PCG').map((o) => o.value)).toEqual(['', 'Silver', 'Gold'])
+    expect(labelOptions('Beckett').map((o) => o.value)).toEqual(['', 'Black Label'])
+    expect(labelOptions('TAG').map((o) => o.value)).toEqual(['', 'Pristine'])
+    expect(labelOptions('PSA').map((o) => o.value)).toEqual([''])
+  })
+
+  it('matches a saved label in any case, and nothing for a typed one', () => {
+    expect(labelOptionFor('PCG', 'gold')?.text).toBe('Gold plate')
+    expect(labelOptionFor('PCG', '')?.text).toBe('Black label')
+    expect(labelOptionFor('PCG', 'Gem Mint')).toBeNull()
+    expect(labelOptionFor('BGS', 'black label')?.value).toBe('Black Label')
   })
 })

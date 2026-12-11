@@ -291,7 +291,7 @@ export function MostValuable({
                 type="button"
                 onClick={() => onOpenSlab?.(item.slab)}
                 aria-label={`${item.slab.card.name}, ${gradeTitle(item.slab)}`}
-                className="group flex h-full w-full flex-col justify-end gap-2 rounded-md p-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                className="group flex min-h-full w-full flex-col justify-end gap-2 rounded-md p-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <SlabArt slab={item.slab} />
                 <span className="min-w-0 text-xs leading-snug">
@@ -334,7 +334,7 @@ function EntryTile({
       <button
         type="button"
         onClick={() => onOpen(e)}
-        className="group flex h-full w-full flex-col justify-end gap-2 rounded-md p-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
+        className="group flex min-h-full w-full flex-col justify-end gap-2 rounded-md p-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
       >
         <TiltCard>
           <CardArt

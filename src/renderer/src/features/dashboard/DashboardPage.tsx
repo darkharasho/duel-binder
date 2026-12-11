@@ -295,7 +295,7 @@ export function MostValuable({
               >
                 <SlabArt slab={item.slab} />
                 <span className="min-w-0 text-xs leading-snug">
-                  <span className="line-clamp-2">{item.slab.card.name}</span>
+                  <span className="line-clamp-2 min-h-[2lh]">{item.slab.card.name}</span>
                   <span className="block truncate font-mono text-[11px] text-muted-foreground">
                     {item.slab.printing.setCode} · {gradeTitle(item.slab)}
                   </span>
@@ -347,7 +347,7 @@ function EntryTile({
           />
         </TiltCard>
         <span className="min-w-0 text-xs leading-snug">
-          <span className="line-clamp-2">{e.card.name}</span>
+          <span className="line-clamp-2 min-h-[2lh]">{e.card.name}</span>
           <span className="block truncate font-mono text-[11px] text-muted-foreground">
             {e.printing.setCode}
             {e.quantity > 1 && ` ×${e.quantity}`}

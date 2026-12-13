@@ -69,6 +69,13 @@ export const PKM_MAX_WRONG_SHARE = 0.05
 export const OP_MIN_RIGHT_SHARE = 0.77
 export const OP_MAX_WRONG_SHARE = 0.05
 
+/**
+ * The Rush real-photo test's floor (scan-rush-real.test.ts): right as a share of the photos, set
+ * from the first run on the testers' Contribute photos and never lowered to pass (Rush scanner
+ * spec, step 5). Null until that run; the test then only reports. Wrong is always 0.
+ */
+export const RUSH_MIN_RIGHT_SHARE: number | null = null
+
 export interface AccuracyReport {
   shots: number
   right: number

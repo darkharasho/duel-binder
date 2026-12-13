@@ -52,6 +52,9 @@ jobs:
             test: tests/main/scan-pkm-real.test.ts
           - game: op
             test: tests/main/scan-op-real.test.ts
+          # Skips (passes) until the corpus has rush/ with rush-truth.json and rush-work/.
+          - game: rush
+            test: tests/main/scan-rush-real.test.ts
     env:
       HAS_CORPUS_KEY: ${{ secrets.SCAN_CORPUS_KEY != '' }}
     steps:
@@ -82,3 +85,4 @@ jobs:
           SCAN_PKM_LIVE: '1'
           SCAN_PKM_CROP: '1'
           SCAN_OP_DIR: ${{ github.workspace }}/scan-corpus/op
+          SCAN_RUSH_DIR: ${{ github.workspace }}/scan-corpus/rush

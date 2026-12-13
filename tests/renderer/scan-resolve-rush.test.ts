@@ -179,3 +179,59 @@ describe('resolveRushSignals', () => {
     expect(out).toEqual({ kind: 'none', far: true })
   })
 })
+
+describe('settleRarity (through resolveRushSignals)', () => {
+  const ORP4 = (over: Partial<ResolveContext> = {}): Promise<ScanDraft> =>
+    recognized(raw({ codeTexts: ['RD/ORP4-JP055'], art: art([114, 4], [113, 70]) }), ctx(over))
+  const KP16_JP025 = (over: Partial<ResolveContext> = {}): Promise<ScanDraft> =>
+    recognized(raw({ codeTexts: ['RD/KP16-JP025'], art: art([111, 5], [112, 7]) }), ctx(over))
+
+  it('names the only rarity of a code', async () => {
+    const item = await recognized(raw({ codeTexts: ['RD/KP16-JP026'] }))
+    expect(item).toMatchObject({ rarity: 'Rare', flag: null })
+  })
+
+  it("asks for the rarity when a code's rarities share art", async () => {
+    const item = await KP16_JP025()
+    expect(item.flag).toBe('check-rarity')
+    expect(ids(item)).toEqual([101, 102])
+  })
+
+  it('takes a default rarity the code comes in', async () => {
+    const item = await KP16_JP025({ defaultRarity: 'Secret Rare' })
+    expect(item).toMatchObject({ printingId: 102, rarity: 'Secret Rare', flag: null })
+  })
+
+  it("ignores a default rarity the code doesn't come in", async () => {
+    const item = await KP16_JP025({ defaultRarity: 'Over Rush Rare' })
+    expect(item.flag).toBe('check-rarity')
+  })
+
+  it('settles a rarity by clearly different art', async () => {
+    const item = await ORP4({ artDistance: async () => 66 })
+    expect(item).toMatchObject({ printingId: 104, rarity: 'Over Rush Rare', flag: null })
+  })
+
+  it("keeps the pick when the other rarity's art is close", async () => {
+    const item = await ORP4({ artDistance: async () => 10 })
+    expect(item.flag).toBe('check-rarity')
+  })
+
+  it('keeps the pick without artDistance', async () => {
+    const item = await ORP4()
+    expect(item.flag).toBe('check-rarity')
+  })
+
+  it('never settles a rarity by art when a sibling borrows art', async () => {
+    const item = await recognized(
+      raw({ codeTexts: ['RD/SD0A-JP001'], art: art([131, 3]) }),
+      ctx({ artDistance: async () => 90 })
+    )
+    expect(item.flag).toBe('check-rarity')
+  })
+
+  it("drafts an unsettled code as its lowest-priced printing", async () => {
+    const item = await ORP4()
+    expect(item.printingId).toBe(103)
+  })
+})

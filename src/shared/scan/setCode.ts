@@ -9,7 +9,8 @@ const REGIONS = new Set([
 ])
 const DIGIT_FIX: Record<string, string> = { O: '0', I: '1', L: '1', S: '5', B: '8', Z: '2' }
 
-const toDigits = (s: string): string => s.replace(/[OILSBZ]/g, (c) => DIGIT_FIX[c])
+/** OCR text with the letters tesseract reads for digits put back as digits (`O` → `0`, `S` → `5`). */
+export const toDigits = (s: string): string => s.replace(/[OILSBZ]/g, (c) => DIGIT_FIX[c])
 
 /** A token's number in a set of other cards: `TKN`, `TK1`, `TKN2`, `BT1`, as in `SR06-ENTKN`. */
 const TOKEN_NUMBER = /^(TKN|TK|BT)([0-9OILSBZ]?)$/

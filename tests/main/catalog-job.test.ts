@@ -28,7 +28,7 @@ import {
 import type { AccuracyReport } from '../../scripts/catalog/accuracy'
 import {
   findShrinks,
-  magicFingerprintBudget,
+  fingerprintBudget,
   newSetArtKeys,
   onePieceArtBudget,
   runJob as runRealJob,
@@ -1328,12 +1328,23 @@ describe('One Piece step in the nightly job', () => {
   it('MTG_FINGERPRINT_BUDGET sets the Magic fingerprint budget for one run', () => {
     const lines: string[] = []
     const log = (l: string): number => lines.push(l)
-    expect(magicFingerprintBudget(undefined, log)).toBeUndefined()
-    expect(magicFingerprintBudget('', log)).toBeUndefined()
-    expect(magicFingerprintBudget(' 35000 ', log)).toBe(35000)
-    expect(magicFingerprintBudget('lots', log)).toBeUndefined()
+    const budget = (v: string | undefined): number | undefined =>
+      fingerprintBudget('MTG_FINGERPRINT_BUDGET', v, log)
+    expect(budget(undefined)).toBeUndefined()
+    expect(budget('')).toBeUndefined()
+    expect(budget(' 35000 ')).toBe(35000)
+    expect(budget('lots')).toBeUndefined()
     expect(lines).toEqual([
       'MTG_FINGERPRINT_BUDGET="lots" is not a positive integer; using the nightly budget'
+    ])
+  })
+
+  it('RUSH_FINGERPRINT_BUDGET names itself when it is no number', () => {
+    const lines: string[] = []
+    expect(fingerprintBudget('RUSH_FINGERPRINT_BUDGET', '50', (l) => lines.push(l))).toBe(50)
+    expect(fingerprintBudget('RUSH_FINGERPRINT_BUDGET', 'x', (l) => lines.push(l))).toBeUndefined()
+    expect(lines).toEqual([
+      'RUSH_FINGERPRINT_BUDGET="x" is not a positive integer; using the nightly budget'
     ])
   })
 

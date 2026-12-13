@@ -15,7 +15,7 @@ import { decodeFingerprints, encodeFingerprints } from '../../src/shared/scan/fi
 import { hashHex, parseFingerprintRefs } from '../../src/shared/scan/fingerprintRefs'
 import { PNG } from 'pngjs'
 import { pokemonId } from '../../src/shared/games'
-import { MTG_ID_MIN, onePieceCardId, onePieceImageId, tokenId } from '../../src/shared/games/ids'
+import { MTG_ID_MIN, RUSH_ID_MIN, onePieceCardId, onePieceImageId, tokenId } from '../../src/shared/games/ids'
 import type { RgbaImage } from '../../src/shared/scan/types'
 
 let dir: string
@@ -506,6 +506,67 @@ describe('runJob', () => {
       const { puts, lines } = await run()
       expect(puts).toEqual([])
       expect(lines).toContain('Magic fingerprints: no Magic cards yet')
+    })
+  })
+  describe('Rush', () => {
+    const addRushImage = (): void => {
+      const cardId = RUSH_ID_MIN + 1
+      work
+        .prepare(
+          `INSERT INTO cards (id, name, type, frame_type, race, "desc", updated_at, game)
+           VALUES (?, 'Rush card', 'Effect Monster', 'effect', '', '', '2026-01-01', 'rush')`
+        )
+        .run(cardId)
+      work
+        .prepare("INSERT INTO card_images (image_id, card_id, sort_order, game) VALUES (?, ?, 0, 'rush')")
+        .run(RUSH_ID_MIN + 100, cardId)
+      work.prepare("INSERT INTO rush_images (image_id, file, proof) VALUES (?, 'F.png', 0)").run(RUSH_ID_MIN + 100)
+    }
+    const yugipedia = {
+      listPageImages: async () => new Map(),
+      fetchImageUrls: async () => new Map(),
+      imageUrlsByPageId: async (ids: number[]) =>
+        new Map(ids.map((id) => [id, `https://ms.yugipedia.com/x/${id}.png`]))
+    } as never
+    const run = async (extra: { skipRush?: boolean } = {}): Promise<{ puts: string[]; lines: string[] }> => {
+      const puts: string[] = []
+      const lines: string[] = []
+      await runJob({
+        dir,
+        url: 'https://portal.example',
+        token: 'tok',
+        stage: 'fingerprints-rush',
+        yugipedia,
+        ...extra,
+        fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(String(input))
+          if (url.hostname !== 'portal.example') return new Response(jpeg(false) as BodyInit)
+          if (init?.method === 'PUT') puts.push(`${url.pathname}${url.search}`)
+          return Response.json({ ok: true, count: 1 })
+        }) as typeof fetch,
+        log: (l) => lines.push(l)
+      })
+      return { puts, lines }
+    }
+
+    it('uploads Rush fingerprints ungated with ?game=rush', async () => {
+      addRushImage()
+      const { puts, lines } = await run()
+      expect(puts).toEqual(['/admin/scan/fingerprints?game=rush'])
+      expect(lines).toContain('Rush accuracy: no shots yet; not gated')
+      expect(lines).toContain('Rush fingerprints: 1 (1 new, 0 failed)')
+    })
+
+    it('skips Rush fingerprints with --no-rush', async () => {
+      addRushImage()
+      const { puts } = await run({ skipRush: true })
+      expect(puts).toEqual([])
+    })
+
+    it('skips Rush fingerprints when there are no Rush cards', async () => {
+      const { puts, lines } = await run()
+      expect(puts).toEqual([])
+      expect(lines).toContain('Rush fingerprints: no Rush cards yet')
     })
   })
 })

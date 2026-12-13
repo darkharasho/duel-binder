@@ -239,17 +239,19 @@ export function onePieceArtBudget(value: string | undefined, log?: (line: string
 }
 
 /**
- * MTG_FINGERPRINT_BUDGET when it is a positive integer: the most new Magic fingerprints this run
- * (the workflow's mtg_fingerprint_budget input), for catching up in one run; else undefined, the
- * nightly budget (logged when it was set).
+ * A fingerprint budget variable (`name`: MTG_FINGERPRINT_BUDGET, the workflow's
+ * mtg_fingerprint_budget input, or RUSH_FINGERPRINT_BUDGET) when it is a positive integer: the most
+ * new fingerprints this run, for catching up in one run; else undefined, the nightly budget
+ * (logged when it was set).
  */
-export function magicFingerprintBudget(
+export function fingerprintBudget(
+  name: string,
   value: string | undefined,
   log?: (line: string) => void
 ): number | undefined {
   if (value && /^[1-9][0-9]*$/.test(value.trim())) return Number(value.trim())
   if (value?.trim())
-    log?.(`MTG_FINGERPRINT_BUDGET="${value}" is not a positive integer; using the nightly budget`)
+    log?.(`${name}="${value}" is not a positive integer; using the nightly budget`)
   return undefined
 }
 
@@ -264,7 +266,8 @@ export const STAGES = [
   'fingerprints-ygo',
   'fingerprints-pkm',
   'fingerprints-op',
-  'fingerprints-mtg'
+  'fingerprints-mtg',
+  'fingerprints-rush'
 ] as const
 export type Stage = (typeof STAGES)[number]
 
@@ -304,8 +307,7 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
   const gate =
     opts.checkAccuracy ??
     ((w: Database.Database, bytes: Uint8Array, game: GameId) =>
-      // Magic's file goes up ungated (below), so it never reaches the Yu-Gi-Oh! shots.
-      // rush: scanner step (no fingerprint stage; it would read the Yu-Gi-Oh! shots here).
+      // Magic's and Rush's files go up ungated (below), so they never reach the Yu-Gi-Oh! shots.
       checkAccuracy(w, bytes, game === 'pkm' ? PKM_FIXTURES_DIR : FIXTURES_DIR, game))
   // The catalog is the job's main product, so a fingerprint failure never stops its upload; it
   // is reported as a problem instead. Each game's file is gated and uploaded on its own.
@@ -318,7 +320,9 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
         ? 'One Piece fingerprints'
         : game === 'mtg'
           ? 'Magic fingerprints'
-          : 'Fingerprints'
+          : game === 'rush'
+            ? 'Rush fingerprints'
+            : 'Fingerprints'
     let refs: Uint8Array
     const yugipedia = opts.yugipedia ?? createYugipediaClient({ version })
     try {
@@ -330,7 +334,24 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
         log,
         userAgent: `DuelBinder/${version} (https://github.com/darkharasho/duel-binder)`,
         ...(game === 'mtg'
-          ? { budget: magicFingerprintBudget(process.env['MTG_FINGERPRINT_BUDGET'], log) }
+          ? {
+              budget: fingerprintBudget(
+                'MTG_FINGERPRINT_BUDGET',
+                process.env['MTG_FINGERPRINT_BUDGET'],
+                log
+              )
+            }
+          : {}),
+        // Rush's art is each printing's Yugipedia scan, found by its file page.
+        ...(game === 'rush'
+          ? {
+              rushArt: yugipedia,
+              budget: fingerprintBudget(
+                'RUSH_FINGERPRINT_BUDGET',
+                process.env['RUSH_FINGERPRINT_BUDGET'],
+                log
+              )
+            }
           : {}),
         // Printing scans are Yu-Gi-Oh's only.
         ...(!ygo
@@ -348,11 +369,12 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
       log(`${what}: ${out.count} (${out.fetched} new, ${out.failed} failed)`)
       if (ygo) log(`Printing scans: ${scans.count} (${scans.fetched} new, ${scans.failed} failed)`)
       refs = out.refs
-      if ((game === 'op' && !opts.checkAccuracy) || game === 'mtg') {
-        // No shots of these cards to check against in the job, and no app scans Magic yet: the
-        // file goes up ungated so it is whole by the time scanning is turned on. Magic's photos
-        // are scored in CI instead (scanner step 5).
-        log(`${game === 'mtg' ? 'Magic' : 'One Piece'} accuracy: no shots yet; not gated`)
+      if ((game === 'op' && !opts.checkAccuracy) || game === 'mtg' || game === 'rush') {
+        // No shots of these cards to check against in the job, and no app scans Magic or Rush
+        // yet: the file goes up ungated so it is whole by the time scanning is turned on. Their
+        // photos are scored in CI instead (scanner step 5).
+        const name = game === 'mtg' ? 'Magic' : game === 'rush' ? 'Rush' : 'One Piece'
+        log(`${name} accuracy: no shots yet; not gated`)
         if (upload)
           await uploadFingerprints({
             url: url!,
@@ -411,6 +433,15 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
       return
     }
     await fingerprint(upload, 'mtg')
+  }
+  /** Rush's file, once the catalog has Rush cards (and it isn't skipped). */
+  const rushFingerprints = async (upload: boolean): Promise<void> => {
+    if (opts.skipRush) return
+    if (!work.prepare("SELECT 1 FROM card_images WHERE game = 'rush' LIMIT 1").get()) {
+      log('Rush fingerprints: no Rush cards yet')
+      return
+    }
+    await fingerprint(upload, 'rush')
   }
   /** Pokémon's file, once the catalog has Pokémon cards (and it isn't skipped). */
   const pokemonFingerprints = async (upload: boolean): Promise<void> => {
@@ -563,6 +594,7 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
       if (on('fingerprints-pkm')) await pokemonFingerprints(true)
       if (on('fingerprints-op')) await onePieceFingerprints(true)
       if (on('fingerprints-mtg')) await magicFingerprints(true)
+      if (on('fingerprints-rush')) await rushFingerprints(true)
       return { counts: null, uploaded: null, problems }
     }
     base = !opts.full && existsSync(basePath) ? openDatabase(basePath) : null
@@ -594,6 +626,7 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
       await pokemonFingerprints(false)
       await onePieceFingerprints(false)
       await magicFingerprints(false)
+      await rushFingerprints(false)
       return { counts, uploaded: null, problems }
     }
 
@@ -635,6 +668,7 @@ export async function runJob(opts: JobOptions): Promise<JobResult> {
       await pokemonFingerprints(true)
       await onePieceFingerprints(true)
       await magicFingerprints(true)
+      await rushFingerprints(true)
     }
     return { counts: null, uploaded, problems }
   } finally {

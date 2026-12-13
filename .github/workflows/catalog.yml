@@ -124,6 +124,13 @@ jobs:
           path: catalog-work/fingerprints-mtg.sqlite
           key: catalog-fpmtg-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: catalog-fpmtg-
+      # Rush's fingerprint hashes: their own cache too (catalog-fprush).
+      - name: Restore Rush fingerprints
+        uses: actions/cache/restore@v4
+        with:
+          path: catalog-work/fingerprints-rush.sqlite
+          key: catalog-fprush-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: catalog-fprush-
       # Magic's set stats: their own cache, for the same reason (nothing starts with catalog-mtg elsewhere).
       - name: Restore Magic sources
         uses: actions/cache/restore@v4
@@ -275,6 +282,16 @@ jobs:
       - name: Flag failed Magic fingerprints
         if: steps.fingerprints-mtg.outcome == 'failure'
         run: echo "CATALOG_PROBLEMS=1" >> "$GITHUB_ENV"
+      # Bounded likewise: the first nights hash up to 2,000 Yugipedia scans each, one at a time
+      # (kept as they go), and no app scans Rush yet.
+      - name: Rush fingerprints
+        id: fingerprints-rush
+        timeout-minutes: 60
+        continue-on-error: true
+        run: npm run catalog:job -- --stage fingerprints-rush
+      - name: Flag failed Rush fingerprints
+        if: steps.fingerprints-rush.outcome == 'failure'
+        run: echo "CATALOG_PROBLEMS=1" >> "$GITHUB_ENV"
       # Small copies of the printing photos stored since last night, for grids. Its own step, and
       # never fails the run: without them the grids show the full photos, as before.
       - name: Printing photo small copies
@@ -339,6 +356,12 @@ jobs:
         with:
           path: catalog-work/fingerprints-mtg.sqlite
           key: catalog-fpmtg-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save Rush fingerprints
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: catalog-work/fingerprints-rush.sqlite
+          key: catalog-fprush-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save Magic sources
         if: always()
         uses: actions/cache/save@v4

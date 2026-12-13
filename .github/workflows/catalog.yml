@@ -31,6 +31,10 @@ on:
         description: Most new Magic fingerprints this run (blank = nightly 20000); about 1 min per 1000
         type: string
         default: ''
+      rush_fingerprint_budget:
+        description: Most new Rush fingerprints this run (blank = nightly 2000); one Yugipedia scan at a time
+        type: string
+        default: ''
 
 concurrency:
   group: catalog
@@ -283,11 +287,13 @@ jobs:
         if: steps.fingerprints-mtg.outcome == 'failure'
         run: echo "CATALOG_PROBLEMS=1" >> "$GITHUB_ENV"
       # Bounded likewise: the first nights hash up to 2,000 Yugipedia scans each, one at a time
-      # (kept as they go), and no app scans Rush yet.
+      # (kept as they go), and no app scans Rush yet. rush_fingerprint_budget catches up in one run.
       - name: Rush fingerprints
         id: fingerprints-rush
-        timeout-minutes: 60
+        timeout-minutes: 150
         continue-on-error: true
+        env:
+          RUSH_FINGERPRINT_BUDGET: ${{ inputs.rush_fingerprint_budget }}
         run: npm run catalog:job -- --stage fingerprints-rush
       - name: Flag failed Rush fingerprints
         if: steps.fingerprints-rush.outcome == 'failure'

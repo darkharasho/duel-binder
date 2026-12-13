@@ -10,6 +10,7 @@ import { isTokenId, TOKEN_ID_MIN } from '../../src/shared/games/ids'
 import { lookRepresentative, type MagicLookRow } from '../../src/shared/scan/magicLook'
 export { mtgLookKey, type MagicLookRow } from '../../src/shared/scan/magicLook'
 import type { YugipediaClient } from '../../src/main/yugipedia/client'
+import { buildRushFingerprints } from './rushFingerprints'
 import {
   buildReferences,
   decodeImage,
@@ -69,8 +70,10 @@ export interface FingerprintOptions {
   references?: Omit<ReferenceOptions, 'work' | 'cache' | 'log'>
   /** Finds the scans of token ids, which YGOPRODeck has no art for; they are left out without it. */
   tokenArt?: Pick<YugipediaClient, 'imageUrlsByPageId'>
-  /** Magic only: the most new hashes this run (MTG_FINGERPRINT_BUDGET without it). */
+  /** Magic and Rush: the most new hashes this run (MTG_ or RUSH_FINGERPRINT_BUDGET without it). */
   budget?: number
+  /** Rush only: finds the Yugipedia URL of each image (an image id less RUSH_ID_MIN is its file page). */
+  rushArt?: Pick<YugipediaClient, 'imageUrlsByPageId'>
   /** Magic only: today, for which sets count as recent. */
   now?: () => Date
   /** Magic only: the User-Agent Scryfall's images are asked for with ("DuelBinder" without it). */
@@ -104,7 +107,7 @@ export { upright }
  * Downloads and hashes one cropped art image; 429 and 5xx are retried, a 404 moves on to
  * `fallback` (once), anything else rejects.
  */
-async function hashImage(
+export async function hashImage(
   fetchFn: typeof fetch,
   url: string,
   frameType: string,
@@ -209,6 +212,12 @@ export async function buildFingerprints(opts: FingerprintOptions): Promise<Finge
     const headers = { 'User-Agent': opts.userAgent ?? 'DuelBinder' }
     const scryfall = ((input: RequestInfo | URL) => fetchFn(input, { headers })) as typeof fetch
     return buildMagicFingerprints(opts, scryfall, log)
+  }
+  if (game === 'rush') {
+    // Yugipedia, like Scryfall, asks clients to name themselves.
+    const headers = { 'User-Agent': opts.userAgent ?? 'DuelBinder' }
+    const yugipedia = ((input: RequestInfo | URL) => fetchFn(input, { headers })) as typeof fetch
+    return buildRushFingerprints(opts, yugipedia, log)
   }
   const profile = game === 'ygo' ? undefined : scanProfile(game)
   const hashVersion = pkm ? PKM_HASH_VERSION : op ? OP_HASH_VERSION : HASH_VERSION

@@ -40,8 +40,10 @@ export const OP_SAME_ART = 24
 export const MTG_ART_MIN_MARGIN = 16
 export const MTG_SAME_ART = 24
 /**
- * Rush Duel's, at One Piece's values until step 4 tunes them on the owner's photos. RUSH_SAME_ART
- * also tells the fingerprint stage's report which rarities of one code share their art.
+ * Rush Duel (resolveRush.ts): the lead the closest art needs over another card's, and how close two
+ * printings' arts must be to count as the same (a Secret Rare and its Super Rare twin, a reprint).
+ * At One Piece's values, untuned until step 5's photo gate. RUSH_SAME_ART also tells the
+ * fingerprint stage's report which rarities of one code share their art.
  */
 export const RUSH_ART_MIN_MARGIN = 24
 export const RUSH_SAME_ART = 24

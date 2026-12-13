@@ -25,6 +25,7 @@ import type { ArtMatch, RawSignals } from './engine'
 import { resolveOnePieceSignals } from './resolveOnePiece'
 import { resolveMagicSignals, type FinishLock } from './resolveMagic'
 import { resolvePokemonSignals } from './resolvePokemon'
+import { resolveRushSignals } from './resolveRush'
 import type { PokemonTextLanguage } from '@shared/scan/pokemonLanguage'
 
 export type { ScanDraft } from '@shared/scan/types'
@@ -356,7 +357,7 @@ export function cardBackInView(raw: RawSignals): boolean {
  * and its closest artwork is past ART_FAR_DISTANCE, what's in view isn't taken for a card at all
  * unless its code or name reads: `none`. A card back in view (cardBackInView) is `none` too,
  * whatever else is read. Pokémon cards are resolvePokemonSignals', One Piece cards
- * resolveOnePieceSignals'.
+ * resolveOnePieceSignals', Magic cards resolveMagicSignals', Rush Duel cards resolveRushSignals'.
  */
 export async function resolveSignals(raw: RawSignals, ctx: ResolveContext): Promise<ScanOutcome> {
   const outcome = await resolveGame(raw, ctx)
@@ -371,7 +372,7 @@ async function resolveGame(raw: RawSignals, ctx: ResolveContext): Promise<ScanOu
   if (ctx.game === 'pkm') return resolvePokemonSignals(raw, ctx)
   if (ctx.game === 'op') return resolveOnePieceSignals(raw, ctx)
   if (ctx.game === 'mtg') return resolveMagicSignals(raw, ctx)
-  // rush: scanner step (features.scan is false; until then Rush would fall into Yu-Gi-Oh! here).
+  if (ctx.game === 'rush') return resolveRushSignals(raw, ctx)
   if (!raw.found) return { kind: 'none' }
   const artCard = await confidentArt(raw, ctx)
   const code = await byCode(raw, ctx)

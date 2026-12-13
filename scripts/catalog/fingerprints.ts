@@ -10,7 +10,7 @@ import { isTokenId, TOKEN_ID_MIN } from '../../src/shared/games/ids'
 import { lookRepresentative, type MagicLookRow } from '../../src/shared/scan/magicLook'
 export { mtgLookKey, type MagicLookRow } from '../../src/shared/scan/magicLook'
 import type { YugipediaClient } from '../../src/main/yugipedia/client'
-import { buildRushFingerprints } from './rushFingerprints'
+import { buildRushFingerprints, RUSH_IMAGE_TIMEOUT_MS } from './rushFingerprints'
 import {
   buildReferences,
   decodeImage,
@@ -215,8 +215,10 @@ export async function buildFingerprints(opts: FingerprintOptions): Promise<Finge
   }
   if (game === 'rush') {
     // Yugipedia, like Scryfall, asks clients to name themselves.
+    // A stalled download counts as failed rather than holding the night's step.
     const headers = { 'User-Agent': opts.userAgent ?? 'DuelBinder' }
-    const yugipedia = ((input: RequestInfo | URL) => fetchFn(input, { headers })) as typeof fetch
+    const yugipedia = ((input: RequestInfo | URL) =>
+      fetchFn(input, { headers, signal: AbortSignal.timeout(RUSH_IMAGE_TIMEOUT_MS) })) as typeof fetch
     return buildRushFingerprints(opts, yugipedia, log)
   }
   const profile = game === 'ygo' ? undefined : scanProfile(game)

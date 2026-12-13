@@ -97,7 +97,6 @@ const SLAB_SEEN_MS = 3000
  * system muted in the background, or one that died without ending) and handed to onStalled.
  */
 const STALL_MS = 5000
-/** Whether a card undecided since `since`, with `taken` photos already, is due another. */
 /**
  * The profile a game's scan loop reads frames with; none while the game's scanner is off. Rush has
  * a profile for its nightly fingerprints before it has a resolver, and a frame of it read now
@@ -107,6 +106,7 @@ export function loopProfile(game: GameId): ScanProfile | undefined {
   return GAMES[game].features.scan ? SCAN_PROFILES[game] : undefined
 }
 
+/** Whether a card undecided since `since`, with `taken` photos already, is due another. */
 export const autoPhotoDue = (since: number, taken: number, now: number): boolean =>
   now - since >= AUTO_PHOTO_MS && taken < AUTO_PHOTO_TRIES
 

@@ -212,6 +212,33 @@ describe('buildRushFingerprints', () => {
     expect(f.maxAtOnce).toBe(1)
   })
 
+  it('stops after 10 failures in a row, keeping what it hashed, so a refusing host is left alone', async () => {
+    for (let p = 103; p < 120; p++) addImage(p)
+    const f = fakes()
+    for (let p = 102; p < 120; p++) f.fail.add(`https://ms.yugipedia.com/x/${p}.png`)
+    const log: string[] = []
+    const out = await buildRushFingerprints({ work, cachePath: cachePath(), rushArt: f.rushArt }, f.fetch, (s) =>
+      log.push(s)
+    )
+    // Highest id first: 119 down to 110 fail, and 109 and below are never asked for.
+    expect(f.fetched).toHaveLength(10)
+    expect(out.failed).toBe(10)
+    expect(log).toContain('Rush fingerprints: 10 failures in a row; stopped, 19 left for the next runs')
+    expect(idsOf(out.bytes).ids).toEqual([])
+  })
+
+  it('gives each image request a time limit', async () => {
+    const signals: (AbortSignal | null | undefined)[] = []
+    const f = fakes()
+    const timed = (async (input: string | URL | Request, init?: RequestInit) => {
+      signals.push(init?.signal)
+      return f.fetch(input, init)
+    }) as typeof fetch
+    await buildFingerprints({ work, game: 'rush', cachePath: cachePath(), rushArt: f.rushArt, fetch: timed })
+    expect(signals).toHaveLength(2)
+    for (const s of signals) expect(s).toBeInstanceOf(AbortSignal)
+  })
+
   it('throws without rushArt', async () => {
     await expect(buildRushFingerprints({ work, cachePath: cachePath() }, fetch, () => {})).rejects.toThrow(
       'Rush fingerprints need rushArt'

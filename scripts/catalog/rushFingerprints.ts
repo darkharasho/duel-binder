@@ -16,6 +16,13 @@ export const RUSH_FINGERPRINT_BUDGET = 2000
 /** Bump when Rush's art crop (RUSH_PROFILE's art box) changes: every image is hashed again. */
 export const RUSH_HASH_VERSION = '1'
 const COMMIT_EVERY = 200
+/**
+ * Failed images in a row before a run stops: Yugipedia refusing us (429s, an outage) is left alone
+ * until the next night rather than asked for every image left in the budget.
+ */
+export const RUSH_MAX_FAILURES_IN_A_ROW = 10
+/** The longest one image download may take before it counts as failed. */
+export const RUSH_IMAGE_TIMEOUT_MS = 30_000
 
 /**
  * The images the Rush file holds: each printing's own scan or its code's proof, as the catalog
@@ -36,8 +43,9 @@ export function rushFingerprintTargets(work: Database.Database): number[] {
 /**
  * Rush's file: one record per image, hashed from its Yugipedia scan cut to RUSH_PROFILE's art box.
  * Image URLs are asked for only for images not yet hashed, at most `budget` (RUSH_FINGERPRINT_BUDGET)
- * a run, and each image is downloaded one at a time, as Yu-Gi-Oh!'s printing scans are. A hash is
- * kept while its URL stays the same; a failed image is left for the next run.
+ * a run, and each image is downloaded one at a time, as Yu-Gi-Oh!'s printing scans are. A hashed
+ * image isn't asked for again (a new scan comes with a new file page, so a new id); a failed image
+ * is left for the next run, and RUSH_MAX_FAILURES_IN_A_ROW failures in a row end the run there.
  */
 export async function buildRushFingerprints(
   opts: FingerprintOptions,
@@ -78,10 +86,12 @@ export async function buildRushFingerprints(
     let fetched = 0
     let failed = 0
     let pending = 0
+    let inARow = 0
     cache.exec('BEGIN')
     try {
       // One at a time: Yugipedia is a wiki, not a CDN.
       for (const id of todo) {
+        if (inARow >= RUSH_MAX_FAILURES_IN_A_ROW) break
         try {
           const url = urls.get(id - RUSH_ID_MIN)
           if (!url) throw new Error('no image URL')
@@ -89,20 +99,25 @@ export async function buildRushFingerprints(
           insert.run(id, Buffer.from(hash.buffer, hash.byteOffset, hash.byteLength))
           putSrc.run(id, url)
           fetched++
+          inARow = 0
           if (++pending >= COMMIT_EVERY) {
             cache.exec('COMMIT; BEGIN')
             pending = 0
           }
         } catch (e) {
           failed++
+          inARow++
           log(`Fingerprint for image ${id} failed: ${e instanceof Error ? e.message : e}`)
         }
       }
     } finally {
       cache.exec('COMMIT')
     }
-    const left = missing.length - todo.length
-    if (left > 0) log(`Rush fingerprints: ${left} images left for the next runs`)
+    // Every image not hashed yet: past the budget, failed, or not reached after a stop.
+    const left = missing.length - fetched
+    if (inARow >= RUSH_MAX_FAILURES_IN_A_ROW)
+      log(`Rush fingerprints: ${inARow} failures in a row; stopped, ${left} left for the next runs`)
+    else if (left > 0) log(`Rush fingerprints: ${left} images left for the next runs`)
 
     const wanted = new Set(targets)
     const hashes = new Map<number, Uint32Array>()

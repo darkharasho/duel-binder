@@ -39,7 +39,9 @@ export const FLAG_TEXT: Record<NonNullable<ScanDraft['flag']>, string> = {
  */
 // eslint-disable-next-line react-refresh/only-export-components -- shared with the phone's last-scan card
 export const flagText = (row: Pick<ScanDraft, 'game' | 'flag' | 'guess'>): string | null => {
-  const version = versionToPick(row) || (row.game === 'pkm' && row.flag === 'check-rarity')
+  // A Rush card to check is worded as Yu-Gi-Oh!'s: it has rarities and printings, not versions.
+  const version =
+    row.game === 'pkm' && (versionToPick(row) || row.flag === 'check-rarity')
   if (row.guess) return version ? 'Best guess, check card and version' : 'Best guess, check card'
   return version ? 'Check version' : row.flag && FLAG_TEXT[row.flag]
 }

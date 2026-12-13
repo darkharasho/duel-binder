@@ -35,8 +35,9 @@ export interface Pull {
  * A pull shows the drafted printing's price. A draft whose printing or rarity isn't certain also
  * shows its options' price range; a Pick printing draft shows no set or rarity, and is a hit on its
  * assumed price, as it counts in the summary.
- * A Pokémon card whose version is unsure shows only the range: its drafted printing is a
- * placeholder, so its price is no one version's. A best guess is marked as one and is never a hit:
+ * A Pokémon card whose version is unsure, or a Rush Duel card whose printing or rarity is,
+ * shows only the range and no rarity: its drafted printing is a placeholder, so its price and
+ * rarity are no one version's. A best guess is marked as one and is never a hit:
  * the hit moment is for a card known to be in hand.
  */
 export function pullOf(d: ScanDraft, hitPrice: number, key: number): Pull {
@@ -59,7 +60,8 @@ export function pullOf(d: ScanDraft, hitPrice: number, key: number): Pull {
   const hit = !d.guess && price !== null && price >= hitPrice
   if (d.flag === 'pick-printing')
     return { ...base, setCode: null, setName: null, rarity: null, hit }
-  return { ...base, setCode: d.setCode, setName: picked?.setName ?? null, rarity: d.rarity, hit }
+  const rarity = versionToPick(d) ? null : d.rarity
+  return { ...base, setCode: d.setCode, setName: picked?.setName ?? null, rarity, hit }
 }
 
 export interface OverlayState {

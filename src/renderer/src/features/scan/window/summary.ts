@@ -1,9 +1,13 @@
 import type { ScanSummary, ScanSummaryCard } from '@shared/scanWindow'
-import { listValue, priceOf, shownPhoto } from '../scanLook'
+import { listValue, priceOf, shownPhoto, versionToPick } from '../scanLook'
 import type { ScanRow } from '../session'
 
 /** How many pulls the summary's podium stands up. */
 export const TOP_PULLS = 3
+
+/** A Rush card whose rarity or printing is still to pick names none: its rarity is a placeholder's. */
+const rarityOf = (row: ScanRow): string | null =>
+  row.game === 'rush' && versionToPick(row) ? null : row.rarity
 
 const card = (row: ScanRow): ScanSummaryCard => ({
   key: row.key,
@@ -11,9 +15,9 @@ const card = (row: ScanRow): ScanSummaryCard => ({
   name: row.name,
   imageId: row.imageId,
   photoId: shownPhoto(row),
-  detail: [row.setCode, row.rarity].filter(Boolean).join(' · '),
+  detail: [row.setCode, rarityOf(row)].filter(Boolean).join(' · '),
   setCode: row.setCode,
-  rarity: row.rarity,
+  rarity: rarityOf(row),
   quantity: row.quantity,
   price: priceOf(row) ?? null,
   raw: row.slab === true,

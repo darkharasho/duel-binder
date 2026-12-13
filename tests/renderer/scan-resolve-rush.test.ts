@@ -197,9 +197,9 @@ describe('settleRarity (through resolveRushSignals)', () => {
     expect(ids(item)).toEqual([101, 102])
   })
 
-  it('takes a default rarity the code comes in', async () => {
+  it('never takes the scan settings\' rarity, which is set for Yu-Gi-Oh! and hidden for Rush', async () => {
     const item = await KP16_JP025({ defaultRarity: 'Secret Rare' })
-    expect(item).toMatchObject({ printingId: 102, rarity: 'Secret Rare', flag: null })
+    expect(item.flag).toBe('check-rarity')
   })
 
   it("ignores a default rarity the code doesn't come in", async () => {
@@ -214,6 +214,14 @@ describe('settleRarity (through resolveRushSignals)', () => {
 
   it("keeps the pick when the other rarity's art is close", async () => {
     const item = await ORP4({ artDistance: async () => 10 })
+    expect(item.flag).toBe('check-rarity')
+  })
+
+  it('never settles a rarity by art too far to be a match', async () => {
+    const item = await recognized(
+      raw({ codeTexts: ['RD/ORP4-JP055'], art: art([121, 70], [114, 85], [111, 115]) }),
+      ctx({ artDistance: async () => 66 })
+    )
     expect(item.flag).toBe('check-rarity')
   })
 

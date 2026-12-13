@@ -54,6 +54,12 @@ describe('sessionSummary', () => {
     expect(s.hits).toBe(2)
   })
 
+  it('names no rarity for a Rush card whose rarity is still to pick', () => {
+    const open = row(null, { game: 'rush', flag: 'check-rarity', setCode: 'RD/KP16-JP025' })
+    const [c] = sessionSummary([open], 20).list
+    expect(c).toMatchObject({ rarity: null, detail: 'RD/KP16-JP025' })
+  })
+
   it('leaves a version still to pick out of the value and the hit, as the list does', () => {
     const open = row(500, { game: 'pkm', flag: 'pick-printing' })
     const s = sessionSummary([open, row(5)], 20)

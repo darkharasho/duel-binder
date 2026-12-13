@@ -1,4 +1,3 @@
-import { pickRarity } from '@shared/scan/rarity'
 import { findRushCodes } from '@shared/scan/rushCode'
 import {
   ART_FAR_DISTANCE,
@@ -193,25 +192,21 @@ async function draft(
 
 /**
  * The printing among a code's `printings` the frame shows, and whether that is certain: when the
- * code comes in one rarity; when the user said the rarity (defaultRarity) and the code comes in
- * it; or when every printing has an image of its own, the closest leads every other rarity's by
- * RUSH_ART_MIN_MARGIN and their arts are more than RUSH_SAME_ART apart (artDistance). Never by
- * foil or price. Otherwise the lowest-priced printing, to be checked.
+ * code comes in one rarity, or when every printing has an image of its own, the closest is close
+ * enough to be a match, leads every other rarity's by RUSH_ART_MIN_MARGIN, and their arts are more
+ * than RUSH_SAME_ART apart (artDistance). Never by foil or price, and never by the scan settings'
+ * rarity (defaultRarity): that one setting is Yu-Gi-Oh!'s, hidden for Rush, so a Rush tester could
+ * neither see nor clear it. Otherwise the lowest-priced printing, to be checked.
  */
 export async function settleRarity(
   printings: ScanPrinting[],
   raw: RawSignals,
-  ctx: Pick<ResolveContext, 'defaultRarity' | 'artDistance'>
+  ctx: Pick<ResolveContext, 'setPrintings' | 'artDistance'>
 ): Promise<{ printing: ScanPrinting; certain: boolean }> {
   const sorted = [...printings].sort(byPrice)
   const rarities = [...new Set(sorted.map((p) => p.rarity))]
-  const ofRarity = (r: string): ScanPrinting => sorted.find((p) => p.rarity === r)!
   if (rarities.length === 1) return { printing: sorted[0], certain: true }
-  if (ctx.defaultRarity !== null) {
-    const said = pickRarity(rarities, ctx.defaultRarity)
-    if (said.certain) return { printing: ofRarity(said.rarity), certain: true }
-  }
-  const byArt = await rarityByArt(sorted, raw, ctx.artDistance)
+  const byArt = await rarityByArt(sorted, raw, ctx)
   return byArt ? { printing: byArt, certain: true } : { printing: sorted[0], certain: false }
 }
 
@@ -219,9 +214,10 @@ export async function settleRarity(
 async function rarityByArt(
   printings: ScanPrinting[],
   raw: RawSignals,
-  artDistance: ResolveContext['artDistance']
+  { setPrintings, artDistance }: Pick<ResolveContext, 'setPrintings' | 'artDistance'>
 ): Promise<ScanPrinting | null> {
   if (!artDistance) return null
+  const maxDistance = setPrintings ? ART_MAX_DISTANCE_IN_SET : ART_MAX_DISTANCE
   const images = printings.map((p) => p.imageIds)
   if (images.some((i) => i.length !== 1)) return null
   if (new Set(images.map(([id]) => id)).size !== printings.length) return null
@@ -229,7 +225,7 @@ async function rarityByArt(
   const beyond = (raw.art[raw.art.length - 1]?.distance ?? 0) + 1
   const d = (p: ScanPrinting): number => distanceOf.get(p.imageIds[0]) ?? beyond
   const best = printings.filter((p) => distanceOf.has(p.imageIds[0])).sort((a, b) => d(a) - d(b))[0]
-  if (!best) return null
+  if (!best || d(best) > maxDistance) return null
   const others = printings.filter((p) => p.rarity !== best.rarity)
   if (others.some((o) => d(o) - d(best) < RUSH_ART_MIN_MARGIN)) return null
   for (const o of others) {

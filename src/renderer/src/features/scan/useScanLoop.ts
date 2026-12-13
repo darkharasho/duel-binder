@@ -8,7 +8,8 @@ import { cuesOver, type RarityCues } from '@shared/scan/rarity'
 import type { Language } from '@shared/languages'
 import type { CardLanguage } from '@shared/scan/language'
 import { tellPokemonLanguage, type PokemonTextLanguage } from '@shared/scan/pokemonLanguage'
-import { SCAN_PROFILES } from '@shared/scan/profiles'
+import { SCAN_PROFILES, type ScanProfile } from '@shared/scan/profiles'
+import { GAMES } from '@shared/games'
 import { parseSlabLabel, type SlabRead } from '@shared/scan/slabLabel'
 import { reverseRefStats } from '@shared/scan/reverseHolo'
 import {
@@ -97,6 +98,15 @@ const SLAB_SEEN_MS = 3000
  */
 const STALL_MS = 5000
 /** Whether a card undecided since `since`, with `taken` photos already, is due another. */
+/**
+ * The profile a game's scan loop reads frames with; none while the game's scanner is off. Rush has
+ * a profile for its nightly fingerprints before it has a resolver, and a frame of it read now
+ * would fall into Yu-Gi-Oh!'s resolver.
+ */
+export function loopProfile(game: GameId): ScanProfile | undefined {
+  return GAMES[game].features.scan ? SCAN_PROFILES[game] : undefined
+}
+
 export const autoPhotoDue = (since: number, taken: number, now: number): boolean =>
   now - since >= AUTO_PHOTO_MS && taken < AUTO_PHOTO_TRIES
 
@@ -1051,7 +1061,7 @@ export function useScanLoop(opts: ScanLoopOptions): ScanLoop {
     ): Promise<void> => {
       const stale = (): boolean =>
         !live || latest.current.setKey !== o.setKey || engineRef.current !== engine
-      const profile = SCAN_PROFILES[o.game]
+      const profile = loopProfile(o.game)
       if (!profile) return
       setOutline(null)
       let best: ScanOutcome | null = null
@@ -1145,8 +1155,8 @@ export function useScanLoop(opts: ScanLoopOptions): ScanLoop {
       if (l.busy || l.stopped || !engine || !readyRef.current) return
       if (Date.now() < l.retryAt || o.setPrintings === undefined) return
       if (!video || video.readyState < 2) return
-      // A game without a scan profile has nothing to scan: the loop idles.
-      const profile = SCAN_PROFILES[o.game]
+      // A game without a scan profile, or whose scanner is off, has nothing to scan: the loop idles.
+      const profile = loopProfile(o.game)
       if (!profile) return
       l.busy = true
       try {

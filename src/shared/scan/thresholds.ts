@@ -40,6 +40,12 @@ export const OP_SAME_ART = 24
 export const MTG_ART_MIN_MARGIN = 16
 export const MTG_SAME_ART = 24
 /**
+ * Rush Duel's, at One Piece's values until step 4 tunes them on the owner's photos. RUSH_SAME_ART
+ * also tells the fingerprint stage's report which rarities of one code share their art.
+ */
+export const RUSH_ART_MIN_MARGIN = 24
+export const RUSH_SAME_ART = 24
+/**
  * A Japanese card's printed name is evidence of its language (readsJapaneseName) with this many
  * kana and kanji or more, and may be read one letter off with JA_NAME_FUZZY_LENGTH.
  */

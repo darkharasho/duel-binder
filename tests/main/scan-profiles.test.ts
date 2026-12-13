@@ -26,6 +26,25 @@ describe('scan profiles', () => {
     expect(ygo.rarityLook).toBe(true)
   })
 
+  it('rush has its own profile, with no Yu-Gi-Oh! rarity look or foil', () => {
+    const p = scanProfile('rush')
+    expect(p.game).toBe('rush')
+    expect(p).not.toBe(scanProfile('ygo'))
+    expect(p.rarityLook).toBe(false)
+    expect(p.foil).toBeNull()
+    expect(p.holderSearch).toBe(false)
+    expect(p.keepOutline).toBe(true)
+    expect(p.windowArt).toBe(true)
+    expect(p.codeBands.length).toBeGreaterThan(0)
+    // The art box is inside the first window, so a reference crop is all art.
+    const [a, w] = [p.artBoxes[0], p.windows[0]]
+    expect(a[0] >= w[0] && a[1] >= w[1] && a[2] <= w[2] && a[3] <= w[3]).toBe(true)
+  })
+
+  it('adding rush leaves scanning off for Rush', () => {
+    expect(GAMES.rush.features.scan).toBe(false)
+  })
+
   it('a game with no profile throws', () => {
     expect(() => scanProfile('xyz' as never)).toThrow('No scan profile for xyz')
   })

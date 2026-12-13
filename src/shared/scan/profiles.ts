@@ -167,6 +167,41 @@ const OP_PROFILE: ScanProfile = {
 }
 
 /**
+ * Rush Duel (59 x 86 mm, Yu-Gi-Oh!'s size and outline). Measured with scripts/scan/rush-regions.ts
+ * on Yugipedia scans of a Normal and an Effect Monster (KP27-JP003, JP039), a Fusion (KP27-JP043),
+ * a Ritual (KP27-JP069), a Spell (KP27-JP057), a Trap (KP27-JP064), a MAXIMUM piece (KP14-JP016),
+ * a LEGEND card (LP01-JP056), an Over Rush Rare (LP01-JP015), a Secret Rare (KP27-JP069) and a
+ * Super Parallel Rare (26S1-JP005). The art runs edge to edge under the name bar and stops at the
+ * text box; a monster's LEVEL badge and ATK/DEF (or MAXIMUM ATK) bar sit on its bottom tenth.
+ */
+const RUSH_WINDOW = [0.048, 0.105, 0.951, 0.717] as const satisfies Box
+
+const RUSH_PROFILE: ScanProfile = {
+  game: 'rush',
+  // What is art on every layout: below the attribute badge and LEGEND tag (0.135), above the
+  // LEVEL badge (0.608) and MAXIMUM ATK bar (0.62).
+  artBoxes: [[0.08, 0.15, 0.92, 0.59]],
+  windows: [RUSH_WINDOW],
+  windowArt: true,
+  // The art window and the text box (0.717 to 0.935), each the shape of a card part an outline
+  // may stop at.
+  innerFrames: [RUSH_WINDOW, [0.048, 0.717, 0.951, 0.935]],
+  windowShape: null,
+  // "RD/KP27-JP039", bottom right under the text box (0.735 to 0.905 across, 0.947 to 0.962 down).
+  codeBands: [[0.66, 0.935, 0.99, 0.985]],
+  codeReach: 0.06,
+  // The Japanese name, short of the attribute badge.
+  nameBand: [0.04, 0.025, 0.82, 0.1],
+  textBox: [0.07, 0.75, 0.93, 0.93],
+  // Yu-Gi-Oh!'s rarity rules name Yu-Gi-Oh! rarities, none of Rush's (Rush Rare, Over Rush Rare,
+  // parallels); a code's rarities are picked by the user (scanner design, Rarity).
+  rarityLook: false,
+  foil: null,
+  holderSearch: false,
+  keepOutline: true
+}
+
+/**
  * Magic (63 x 88 mm). Measured with scripts/scan/mtg-regions.ts on Scryfall's `large` images
  * (672 x 936): 2015-frame cards (XLN 78 creature, WHO 57 instant, MH2 192 planeswalker, WHO 704
  * saga, FRA 358 borderless, MSC 414 extended art, BLB 280 full-art land), a 2003-frame card
@@ -280,7 +315,8 @@ export const SCAN_PROFILES: Record<'ygo' | 'pkm', ScanProfile> &
     keepOutline: true
   },
   op: OP_PROFILE,
-  mtg: MTG_PROFILE
+  mtg: MTG_PROFILE,
+  rush: RUSH_PROFILE
 }
 
 export function scanProfile(game: GameId): ScanProfile {

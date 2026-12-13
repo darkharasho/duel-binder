@@ -229,14 +229,14 @@ describe('desktop game switch', () => {
     }
   })
 
-  it('Rush Duel hides Scan and the Pokédex', async () => {
+  it('Rush Duel shows Scan and hides the Pokédex', async () => {
     await renderDesktop(desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'], 'rush'))
     expect(await screen.findByRole('button', { name: /switch game/i })).toHaveTextContent(
       'Rush Duel'
     )
-    expect(navNames()).not.toContain('Scan')
+    expect(navNames()).toContain('Scan')
     expect(navNames()).not.toContain('Pokédex')
-    expect(pageInGame('scan', GAMES.rush)).toBe(false)
+    expect(pageInGame('scan', GAMES.rush)).toBe(true)
     expect(pageInGame('pokedex', GAMES.rush)).toBe(false)
     expect(pageInGame('sets', GAMES.rush)).toBe(true)
   })

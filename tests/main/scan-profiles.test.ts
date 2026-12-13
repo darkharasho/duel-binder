@@ -41,8 +41,8 @@ describe('scan profiles', () => {
     expect(a[0] >= w[0] && a[1] >= w[1] && a[2] <= w[2] && a[3] <= w[3]).toBe(true)
   })
 
-  it('adding rush leaves scanning off for Rush', () => {
-    expect(GAMES.rush.features.scan).toBe(false)
+  it('Rush scanning is on (testers see the game through access)', () => {
+    expect(GAMES.rush.features.scan).toBe(true)
   })
 
   it('a game with no profile throws', () => {

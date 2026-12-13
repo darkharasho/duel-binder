@@ -98,9 +98,8 @@ const SLAB_SEEN_MS = 3000
  */
 const STALL_MS = 5000
 /**
- * The profile a game's scan loop reads frames with; none while the game's scanner is off. Rush has
- * a profile for its nightly fingerprints before it has a resolver, and a frame of it read now
- * would fall into Yu-Gi-Oh!'s resolver.
+ * The profile a game's scan loop reads frames with; none while the game's scanner is off
+ * (features.scan), as Rush's was while it had a profile and no resolver of its own.
  */
 export function loopProfile(game: GameId): ScanProfile | undefined {
   return GAMES[game].features.scan ? SCAN_PROFILES[game] : undefined

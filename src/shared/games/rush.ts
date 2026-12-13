@@ -78,7 +78,7 @@ export const RUSH: GameDef = {
   id: 'rush',
   name: 'Rush Duel',
   color: '#e11d48',
-  features: { scan: false, pokedex: false },
+  features: { scan: true, pokedex: false },
   cardAspect: { width: 421, height: 614 },
   crossLanguagePriceFallback: false,
   defaultLanguage: 'ja',

@@ -10,8 +10,7 @@ describe('loopProfile', () => {
     expect(loopProfile('op')).toBe(SCAN_PROFILES.op)
   })
 
-  it('gives nothing for Rush while its scanner is off, though it has a profile', () => {
-    expect(SCAN_PROFILES.rush).toBeDefined()
-    expect(loopProfile('rush')).toBeUndefined()
+  it("gives Rush its profile now that its scanner is on", () => {
+    expect(loopProfile('rush')).toBe(SCAN_PROFILES.rush)
   })
 })

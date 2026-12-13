@@ -250,3 +250,5 @@ Rush-specific beyond the resolver.
 - 2026-12-12, approach: Rush gets its own resolver, profile and fingerprint file (option 1).
 - 2026-12-12, rarity: when one code has several rarities, the user picks (option A). Reading it
   from the foil is a later design.
+- 2026-12-13, order: step 4 built before tester photos; thresholds start at One Piece's values and
+  are tuned in step 5's gate.

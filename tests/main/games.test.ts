@@ -121,7 +121,7 @@ describe('games', () => {
     expect(r.id).toBe('rush')
     expect(r.name).toBe('Rush Duel')
     expect(r.color).toBe('#e11d48')
-    expect(r.features).toEqual({ scan: false, pokedex: false })
+    expect(r.features).toEqual({ scan: true, pokedex: false })
     expect(r.cardAspect).toEqual({ width: 421, height: 614 })
     expect([r.access, r.priceRule, r.crossLanguagePriceFallback]).toEqual([
       'testers',

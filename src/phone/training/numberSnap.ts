@@ -220,7 +220,7 @@ export function grabSnap(video: HTMLVideoElement, grow = 1): OcrBand | null {
 export type SnapResult = { number: string } | { problem: 'none' | 'many' | 'blurry' }
 
 /**
- * Reads the number held in the guide box: every One Piece number the lines read as, kept to the
+ * Reads the number held in the guide box: every One Piece number (or Rush code, with `find`) the lines read as, kept to the
  * ones the catalog has. One number is the answer; none or several is a problem to show.
  *
  * A box read `grow` times larger (the phone's) reads the drawn box's rows first, and a catalog
@@ -233,12 +233,15 @@ export async function readSnap(
     prefixes: readonly string[] | undefined
     exists(number: string): Promise<boolean>
     grow?: number
+    /** Finds the game's numbers in OCR text: One Piece's without it, findRushCodes for Rush. */
+    find?: (text: string, prefixes?: readonly string[]) => string[]
   }
 ): Promise<SnapResult> {
+  const find = deps.find ?? findOpNumbers
   const grow = deps.grow ?? 1
   const bands = snapBands(band, grow)
   const knownIn = async (texts: string[]): Promise<string[]> => {
-    const found = [...new Set(texts.flatMap((t) => findOpNumbers(t, deps.prefixes)))]
+    const found = [...new Set(texts.flatMap((t) => find(t, deps.prefixes)))]
     const known: string[] = []
     for (const n of found) if (await deps.exists(n).catch(() => false)) known.push(n)
     return known

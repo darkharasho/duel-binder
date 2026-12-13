@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import type { GameId } from '@shared/games'
 import { normalizeOpNumber, prefixSuggestions } from '@shared/scan/onePieceNumber'
 import { normalizeMagicCode } from '@shared/scan/magicCode'
+import { findRushCodes, normalizeRushCode } from '@shared/scan/rushCode'
 import { languageInfo, type Language } from '@shared/languages'
 import {
   HOLDER_LABELS,
@@ -47,6 +48,9 @@ import {
   NUMBER_LABEL,
   MAGIC_NUMBER_PLACEHOLDER,
   MAGIC_WHAT_TO_SHOOT,
+  RUSH_NUMBER_PLACEHOLDER,
+  RUSH_SNAP_HINT,
+  RUSH_WHAT_TO_SHOOT,
   NUMBER_PLACEHOLDER,
   OFFLINE_WAIT,
   READ_LABEL,
@@ -229,8 +233,8 @@ const DESKTOP_DEFAULT_ASPECT = 16 / 9
 const UNNAMED_CAMERA = 'unnamed-camera-'
 
 /**
- * Testers' training photos: type a card's number (or, for One Piece, take the one the camera
- * read), pick the version in hand and its holder, then shoot. On the phone a One Piece number the
+ * Testers' training photos: type a card's number (or, for One Piece and Rush, take the one the
+ * camera read), pick the version in hand and its holder, then shoot. On the phone a number the
  * camera reads fills itself in, and reading goes on after it: the next card held up replaces it,
  * so a run of cards needs only the shutter (and a version tap where a number has several). Each shot goes to the outbox with
  * its own label and uploads from there (also after this screen closes, through the shell's drain).
@@ -328,14 +332,30 @@ export function ContributeScreen({
   }
 
   const [text, setText] = useState('')
-  // Magic's codes are "MH3 123" (set, space, collector number); the rest are One Piece's "OP05-119".
+  // Magic's codes are "MH3 123" (set, space, collector number), Rush's "RD/KP16-JP025"; the rest
+  // are One Piece's "OP05-119".
   const magic = game === 'mtg'
-  const number = magic ? normalizeMagicCode(text) : normalizeOpNumber(text)
+  const rush = game === 'rush'
+  const number = magic
+    ? normalizeMagicCode(text)
+    : rush
+      ? normalizeRushCode(text)
+      : normalizeOpNumber(text)
   const prefixes = useQuery({
     queryKey: ['training', 'numberPrefixes', game],
     queryFn: () => api.scan.numberPrefixes()
   })
-  const chips = prefixSuggestions(text, prefixes.data ?? [], 8, magic ? ' ' : '-')
+  // Rush's set codes all start "RD/", which nobody types: offered and matched without it.
+  const chips = rush
+    ? prefixSuggestions(
+        text.replace(/^rd\//i, ''),
+        (prefixes.data ?? []).map((p) => p.replace(/^RD\//, '')),
+        8,
+        '-'
+      )
+    : prefixSuggestions(text, prefixes.data ?? [], 8, magic ? ' ' : '-')
+  // The games whose number is read in the preview's guide box.
+  const snapGame = game === 'op' || rush
 
   // One Piece numbers read off the camera while nothing is typed: offered for one tap on the
   // desktop, filled in on the phone. On the phone reading goes on while the number is one it read
@@ -345,12 +365,13 @@ export function ContributeScreen({
   const [autoFilled, setAutoFilled] = useState(false)
   const [resetKey, setResetKey] = useState(0)
   const reading =
-    game === 'op' && camera.stream !== null && (text === '' || (!desktop && autoFilled))
+    snapGame && camera.stream !== null && (text === '' || (!desktop && autoFilled))
   // The whole-frame reader runs on the desktop only: on the phone the guide box's reader (below)
   // gets the CPU and the OCR queue to itself.
   const read = useNumberReader({
     video: videoRef,
-    active: desktop && reading,
+    // The whole-frame reader needs the code's place on the card, measured for One Piece only.
+    active: desktop && reading && game === 'op',
     game,
     engineFactory,
     prefixes: prefixes.data,
@@ -389,10 +410,11 @@ export function ContributeScreen({
         ocr: (bands) => api.scan.ocr(bands, 'code'),
         prefixes: prefixes.data,
         exists: numberExists,
-        grow
+        grow,
+        find: rush ? findRushCodes : undefined
       })
     })
-  const canSnap = game === 'op' && camera.stream !== null && !snapping
+  const canSnap = snapGame && camera.stream !== null && !snapping
 
   // ---- The phone reads the number by itself: the camera's reads fill it in ----
   const fillRead = (n: string): void => {
@@ -769,7 +791,7 @@ export function ContributeScreen({
   const shotsOfSelected = selected
     ? stack.filter((s) => s.printingId === selected.printingId).length
     : 0
-  const guide = game === 'op' && text === '' && camera.stream !== null
+  const guide = snapGame && text === '' && camera.stream !== null
   const kbd = (key: string): React.JSX.Element | null =>
     desktop ? (
       <kbd className="rounded border border-white/20 px-1 font-mono text-[11px] font-normal leading-4 text-muted-foreground">
@@ -823,11 +845,11 @@ export function ContributeScreen({
           }}
         >
           <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-2.5 py-0.5 text-[12px] text-white backdrop-blur-md">
-            {SNAP_HINT}
+            {rush ? RUSH_SNAP_HINT : SNAP_HINT}
           </span>
         </div>
       )}
-      {desktop && game === 'op' && camera.stream !== null && (
+      {desktop && snapGame && camera.stream !== null && (
         <button
           type="button"
           onClick={() => void readNumber()}
@@ -919,7 +941,9 @@ export function ContributeScreen({
         id="training-number"
         type="text"
         value={text}
-        placeholder={magic ? MAGIC_NUMBER_PLACEHOLDER : NUMBER_PLACEHOLDER}
+        placeholder={
+          magic ? MAGIC_NUMBER_PLACEHOLDER : rush ? RUSH_NUMBER_PLACEHOLDER : NUMBER_PLACEHOLDER
+        }
         autoCapitalize="characters"
         autoComplete="off"
         autoCorrect="off"
@@ -1061,7 +1085,7 @@ export function ContributeScreen({
     <details className={cn(panel, 'px-4 py-3 text-[13px]')}>
       <summary className="min-h-6 cursor-pointer font-medium">{WHAT_TO_SHOOT_TITLE}</summary>
       <ul className="mt-2 list-disc space-y-1 pl-4 text-muted-foreground">
-        {(magic ? MAGIC_WHAT_TO_SHOOT : WHAT_TO_SHOOT).map((line) => (
+        {(magic ? MAGIC_WHAT_TO_SHOOT : rush ? RUSH_WHAT_TO_SHOOT : WHAT_TO_SHOOT).map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
@@ -1200,7 +1224,7 @@ export function ContributeScreen({
       </header>
 
       {cameraBox}
-      {showTiming && game === 'op' && (
+      {showTiming && snapGame && (
         <p
           aria-label="Read timing"
           className="-mb-2 mt-1 shrink-0 text-center text-[11px] tabular-nums text-muted-foreground/70"

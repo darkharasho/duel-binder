@@ -9,6 +9,7 @@ import {
   toGray
 } from '../../src/phone/training/numberSnap'
 import type { OcrBand } from '@shared/scan/types'
+import { findRushCodes } from '@shared/scan/rushCode'
 
 const band = (width: number, height: number): OcrBand => ({
   width,
@@ -205,6 +206,21 @@ describe('readSnap', () => {
     ocr: async () => texts,
     prefixes: ['OP05', 'P'],
     exists
+  })
+
+  it('reads a Rush code with find = findRushCodes', async () => {
+    expect(
+      await readSnap(band(10, 20), {
+        ocr: async () => ['RD/KP16-JPO25'],
+        prefixes: ['RD/KP16'],
+        exists: async (n) => n === 'RD/KP16-JP025',
+        find: findRushCodes
+      })
+    ).toEqual({ number: 'RD/KP16-JP025' })
+  })
+
+  it('still reads One Piece numbers without find', async () => {
+    expect(await readSnap(band(10, 20), deps(['OP05-119']))).toEqual({ number: 'OP05-119' })
   })
 
   it('one number the catalog has, read on any line', async () => {

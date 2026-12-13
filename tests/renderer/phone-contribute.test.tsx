@@ -19,6 +19,8 @@ import {
   SNAP_NONE,
   CAP_REACHED,
   MAGIC_WHAT_TO_SHOOT,
+  RUSH_WHAT_TO_SHOOT,
+  RUSH_SNAP_HINT,
   WHAT_TO_SHOOT
 } from '../../src/phone/training/copy'
 import {
@@ -756,5 +758,108 @@ describe('Magic', () => {
     renderScreen(mtgStore(), undefined, { game: 'mtg' })
     for (const line of MAGIC_WHAT_TO_SHOOT) expect(screen.getByText(line)).toBeInTheDocument()
     expect(screen.queryByText(WHAT_TO_SHOOT[0])).not.toBeInTheDocument()
+  })
+})
+
+describe('Rush', () => {
+  const RUSH_CARD = 2 ** 37 + 4242
+  const rushPrinting = (o: Partial<Printing>): Printing =>
+    printing({
+      id: 701,
+      cardId: RUSH_CARD,
+      setName: 'Deck Modification Pack: Fierce Thunder Storm!!',
+      setCode: 'RD/KP16-JP025',
+      setRarity: 'Super Rare',
+      setRarityCode: 'SR:100',
+      language: 'ja',
+      ...o
+    })
+  const SUPER = rushPrinting({})
+  const SECRET = rushPrinting({ id: 702, setRarity: 'Secret Rare', setRarityCode: 'ScR:101' })
+  const RUSH_DETAIL: CardDetail = {
+    card: { id: RUSH_CARD, name: 'Sevens Road Magician' } as CardDetail['card'],
+    printings: [SUPER, SECRET],
+    images: [{ imageId: 9001, cardId: RUSH_CARD, sortOrder: 0 }]
+  }
+  const asked: unknown[] = []
+  const rushStore = (): ReturnType<typeof fakeStore> => {
+    const store = opStore({
+      serverIds: { 701: 9200, 702: 9201 },
+      over: {
+        trainingUpload: vi.fn(async () => ({ ok: false, retry: true, reason: 'offline' }) as const)
+      }
+    })
+    const fallback = store.invoke
+    store.invoke = vi.fn(async (channel: string, args: unknown[]) => {
+      if (channel === 'scan:numberPrefixes') return ['RD/KP16', 'RD/KP17', 'RD/ORP4']
+      if (channel === 'scan:printingsByCode') {
+        asked.push(args[0])
+        return args[0] === 'RD/KP16-JP025' ? [scanPrinting(SUPER), scanPrinting(SECRET)] : []
+      }
+      if (channel === 'cards:get') return args[0] === RUSH_CARD ? RUSH_DETAIL : null
+      return fallback(channel as never, args)
+    }) as PhoneStore['invoke']
+    return store
+  }
+
+  it('typing kp16 jp025 lists both rarities and picks neither', async () => {
+    const user = userEvent.setup()
+    asked.length = 0
+    renderScreen(rushStore(), undefined, { game: 'rush' })
+    expect(numberBox()).toHaveAttribute('placeholder', 'KP16-JP025')
+    await user.type(numberBox(), 'kp16 jp025')
+    const sr = await screen.findByRole('button', { name: 'Super Rare' })
+    const scr = screen.getByRole('button', { name: 'Secret Rare' })
+    expect(asked).toContain('RD/KP16-JP025')
+    expect(sr).toHaveAttribute('aria-pressed', 'false')
+    expect(scr).toHaveAttribute('aria-pressed', 'false')
+    expect(shutter()).toBeDisabled()
+
+    await user.click(scr)
+    await waitFor(() => expect(shutter()).toBeEnabled())
+    await user.click(shutter())
+    await waitFor(async () => expect(await uploads()).toHaveLength(1))
+    const [shot] = await uploads()
+    expect(shot.label).toMatchObject({ game: 'rush', cardId: RUSH_CARD, printingId: 9201 })
+  })
+
+  it('offers KP16- for kp1, without RD/', async () => {
+    const user = userEvent.setup()
+    renderScreen(rushStore(), undefined, { game: 'rush' })
+    await user.type(numberBox(), 'kp1')
+    expect(await screen.findByRole('button', { name: 'KP16-' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'KP17-' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /RD\// })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'KP16-' }))
+    expect(numberBox()).toHaveValue('KP16-')
+  })
+
+  it('a Yu-Gi-Oh! code lists nothing on Rush', async () => {
+    const user = userEvent.setup()
+    asked.length = 0
+    renderScreen(rushStore(), undefined, { game: 'rush' })
+    await user.type(numberBox(), 'LOB-EN001')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(asked).toEqual([])
+    expect(screen.queryByRole('button', { name: 'Super Rare' })).not.toBeInTheDocument()
+  })
+
+  it('reads the code in the guide box, not with the whole-frame reader', async () => {
+    const factory = vi.fn<EngineFactory>(() => fakeEngine())
+    const snap = holding(() => 'RD/KP16-JP025')
+    renderScreen(rushStore(), undefined, { engineFactory: factory, game: 'rush', snap })
+    await waitFor(() => expect(numberBox()).toHaveValue('RD/KP16-JP025'))
+    expect(factory).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: 'Super Rare' })).toBeInTheDocument()
+  })
+
+  it("shows Rush's what to shoot", async () => {
+    renderScreen(rushStore(), undefined, { game: 'rush' })
+    for (const line of RUSH_WHAT_TO_SHOOT) expect(screen.getByText(line)).toBeInTheDocument()
+    expect(screen.queryByText(WHAT_TO_SHOOT[0])).not.toBeInTheDocument()
+  })
+
+  it('the guide box hint names a Rush code', () => {
+    expect(RUSH_SNAP_HINT).toContain('RD/KP16-JP025')
   })
 })

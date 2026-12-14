@@ -194,7 +194,11 @@ export function refreshRushQueue(db: SqlDb, now: Date): number {
         if (r.d) released.set(r.set_name, r.d)
       // set -> owned, and its newest release date (a prefix may span several set names)
       const sets = new Map<string, { owned: boolean; d: string | null }>()
-      for (const r of codes.all(language) as { set_code: string; set_name: string; owned: number }[]) {
+      for (const r of codes.all(language) as {
+        set_code: string
+        set_name: string
+        owned: number
+      }[]) {
         const set = rushSetOf(r.set_code)
         if (!set) continue
         const prev = sets.get(set) ?? { owned: false, d: null }

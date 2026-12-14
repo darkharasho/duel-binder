@@ -282,6 +282,7 @@ describe('TCGplayer catalog', () => {
       pageRevisions: async () => new Map(),
       filePageIds: async () => new Map(),
       imageUrlsByPageId: async () => new Map(),
+      rushSetDates: async () => new Map(),
       listSetListTitles: async () => [],
       fetchPages: async () => new Map(),
       listPageImages,

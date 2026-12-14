@@ -99,6 +99,7 @@ function fakeYugipedia(): { client: YugipediaClient; calls: string[] } {
       filePageIds: async () => new Map(),
       pageRevisions: async () => new Map(),
       imageUrlsByPageId: async () => new Map(),
+      rushSetDates: async () => new Map(),
       listSetListTitles: async () => {
         calls.push('listSetListTitles')
         return [LB]

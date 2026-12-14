@@ -48,6 +48,7 @@ function fake(pages: Record<string, string>): Fake {
     pageRevisions: async () => new Map(),
     filePageIds: async () => new Map(),
     imageUrlsByPageId: async () => new Map(),
+    rushSetDates: async () => new Map(),
     listSetListTitles: async () => {
       if (f.failListing) throw new YugipediaError('boom')
       return f.lists

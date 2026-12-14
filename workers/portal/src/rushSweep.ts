@@ -166,13 +166,14 @@ export function rushSetPrices(
 }
 
 /**
- * Lists every Japanese Rush set, at most once a UTC day. As with One Piece, `owned` marks a set with a
- * live collection entry; `released` is its newest Japanese release date (the catalog's, from Yugipedia),
- * so never-swept sets go newest first. swept_at is never touched.
+ * Lists every Japanese Rush set, at most once a UTC hour, so a set someone has just added goes to the
+ * head of the queue the same day. As with One Piece, `owned` marks a set with a live collection entry;
+ * `released` is its newest Japanese release date (the catalog's, from Yugipedia), so never-swept sets
+ * go newest first. swept_at is never touched.
  */
 export function refreshRushQueue(db: SqlDb, now: Date): number {
-  const today = utcDay(now)
-  if (getMeta(db, LISTED_META) === today) return 0
+  const hour = now.toISOString().slice(0, 13)
+  if (getMeta(db, LISTED_META) === hour) return 0
   const codes = db.prepare(
     `SELECT p.set_code, p.set_name,
        EXISTS (SELECT 1 FROM collection_entries e WHERE e.printing_id = p.id AND e.deleted_at IS NULL) AS owned
@@ -213,7 +214,7 @@ export function refreshRushQueue(db: SqlDb, now: Date): number {
         n++
       }
     }
-    setMeta(db, LISTED_META, today)
+    setMeta(db, LISTED_META, hour)
   })()
   return n
 }
@@ -340,4 +341,66 @@ export async function runRushSweep(
   setMeta(db, DAY_META, `${today}:${limited ? dailyCalls : day.calls + spent}:${day.sets + swept}`)
   setMeta(db, 'sweep_calls_day', `${today}:${used + spent}`)
   return { swept, calls: spent }
+}
+
+/** Sets one forced sweep may name. */
+export const RUSH_FORCE_MAX_SETS = 6
+
+export type RushForceResult =
+  { set: string; priced: number; calls: number } | { set: string; error: string }
+
+/**
+ * Sweeps the named sets now (POST /admin/sweep/rush), past the daily set and call caps, for a set
+ * someone wants priced today. It still stands down when the eBay quota is unknown or near the
+ * reserve, and its calls count on the shared day and Rush's own, so the regular sweeps spend less.
+ */
+export async function forceRushSweep(
+  db: SqlDb,
+  client: SweepClient,
+  sets: string[],
+  now: Date
+): Promise<RushForceResult[]> {
+  const language = RUSH_SWEEP_LANGUAGES[0]
+  const hasPrintings = db.prepare(`${RUSH_PRINTINGS_SQL} LIMIT 1`)
+  const known = sets.filter((set) => hasPrintings.get(`RD/${set}-%`) !== undefined)
+  const { remaining } = known.length > 0 ? await client.quota() : { remaining: null }
+  const quotaOk = remaining !== null && remaining > SWEEP_RESERVE + known.length * RUSH_SET_CALLS
+  const today = utcDay(now)
+  const day = readSweepDay(db, DAY_META, today)
+  const used = readCalls(db, today)
+
+  const out: RushForceResult[] = []
+  let spent = 0
+  let swept = 0
+  let limited = false
+  for (const set of sets) {
+    if (!known.includes(set)) out.push({ set, error: 'no Japanese Rush printings' })
+    else if (!quotaOk) out.push({ set, error: 'eBay quota too low' })
+    else if (limited) out.push({ set, error: 'rate limited' })
+    else {
+      db.prepare('INSERT OR IGNORE INTO price_sweeps (key, language) VALUES (?, ?)').run(
+        `${RUSH_KEY_PREFIX}${set}`,
+        language
+      )
+      try {
+        const result = await client.rushListings(set, language)
+        const calls = result.calls ?? 1
+        spent += calls
+        const { priced } = assignRushSweep(db, set, language, result, now)
+        swept++
+        out.push({ set, priced, calls })
+      } catch (e) {
+        spent += RUSH_SET_CALLS
+        if (e instanceof SweepRateLimited) {
+          limited = true
+          out.push({ set, error: 'rate limited' })
+        } else out.push({ set, error: e instanceof Error ? e.message : 'failed' })
+      }
+    }
+  }
+  if (spent > 0) {
+    setMeta(db, DAY_META, `${today}:${day.calls + spent}:${day.sets + swept}`)
+    setMeta(db, 'sweep_calls_day', `${today}:${used + spent}`)
+  }
+  return out
 }

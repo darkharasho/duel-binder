@@ -160,7 +160,7 @@ describe('Discord sign-in and sessions', () => {
       username: 'kaiba',
       displayName: 'Seto',
       avatarUrl: 'https://cdn.discordapp.com/avatars/111/abc.png',
-      games: ['ygo', 'pkm', 'op', 'mtg'],
+      games: ['ygo', 'pkm', 'op', 'mtg', 'rush'],
       usernameChosen: false,
       linkHint: 'apple'
     })
@@ -202,7 +202,7 @@ describe('Discord sign-in and sessions', () => {
       username: 'kaiba',
       displayName: 'Seto K',
       avatarUrl: null,
-      games: ['ygo', 'pkm', 'op', 'mtg'],
+      games: ['ygo', 'pkm', 'op', 'mtg', 'rush'],
       usernameChosen: false,
       linkHint: 'apple'
     })

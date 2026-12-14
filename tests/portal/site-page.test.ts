@@ -112,7 +112,7 @@ describe('renderPage', () => {
     expect(html).toContain('<meta charset="utf-8">')
     expect(html).toContain('<h1>Every card you own, in one digital binder.</h1>')
     expect(html).toContain(
-      'Scan your <span class="nowrap">Yu-Gi-Oh!</span>, Pokémon, Magic and One Piece cards with a camera, or add them by hand.'
+      'Scan your <span class="nowrap">Yu-Gi-Oh!</span>, Rush Duel, Pokémon, Magic and One Piece cards with a camera, or add them by hand.'
     )
   })
 
@@ -164,9 +164,9 @@ describe('renderPage', () => {
     expect(html).toContain('<a href="/terms">Terms</a>')
   })
 
-  it('has the four games, the scanner and the feature rows', () => {
+  it('has the five games, the scanner and the feature rows', () => {
     const html = page()
-    for (const g of ['Yu-Gi-Oh!', 'Pokémon', 'Magic: The Gathering', 'One Piece'])
+    for (const g of ['Yu-Gi-Oh!', 'Rush Duel', 'Pokémon', 'Magic: The Gathering', 'One Piece'])
       expect(html).toContain(`<h3>${g}</h3>`)
     expect(html).toContain('id="games"')
     expect(html).toContain('id="scan"')

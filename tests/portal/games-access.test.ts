@@ -13,6 +13,7 @@ import { withGameAccess, withOwnerOnlyPokemon } from '../fixtures/ownerOnlyGame'
 withOwnerOnlyPokemon()
 withGameAccess('mtg', 'testers')
 withGameAccess('op', 'testers')
+withGameAccess('rush', 'testers')
 
 const BASE = 'https://portal.test'
 const NOW = new Date('2026-10-24T12:00:00.000Z')

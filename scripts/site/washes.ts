@@ -38,7 +38,8 @@ const CARDS: { game: GameId; name: string; imageId: number; frameType?: string }
   { game: 'mtg', name: 'Shivan Dragon', imageId: 279332584578 },
   { game: 'op', name: 'Monkey.D.Luffy', imageId: 552503209712 },
   { game: 'op', name: 'Portgas.D.Ace', imageId: 553840774705 },
-  { game: 'op', name: 'Boa Hancock', imageId: 554606597501 }
+  { game: 'op', name: 'Boa Hancock', imageId: 554606597501 },
+  { game: 'rush', name: 'Sevens Road Magician', imageId: 137439786045 }
 ]
 
 const dir = mkdtempSync(join(tmpdir(), 'site-washes-'))

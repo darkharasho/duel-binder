@@ -11,6 +11,7 @@ import { withGameAccess } from '../fixtures/ownerOnlyGame'
 
 withGameAccess('mtg', 'testers')
 withGameAccess('op', 'testers')
+withGameAccess('rush', 'testers')
 
 const seto = { id: 1, username: 'seto', displayName: 'Seto', avatarUrl: null }
 const status = (admin: boolean): AccountStatus => ({

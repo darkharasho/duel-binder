@@ -70,7 +70,7 @@ export const TURNED_WASH = 'Black Luster Soldier'
 
 /** Three cards fanned out beside each game, and the wash the page takes while it's in view. */
 export const FANS: Record<
-  'ygo' | 'pkm' | 'mtg' | 'op',
+  'ygo' | 'pkm' | 'mtg' | 'op' | 'rush',
   { wash: string; codes: string; ids: string[] }
 > = {
   ygo: {
@@ -92,6 +92,11 @@ export const FANS: Record<
     wash: 'Monkey.D.Luffy',
     codes: 'OP01-024  OP02-013  ST01-001',
     ids: ['553840774705', '552503209712', '554606597501']
+  },
+  rush: {
+    wash: 'Sevens Road Magician',
+    codes: 'RD/KP01-JP023  RD/KP01-JP000  RD/KP02-JP000',
+    ids: ['137439786045', '137439794430', '137439805755']
   }
 }
 

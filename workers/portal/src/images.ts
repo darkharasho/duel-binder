@@ -926,13 +926,19 @@ async function fetchAndStore(
 
 export type WarmResult = 'stored' | 'cached' | 'missing' | 'failed'
 
+/** The /img paths the job may warm: set art, and grid-sized card art. */
+const WARM_PATH_RE = /^(?:set\/[^/]+|small\/\d+)$/
+
 /**
- * Admin only (the nightly job): makes sure one set image is in R2, fetching it from upstream if
- * it isn't. The job calls this one image at a time, paced, so a source like the Bulbagarden
- * Archives sees each new image fetched once, slowly, instead of in bursts from clients' first views.
+ * Admin only (the nightly job): makes sure one set image or one small card image is in R2,
+ * fetching it from upstream if it isn't. The job paces these, so a source like the Bulbagarden
+ * Archives sees each new image fetched once, slowly, instead of in bursts from clients' first
+ * views, and a set's art is already stored when its first viewer opens it. 'missing' means there
+ * is nothing to fetch (no catalog row, no source, or upstream has no image); 'failed' is worth
+ * asking again (upstream busy, or the image too big).
  */
 export async function warmImage(deps: AppDeps, path: string): Promise<WarmResult> {
-  if (!path.startsWith('set/')) return 'missing'
+  if (!WARM_PATH_RE.test(path)) return 'missing'
   const target = resolve(deps, path)
   if (!target) return 'missing'
   const stored = await deps.images.get(target.key).catch(() => null)
@@ -947,7 +953,28 @@ export async function warmImage(deps: AppDeps, path: string): Promise<WarmResult
   const source = await target.source()
   if (!source) return 'missing'
   const got = await fetchAndStore(deps, target, source)
-  return typeof got === 'object' && got !== null ? 'stored' : 'failed'
+  return got === null ? 'missing' : typeof got === 'object' ? 'stored' : 'failed'
+}
+
+/** The most paths one warm-batch call takes, and the most it fetches at once. */
+export const WARM_BATCH_MAX = 25
+export const WARM_BATCH_MAX_CONCURRENCY = 6
+
+/** warmImage for each path, `concurrency` at a time; results in the paths' order. */
+export async function warmImages(
+  deps: AppDeps,
+  paths: string[],
+  concurrency: number
+): Promise<WarmResult[]> {
+  const out: WarmResult[] = new Array(paths.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    for (let i = next++; i < paths.length; i = next++) {
+      out[i] = await warmImage(deps, paths[i]).catch((): WarmResult => 'failed')
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, paths.length) }, worker))
+  return out
 }
 
 // ---- Magic set symbols ------------------------------------------------------------------------

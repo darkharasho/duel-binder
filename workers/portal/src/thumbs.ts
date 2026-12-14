@@ -9,6 +9,8 @@ import { tokenMatches } from './catalogLoad'
  */
 export const PHOTO_PREFIX = 'printing/'
 export const THUMB_PREFIX = 'printing-small/'
+/** Card art prefixes the art mirror lists (scripts/catalog/artMirror.ts). */
+export const CARD_ART_PREFIXES = ['card/small/', 'card/full/']
 /** A small copy is never this big; anything over it is refused. */
 export const MAX_THUMB_BYTES = 200 * 1024
 const LIST_LIMIT = 1000
@@ -61,7 +63,8 @@ export function photoId(key: string): number | null {
 
 /**
  * /api/admin/thumbs/*, for the catalog job, behind the admin token; null for any other path.
- *   GET  list?prefix=printing/|printing-small/&cursor=  a page of stored keys (with `from` for small copies)
+ *   GET  list?prefix=printing/|printing-small/|card/small/|card/full/&cursor=
+ *                                                       a page of stored keys (with `from` for small copies)
  *   GET  photo?key=printing/...                          a stored photo's bytes
  *   PUT  <id>  (x-thumb-from: the photo's key)           stores a small copy, JPEG only
  */
@@ -79,7 +82,7 @@ export async function thumbsRoute(
 
   if (req.method === 'GET' && rest === 'list') {
     const prefix = url.searchParams.get('prefix') ?? ''
-    if (prefix !== PHOTO_PREFIX && prefix !== THUMB_PREFIX)
+    if (prefix !== PHOTO_PREFIX && prefix !== THUMB_PREFIX && !CARD_ART_PREFIXES.includes(prefix))
       return json({ error: 'bad prefix' }, 400)
     const page = await bucket.list({
       prefix,

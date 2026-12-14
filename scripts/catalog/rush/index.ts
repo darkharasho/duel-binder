@@ -37,7 +37,12 @@ export interface RushStepOpts {
   log: (l: string) => void
   client: Pick<
     YugipediaClient,
-    'listCategoryPages' | 'fetchPages' | 'listPageImages' | 'filePageIds' | 'pageRevisions'
+    | 'listCategoryPages'
+    | 'fetchPages'
+    | 'listPageImages'
+    | 'filePageIds'
+    | 'pageRevisions'
+    | 'rushSetDates'
   >
   now?: () => Date
 }
@@ -188,6 +193,27 @@ export async function runRushStep(
     const departed = gone.filter((r) => !inCategory.has(r.page_id))
     for (const r of departed) changedIds.add(r.card_id)
     const report = writeRush(work, rows, changedIds, { nowIso: date.toISOString() })
+
+    // Release dates, for "newest first" (the price sweep, the Sets list). One query a night; a
+    // failure keeps yesterday's dates.
+    try {
+      const dates = await o.client.rushSetDates()
+      const setDate = work.prepare(
+        "UPDATE sets SET tcg_date = ? WHERE game = 'rush' AND language = 'ja' AND set_name = ? AND tcg_date IS NOT ?"
+      )
+      const names = work
+        .prepare("SELECT set_name FROM sets WHERE game = 'rush' AND language = 'ja'")
+        .pluck()
+        .all() as string[]
+      work.transaction(() => {
+        for (const name of names) {
+          const d = dates.get(name) ?? null
+          if (d !== null) setDate.run(d, name, d)
+        }
+      })()
+    } catch (e) {
+      problems.push(`Rush set release dates not read: ${e instanceof Error ? e.message : String(e)}`)
+    }
 
     // The rows are committed by now: a failure from here on is a problem, not a skipped night.
     try {

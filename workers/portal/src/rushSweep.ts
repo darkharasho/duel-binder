@@ -167,30 +167,45 @@ export function rushSetPrices(
 
 /**
  * Lists every Japanese Rush set, at most once a UTC day. As with One Piece, `owned` marks a set with a
- * live collection entry; swept_at is never touched.
+ * live collection entry; `released` is its newest Japanese release date (the catalog's, from Yugipedia),
+ * so never-swept sets go newest first. swept_at is never touched.
  */
 export function refreshRushQueue(db: SqlDb, now: Date): number {
   const today = utcDay(now)
   if (getMeta(db, LISTED_META) === today) return 0
   const codes = db.prepare(
-    `SELECT p.set_code,
+    `SELECT p.set_code, p.set_name,
        EXISTS (SELECT 1 FROM collection_entries e WHERE e.printing_id = p.id AND e.deleted_at IS NULL) AS owned
      FROM card_printings p WHERE p.language = ? AND +p.game = 'rush' AND p.contributed = 0`
   )
+  const dates = db.prepare(
+    "SELECT set_name, MAX(tcg_date) AS d FROM sets WHERE language = ? AND game = 'rush' GROUP BY set_name"
+  )
   const upsert = db.prepare(
-    `INSERT INTO price_sweeps (key, language, owned) VALUES (?, ?, ?)
-     ON CONFLICT(key, language) DO UPDATE SET owned = excluded.owned WHERE price_sweeps.owned IS NOT excluded.owned`
+    `INSERT INTO price_sweeps (key, language, owned, released) VALUES (?, ?, ?, ?)
+     ON CONFLICT(key, language) DO UPDATE SET owned = excluded.owned, released = excluded.released
+     WHERE price_sweeps.owned IS NOT excluded.owned OR price_sweeps.released IS NOT excluded.released`
   )
   let n = 0
   db.transaction(() => {
     for (const language of RUSH_SWEEP_LANGUAGES) {
-      const sets = new Map<string, boolean>()
-      for (const r of codes.all(language) as { set_code: string; owned: number }[]) {
+      const released = new Map<string, string>()
+      for (const r of dates.all(language) as { set_name: string; d: string | null }[])
+        if (r.d) released.set(r.set_name, r.d)
+      // set -> owned, and its newest release date (a prefix may span several set names)
+      const sets = new Map<string, { owned: boolean; d: string | null }>()
+      for (const r of codes.all(language) as { set_code: string; set_name: string; owned: number }[]) {
         const set = rushSetOf(r.set_code)
-        if (set) sets.set(set, (sets.get(set) ?? false) || r.owned === 1)
+        if (!set) continue
+        const prev = sets.get(set) ?? { owned: false, d: null }
+        const d = released.get(r.set_name) ?? null
+        sets.set(set, {
+          owned: prev.owned || r.owned === 1,
+          d: d !== null && (prev.d === null || d > prev.d) ? d : prev.d
+        })
       }
-      for (const [set, owned] of sets) {
-        upsert.run(`${RUSH_KEY_PREFIX}${set}`, language, owned ? 1 : 0)
+      for (const [set, { owned, d }] of sets) {
+        upsert.run(`${RUSH_KEY_PREFIX}${set}`, language, owned ? 1 : 0, d)
         n++
       }
     }
@@ -281,7 +296,7 @@ export async function runRushSweep(
     .prepare(
       `SELECT key, language FROM price_sweeps
        WHERE key LIKE '${RUSH_KEY_PREFIX}%' AND (swept_at IS NULL OR swept_at < ?)
-       ORDER BY owned DESC, swept_at, key LIMIT ?`
+       ORDER BY owned DESC, swept_at, released DESC, key LIMIT ?`
     )
     .all(dueBefore, limit) as { key: string; language: string }[]
   if (batch.length === 0) return stopped

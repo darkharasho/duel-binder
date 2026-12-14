@@ -372,3 +372,44 @@ describe('pageRevisions', () => {
     ])
   })
 })
+
+describe('rushSetDates', () => {
+  it('reads each Rush set\'s Japanese release date, follows the offset, and leaves out sets with none', async () => {
+    const { client, calls } = setup((_c, n) =>
+      n === 0
+        ? res({
+            'query-continue-offset': 500,
+            query: {
+              results: {
+                '5th Anniversary Pack': {
+                  printouts: { 'Japanese release date': [{ timestamp: '1744416000', raw: '1/2025/4/12' }] }
+                },
+                '5th Promotion Pack': { printouts: { 'Japanese release date': [] } }
+              }
+            }
+          })
+        : res({
+            query: {
+              results: {
+                "Advance Pack: Devil's Ceremony": {
+                  printouts: { 'Japanese release date': [{ raw: '1/2025/11/8' }] }
+                }
+              }
+            }
+          })
+    )
+    const out = await client.rushSetDates()
+    expect([...out]).toEqual([
+      ['5th Anniversary Pack', '2025-04-12'],
+      ["Advance Pack: Devil's Ceremony", '2025-11-08']
+    ])
+    expect(calls[0].url.searchParams.get('action')).toBe('ask')
+    expect(calls[0].url.searchParams.get('query')).toContain('[[Medium::Yu-Gi-Oh! Rush Duel]]')
+    expect(calls[1].url.searchParams.get('query')).toContain('offset=500')
+  })
+
+  it('takes an empty result list as no dates', async () => {
+    const { client } = setup(() => res({ query: { results: [] } }))
+    expect((await client.rushSetDates()).size).toBe(0)
+  })
+})

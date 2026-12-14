@@ -280,12 +280,10 @@ describe('the Rush sweep', () => {
       swept
     )
   }
-  function rushSet(set: string, swept: string | null = null): void {
-    db.prepare('INSERT INTO price_sweeps (key, language, swept_at, owned) VALUES (?, ?, ?, 0)').run(
-      `rush:${set}`,
-      'ja',
-      swept
-    )
+  function rushSet(set: string, swept: string | null = null, released: string | null = null): void {
+    db.prepare(
+      'INSERT INTO price_sweeps (key, language, swept_at, owned, released) VALUES (?, ?, ?, 0, ?)'
+    ).run(`rush:${set}`, 'ja', swept, released)
   }
   /** Sets swept yesterday: the queue is spread over days, and these let two run in a day. */
   function padQueue(): void {
@@ -368,6 +366,22 @@ describe('the Rush sweep', () => {
       ).toEqual([
         { key: 'rush:KP01', owned: 0 },
         { key: 'rush:SD01', owned: 1 }
+      ])
+    })
+
+    it("records each set's newest release date, and none for a set without one", () => {
+      db.prepare(
+        "INSERT INTO sets (game, language, set_name, set_code, tcg_date) VALUES ('rush', 'ja', 'Kaiser Pack', 'KP01', '2020-04-04')"
+      ).run()
+      db.prepare(
+        "INSERT INTO sets (game, language, set_name, set_code, tcg_date) VALUES ('ygo', 'ja', 'Starter Deck', 'SD01', '2030-01-01')"
+      ).run()
+      refreshRushQueue(db, NOW)
+      expect(
+        db.prepare(`SELECT key, released FROM price_sweeps WHERE key LIKE 'rush:%' ORDER BY key`).all()
+      ).toEqual([
+        { key: 'rush:KP01', released: '2020-04-04' },
+        { key: 'rush:SD01', released: null }
       ])
     })
 
@@ -497,6 +511,17 @@ describe('the Rush sweep', () => {
       for (let i = 0; i < 6; i++) rushSet(`Y${i}`, ago(1))
       await runRushSweep(db, client, NOW, RUSH_SET_CALLS, 0, 0)
       expect(rushListings.mock.calls[0]).toEqual(['SD01', 'ja'])
+    })
+
+    it('sweeps the newest never-swept set first, and an undated one last', async () => {
+      const { client, rushListings } = fakeClient(4000, async () => ({ items: [], calls: 1 }))
+      for (let i = 0; i < 6; i++) rushSet(`Y${i}`, ago(1))
+      db.prepare("DELETE FROM card_printings WHERE game = 'rush'").run()
+      rushSet('AAA1', null, null)
+      rushSet('AP01', null, '2025-11-08')
+      rushSet('5TH1', null, '2025-04-12')
+      await runRushSweep(db, client, NOW, RUSH_SET_CALLS, 0, 0)
+      expect(rushListings.mock.calls[0]).toEqual(['AP01', 'ja'])
     })
 
     it('waits while any Yu-Gi-Oh! prefix is due', async () => {

@@ -51,6 +51,11 @@ export interface YugipediaClient {
    * API refuses to make thumbnails for anyone but its own pages. Chunks of 50.
    */
   imageUrlsByPageId(pageIds: number[]): Promise<Map<number, string>>
+  /**
+   * Every Rush Duel set's Japanese release date, by set page title (`YYYY-MM-DD`), from Yugipedia's
+   * set infoboxes (Semantic MediaWiki). Sets with no date are absent. Pages of 500.
+   */
+  rushSetDates(): Promise<Map<string, string>>
 }
 
 interface FromTo {
@@ -70,13 +75,20 @@ interface ApiPage {
   images?: { title: string }[]
 }
 
+interface AskResult {
+  printouts?: { 'Japanese release date'?: { raw?: string }[] }
+}
+
 interface ApiBody {
   error?: { code?: string }
+  'query-continue-offset'?: number
   continue?: { apcontinue?: string; cmcontinue?: string; imcontinue?: string; continue?: string }
   query?: {
     allpages?: { title: string }[]
     categorymembers?: { pageid: number; title: string }[]
     pages?: ApiPage[]
+    /** action=ask: title -> result (an object keyed by title). */
+    results?: Record<string, AskResult> | []
     normalized?: FromTo[]
     redirects?: FromTo[]
   }
@@ -311,6 +323,27 @@ export function createYugipediaClient(opts: {
         }
       }
       return out
+    },
+
+    async rushSetDates() {
+      const out = new Map<string, string>()
+      let offset = 0
+      for (;;) {
+        const body = await request({
+          action: 'ask',
+          query: `[[Medium::Yu-Gi-Oh! Rush Duel]][[Category:All sets]]|?Japanese release date|limit=500|offset=${offset}`
+        })
+        for (const [title, r] of Object.entries(body.query?.results ?? {})) {
+          // SMW's raw date: "1/2025/4/12" (calendar model / year / month / day).
+          const m = /^\d+\/(\d{4})\/(\d{1,2})\/(\d{1,2})/.exec(
+            r.printouts?.['Japanese release date']?.[0]?.raw ?? ''
+          )
+          if (m) out.set(title, `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`)
+        }
+        const next = body['query-continue-offset']
+        if (typeof next !== 'number' || next <= offset) return out
+        offset = next
+      }
     },
 
     async imageUrlsByPageId(pageIds) {

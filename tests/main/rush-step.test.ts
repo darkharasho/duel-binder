@@ -35,11 +35,19 @@ function wiki() {
     ]),
     galleries: new Map<string, string[]>([[`Card Gallery:${SEVENS.title}`, FILES]]),
     fail: null as Error | null,
+    /** Set name -> Japanese release date, as Yugipedia's set pages give them. */
+    setDates: new Map<string, string>(),
+    datesFail: null as Error | null,
     fileIds: new Map<string, number>(),
     calls: [] as string[],
     fetched: [] as string[][]
   }
   const client: RushStepOpts['client'] = {
+    async rushSetDates() {
+      state.calls.push('rushSetDates')
+      if (state.datesFail) throw state.datesFail
+      return state.setDates
+    },
     async listCategoryPages() {
       state.calls.push('listCategoryPages')
       if (state.fail) throw state.fail
@@ -160,7 +168,7 @@ describe('runRushStep', () => {
     const out = await run(client)
     expect(out.error).toBeNull()
     expect(out.report!.cards).toBe(0)
-    expect(state.calls).toEqual(['listCategoryPages', 'pageRevisions'])
+    expect(state.calls).toEqual(['listCategoryPages', 'pageRevisions', 'rushSetDates'])
     expect(work.prepare('SELECT * FROM card_printings ORDER BY id').all()).toEqual(before)
   })
 
@@ -320,5 +328,41 @@ describe('runRushStep', () => {
     writeFileSync(join(dir, 'rush-src.sqlite'), 'garbage '.repeat(64))
     const out = await run(client)
     expect(out.error).toMatch(/not a database/i)
+  })
+
+  test('fills each Rush set\'s release date from Yugipedia; a set with none keeps no date', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    const names = work
+      .prepare("SELECT set_name FROM sets WHERE game = 'rush' ORDER BY set_name")
+      .pluck()
+      .all() as string[]
+    expect(names.length).toBeGreaterThan(1)
+    state.setDates = new Map([[names[0], '2020-04-04']])
+    const out = await run(client)
+    expect(out.problems).toEqual([])
+    const dates = new Map(
+      (
+        work.prepare("SELECT set_name, tcg_date FROM sets WHERE game = 'rush'").all() as {
+          set_name: string
+          tcg_date: string | null
+        }[]
+      ).map((r) => [r.set_name, r.tcg_date])
+    )
+    expect(dates.get(names[0])).toBe('2020-04-04')
+    expect(dates.get(names[1])).toBeNull()
+  })
+
+  test('a failed release-date read is a problem, not a failed night, and keeps the dates it had', async () => {
+    const { client, state } = wiki()
+    await run(client)
+    const name = work.prepare("SELECT set_name FROM sets WHERE game = 'rush' LIMIT 1").pluck().get() as string
+    state.setDates = new Map([[name, '2021-01-01']])
+    await run(client)
+    state.datesFail = new Error('maxlag')
+    const out = await run(client)
+    expect(out.error).toBeNull()
+    expect(out.problems.some((p) => p.includes('release dates'))).toBe(true)
+    expect(work.prepare('SELECT tcg_date FROM sets WHERE set_name = ?').pluck().get(name)).toBe('2021-01-01')
   })
 })

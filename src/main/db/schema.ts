@@ -826,6 +826,29 @@ ${gameRollupTriggers(
 /** The server keeps rollups out, as V24 does. */
 export const SCHEMA_V54_SERVER = RUSH_TABLES
 
+/**
+ * Rush entries saved with another rarity's picture take their printing's own art. Before v0.129.1 a
+ * scan row switched to another rarity of the same card (the version picker, the rarity button) kept
+ * the art it was matched with, so an Over Rush Rare could be saved with its Ultra Rare's scan. A
+ * Rush printing's `set_rarity_code` names its art (`ORR:<file page id>`, image id 2^37 + page id;
+ * see rushPrintingImageId). Only art the card has; OR IGNORE leaves an entry whose move would clash
+ * with the same account's live copy. Moved entries are marked dirty so the fix syncs. Desktop-only.
+ */
+export const SCHEMA_V55 = `
+UPDATE OR IGNORE collection_entries
+SET image_id = (SELECT i.image_id FROM card_printings p JOIN card_images i
+      ON i.image_id = 137438953472 + CAST(substr(p.set_rarity_code, instr(p.set_rarity_code, ':') + 1) AS INTEGER)
+      AND i.card_id = p.card_id
+    WHERE p.id = collection_entries.printing_id),
+  dirty = 1,
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE deleted_at IS NULL AND EXISTS (SELECT 1 FROM card_printings p JOIN card_images i
+      ON i.image_id = 137438953472 + CAST(substr(p.set_rarity_code, instr(p.set_rarity_code, ':') + 1) AS INTEGER)
+      AND i.card_id = p.card_id
+    WHERE p.id = collection_entries.printing_id AND p.game = 'rush' AND p.contributed = 0
+      AND instr(p.set_rarity_code, ':') > 0 AND i.image_id <> collection_entries.image_id);
+`
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, sql: SCHEMA_V1 },
   { version: 2, sql: SCHEMA_V2 },
@@ -880,5 +903,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 51, sql: SCHEMA_V51, server: false },
   { version: 52, sql: SCHEMA_V52, server: false },
   { version: 53, sql: SCHEMA_V53, server: false },
-  { version: 54, sql: SCHEMA_V54, server: SCHEMA_V54_SERVER }
+  { version: 54, sql: SCHEMA_V54, server: SCHEMA_V54_SERVER },
+  { version: 55, sql: SCHEMA_V55, server: false }
 ]

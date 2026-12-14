@@ -120,6 +120,29 @@ describe('Rush Duel filters, facets, details and Japanese-name search', () => {
     ])
   })
 
+  it("a tile shows its printing's own art, the filtered rarity's when filtered (an Over Rush Rare)", () => {
+    const [rr, orr] = rush.printingIds
+    const code = db.prepare('UPDATE card_printings SET set_rarity_code = ? WHERE id = ?')
+    // Neither is the card's main picture (rushId(2001), sort_order 0).
+    db.prepare(
+      "INSERT INTO card_images (image_id, game, card_id, sort_order) VALUES (?, 'rush', ?, 2)"
+    ).run(rushId(2003), rush.cardIds[0])
+    code.run('RR:2002', rr)
+    code.run('ORR:2003', orr)
+    const tile = (f: object): { imageId: number; defaultPrintingId: number | null } =>
+      browseCards(db, { sort: 'name', dir: 'asc', ...f }).cards.find(
+        (c) => c.id === rush.cardIds[0]
+      )!
+    expect(tile({ rushRarities: ['Over Rush Rare'] })).toMatchObject({
+      defaultPrintingId: orr,
+      imageId: rushId(2003)
+    })
+    expect(tile({})).toMatchObject({ defaultPrintingId: rr, imageId: rushId(2002) })
+    // Art the card doesn't have (a stale code) leaves the main picture.
+    code.run('RR:9999', rr)
+    expect(tile({})).toMatchObject({ imageId: rushId(2001) })
+  })
+
   it('narrows by level, ATK and DEF ranges', () => {
     expect(both({ atkMin: 3000 })).toEqual(['Twin Giant'])
     expect(both({ atkMin: 2000, atkMax: 2500 })).toEqual(['Sevens Road Magician'])

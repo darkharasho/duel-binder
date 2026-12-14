@@ -25,7 +25,7 @@ describe('migration V54 (rush_cards and rush_images)', () => {
     expect(names(old, 'table')).not.toContain('rush_cards')
     migrate(old)
 
-    expect(old.pragma('user_version', { simple: true })).toBe(54)
+    expect(old.pragma('user_version', { simple: true })).toBe(55)
     expect(names(old, 'table')).toEqual(expect.arrayContaining(['rush_cards', 'rush_images']))
     expect(old.prepare('SELECT pkey FROM card_printings ORDER BY id').all()).toEqual(before)
 

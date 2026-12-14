@@ -195,6 +195,32 @@ describe('useScanSession', () => {
     })
   })
 
+  it('setPrinting to a same-card printing with art of its own takes that art (a Rush Over Rush Rare)', () => {
+    const { result } = setup(undefined, 'rush')
+    const ur = { ...opt(101, 'Ultra Rare'), imageIds: [10] }
+    const orr = { ...opt(102, 'Over Rush Rare'), imageIds: [11] }
+    act(() => result.current.add(draft({ game: 'rush', rarity: 'Ultra Rare', options: [ur, orr] })))
+    act(() => result.current.setPrinting(result.current.rows[0].key, 102))
+    expect(result.current.rows[0]).toMatchObject({ printingId: 102, imageId: 11 })
+    act(() => result.current.setPrinting(result.current.rows[0].key, 101))
+    expect(result.current.rows[0]).toMatchObject({ printingId: 101, imageId: 10 })
+  })
+
+  it("setPrinting keeps the row's artwork when the printing shows it (a Yu-Gi-Oh! alternate art)", () => {
+    const { result } = setup()
+    const shared = (id: number, rarity: string): ScanPrinting => ({
+      ...opt(id, rarity),
+      imageIds: [10, 12]
+    })
+    act(() =>
+      result.current.add(
+        draft({ imageId: 12, options: [shared(101, 'Common'), shared(102, 'Rare')] })
+      )
+    )
+    act(() => result.current.setPrinting(result.current.rows[0].key, 102))
+    expect(result.current.rows[0]).toMatchObject({ printingId: 102, imageId: 12 })
+  })
+
   it('setQuantity below 1 removes the row', () => {
     const { result } = setup()
     act(() => result.current.add(draft()))

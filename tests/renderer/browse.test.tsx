@@ -211,6 +211,24 @@ describe('Browse version tiles', () => {
   })
 })
 
+describe('Browse tile art', () => {
+  it("shows the photo of the printing it opens on, unfiltered too (a Starlight Rare's)", async () => {
+    setup([
+      card(1, 'Dark Magician', { defaultPrintingId: 10 }),
+      card(2, 'Kuriboh', { focusPrintingId: 21, focusLabel: 'DP EN001', defaultPrintingId: 21 })
+    ])
+    const [dm, kuriboh] = await screen.findAllByRole('button', { name: /^(Dark Magician|Kuriboh)/ })
+    expect(within(dm).getByTestId('printing-scan')).toHaveAttribute(
+      'src',
+      'ygo-img://printing-small/10'
+    )
+    expect(within(kuriboh).getByTestId('printing-scan')).toHaveAttribute(
+      'src',
+      'ygo-img://printing-small/21'
+    )
+  })
+})
+
 describe('BrowseCardPanel steppers', () => {
   it('counts a click before the server answers', async () => {
     const server = lobServer()

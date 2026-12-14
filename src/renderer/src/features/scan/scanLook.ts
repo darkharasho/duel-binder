@@ -5,13 +5,13 @@ import type { ScanRow } from './session'
 export const GLASS = 'border border-white/[0.13] bg-white/[0.07] backdrop-blur-xl'
 
 /**
- * A Pokémon card whose version the scanner couldn't tell, or a Rush Duel card whose printing or
- * rarity it couldn't: its printing is only a placeholder (the cheapest), so it has no price of its
- * own, names no rarity, and waits for its version to be picked.
+ * A Pokémon card whose version the scanner couldn't tell, or a Rush Duel card whose printing it
+ * couldn't: its printing is only a placeholder (the cheapest), so it has no price of its own, names
+ * no rarity, and waits for its version to be picked. A Rush card whose rarity alone is unsure is
+ * not one: like Yu-Gi-Oh!, it is its code's most common rarity, to check (the rarity toggle).
  */
 export const versionToPick = (d: Pick<ScanDraft, 'game' | 'flag'>): boolean =>
-  (d.game === 'pkm' && d.flag === 'pick-printing') ||
-  (d.game === 'rush' && (d.flag === 'pick-printing' || d.flag === 'check-rarity'))
+  (d.game === 'pkm' || d.game === 'rush') && d.flag === 'pick-printing'
 
 /** The row's printing, or null while it has none (none matched, or a version still to pick). */
 export const printingOf = (row: Pick<ScanDraft, 'game' | 'flag' | 'printingId'>): number | null =>

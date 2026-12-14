@@ -32,15 +32,17 @@ const rush = (over: Partial<ScanDraft> = {}): ScanDraft => ({
 })
 
 describe('a Rush row in the scan list', () => {
-  it("a Rush row still to pick has no printing and shows its options' range", () => {
+  it('a Rush row with its rarity to check is priced as its (most common) printing, as Yu-Gi-Oh!', () => {
     const row = rush()
+    expect(versionToPick(row)).toBe(false)
+    expect(printingOf(row)).toBe(101)
+  })
+
+  it("a Rush row whose printing is still to pick has none and shows its options' range", () => {
+    const row = rush({ flag: 'pick-printing' })
     expect(versionToPick(row)).toBe(true)
     expect(printingOf(row)).toBeNull()
     expect(priceRange(row)).toEqual({ low: 3, high: 40 })
-  })
-
-  it('a Rush row whose printing is still to pick is a version to pick too', () => {
-    expect(versionToPick(rush({ flag: 'pick-printing' }))).toBe(true)
   })
 
   it('a settled Rush row is priced as its printing', () => {

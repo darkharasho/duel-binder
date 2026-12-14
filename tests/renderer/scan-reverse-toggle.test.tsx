@@ -78,7 +78,7 @@ describe('the Pokémon RH toggle', () => {
 
   it('stays hidden for other games', () => {
     const { container } = render(
-      <FoilToggle row={{ ...row(1), game: undefined }} onPick={vi.fn()} />
+      <FoilToggle row={{ ...row(1), game: 'op' }} onPick={vi.fn()} />
     )
     expect(container).toBeEmptyDOMElement()
   })

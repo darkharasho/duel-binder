@@ -9,7 +9,7 @@ import { ART_FAR_DISTANCE } from '@shared/scan/thresholds'
 // Card 2 "セブンスロード": RD/KP16-JP026 Rare (121), and RD/KP16-JPS25 Secret Rare (122, own art).
 // Card 3 "ボーンバッファロー": RD/SD0A-JP001 Common (131) and Super Rare, which has no scan of its
 // own and borrows the card's image.
-const NAMES: Record<number, string> = { 1: 'ブルーアイズ', 2: 'セブンスロード', 3: 'ボーンバッファロー' }
+const NAMES: Record<number, string> = { 1: 'ブルーアイズ', 2: 'セブンスロード', 3: 'ボーンバッファロー', 4: 'セレブローズ' }
 const P = (
   printingId: number,
   cardId: number,
@@ -38,7 +38,10 @@ const PRINTINGS: ScanPrinting[] = [
   P(201, 2, 'RD/KP16-JP026', 'Rare', [121], 1),
   P(202, 2, 'RD/KP16-JPS25', 'Secret Rare', [122], 20),
   P(301, 3, 'RD/SD0A-JP001', 'Common', [131], 0.5),
-  P(302, 3, 'RD/SD0A-JP001', 'Super Rare', [131], 3)
+  P(302, 3, 'RD/SD0A-JP001', 'Super Rare', [131], 3),
+  // The Common unpriced and the Super Parallel Rare cheap: the lowest rarity still wins.
+  P(401, 4, 'RD/AP01-JP041', 'Super Parallel Rare', [141], 2),
+  P(402, 4, 'RD/AP01-JP041', 'Common', [141], null)
 ]
 const ofCard = (cardId: number): ScanPrinting[] => PRINTINGS.filter((p) => p.cardId === cardId)
 
@@ -238,8 +241,13 @@ describe('settleRarity (through resolveRushSignals)', () => {
     expect(item.flag).toBe('check-rarity')
   })
 
-  it("drafts an unsettled code as its lowest-priced printing", async () => {
+  it('drafts an unsettled code as its most common rarity, to check', async () => {
     const item = await ORP4()
     expect(item.printingId).toBe(103)
+  })
+
+  it('the most common rarity wins over a cheaper or priced one', async () => {
+    const item = await recognized(raw({ codeTexts: ['RD/AP01-JP041'], art: art([141, 5]) }))
+    expect(item).toMatchObject({ printingId: 402, rarity: 'Common', flag: 'check-rarity' })
   })
 })

@@ -62,7 +62,7 @@ describe('a Rush pull', () => {
       game: 'rush',
       printingId: 1,
       rarity: 'Super Rare',
-      flag: 'check-rarity',
+      flag: 'pick-printing',
       options: [
         printing({ printingId: 1, rarity: 'Super Rare', price: 3 }),
         printing({ printingId: 2, rarity: 'Secret Rare', price: 40 })
@@ -70,13 +70,18 @@ describe('a Rush pull', () => {
     }
   )
 
-  it('a Rush pull whose rarity is still to pick has no price and is never a hit', () => {
+  it('a Rush pull whose printing is still to pick has no price and is never a hit', () => {
     const p = pullOf(rushDraft, 1, 1)
     expect(p).toMatchObject({ price: null, range: { low: 3, high: 40 }, hit: false })
   })
 
-  it('a Rush pull whose rarity is still to pick names no rarity', () => {
+  it('a Rush pull whose printing is still to pick names no rarity', () => {
     expect(pullOf(rushDraft, 1, 1).rarity).toBeNull()
+  })
+
+  it('a Rush pull whose rarity is to check is priced and named as its (most common) printing', () => {
+    const p = pullOf({ ...rushDraft, flag: 'check-rarity' }, 20, 1)
+    expect(p).toMatchObject({ price: 3, rarity: 'Super Rare' })
   })
 })
 

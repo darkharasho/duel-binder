@@ -1,3 +1,4 @@
+import { rushRarityRank } from '@shared/games/rush'
 import { findRushCodes } from '@shared/scan/rushCode'
 import {
   ART_FAR_DISTANCE,
@@ -24,7 +25,8 @@ import { oneDigitApart } from './resolveOnePiece'
  * another card otherwise is unsure. Then the code: the read one, else the card's only code, else
  * the picked set's, else the one whose own art leads every other code's by more than
  * RUSH_SAME_ART, else the user picks the printing. Then the rarity (settleRarity). A row whose
- * printing or rarity is unsettled is a version to pick (scanLook.ts): never priced as known.
+ * printing is unsettled is a version to pick (scanLook.ts): never priced as known. One whose rarity
+ * alone is unsettled is its most common rarity, flagged to check.
  */
 export async function resolveRushSignals(
   raw: RawSignals,
@@ -196,7 +198,8 @@ async function draft(
  * enough to be a match, leads every other rarity's by RUSH_ART_MIN_MARGIN, and their arts are more
  * than RUSH_SAME_ART apart (artDistance). Never by foil or price, and never by the scan settings'
  * rarity (defaultRarity): that one setting is Yu-Gi-Oh!'s, hidden for Rush, so a Rush tester could
- * neither see nor clear it. Otherwise the lowest-priced printing, to be checked.
+ * neither see nor clear it. Otherwise the most common rarity (rushRarityRank; the cheaper of a
+ * tie), to be checked: the rarity toggle switches it.
  */
 export async function settleRarity(
   printings: ScanPrinting[],
@@ -207,7 +210,10 @@ export async function settleRarity(
   const rarities = [...new Set(sorted.map((p) => p.rarity))]
   if (rarities.length === 1) return { printing: sorted[0], certain: true }
   const byArt = await rarityByArt(sorted, raw, ctx)
-  return byArt ? { printing: byArt, certain: true } : { printing: sorted[0], certain: false }
+  if (byArt) return { printing: byArt, certain: true }
+  // A stable sort: among one rarity, the cheapest stays first.
+  const common = [...sorted].sort((a, b) => rushRarityRank(a.rarity) - rushRarityRank(b.rarity))
+  return { printing: common[0], certain: false }
 }
 
 /** The printing whose own art clearly tells it from every other rarity's (see settleRarity). */

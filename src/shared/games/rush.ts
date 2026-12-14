@@ -15,6 +15,26 @@ export const RUSH_RARITIES = [
   'Full Over Rush Rare'
 ] as const
 
+const PARALLEL_OF: Record<string, string> = {
+  'Normal Parallel Rare': 'Common',
+  'Super Parallel Rare': 'Super Rare',
+  'Ultra Parallel Rare': 'Ultra Rare'
+}
+
+/**
+ * A Rush rarity's place in RUSH_RARITIES, low to high. A parallel rare ranks just above its base
+ * ("Super Parallel Rare" over "Super Rare"), as does a version ("Over Rush Rare (Premium Black
+ * Version)"); a rarity it doesn't know ranks last.
+ */
+export function rushRarityRank(rarity: string): number {
+  const tiers: readonly string[] = RUSH_RARITIES
+  const exact = tiers.indexOf(rarity)
+  if (exact !== -1) return exact
+  const base = rarity.replace(/\s*\(.*\)\s*$/, '')
+  const of = tiers.indexOf(PARALLEL_OF[base] ?? base)
+  return of !== -1 ? of + 0.5 : tiers.length
+}
+
 /**
  * Rarity words, as card pages write them, to the abbreviation Yugipedia's gallery puts in a scan's
  * file name (`<Name>-RDKP01-JP-RR.png`). From Module:Data/static/rarity/data: its Rush and parallel

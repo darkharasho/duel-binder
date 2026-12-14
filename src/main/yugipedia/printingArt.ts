@@ -1,4 +1,5 @@
 import type { Language } from '../../shared/languages'
+import { YGO_RARITY_ABBR as RARITY_ABBR } from '../../shared/rarityAbbr'
 
 /** Yugipedia file-name region codes per language, best first (old English sets use NA/EU/AU). */
 const REGIONS: Record<Language, string[]> = {
@@ -17,50 +18,6 @@ const REGIONS: Record<Language, string[]> = {
   'ja-asia': ['JA']
 }
 
-/** Rarity names (as stored) to the abbreviations Yugipedia puts in file names. */
-const RARITY_ABBR: Record<string, string> = {
-  common: 'C',
-  rare: 'R',
-  'super rare': 'SR',
-  'ultra rare': 'UR',
-  'secret rare': 'ScR',
-  'ultimate rare': 'UtR',
-  'ghost rare': 'GR',
-  'gold rare': 'GUR',
-  'gold secret rare': 'GScR',
-  'ghost/gold rare': 'GGR',
-  'premium gold rare': 'PGR',
-  'prismatic secret rare': 'PScR',
-  'grand master rare': 'GMR',
-  'platinum rare': 'PlR',
-  'platinum secret rare': 'PlScR',
-  'starlight rare': 'StR',
-  "collector's rare": 'CR',
-  'quarter century secret rare': 'QCScR',
-  'starfoil rare': 'SFR',
-  'shatterfoil rare': 'SHR',
-  'mosaic rare': 'MSR',
-  'short print': 'SP',
-  'super short print': 'SSP',
-  'parallel rare': 'PR',
-  'ultra parallel rare': 'UPR',
-  'super parallel rare': 'SPR',
-  'normal parallel rare': 'NPR',
-  'secret parallel rare': 'ScPR',
-  'duel terminal normal parallel rare': 'DNPR',
-  'duel terminal rare parallel rare': 'DRPR',
-  'duel terminal super parallel rare': 'DSPR',
-  'duel terminal ultra parallel rare': 'DUPR',
-  'duel terminal secret parallel rare': 'DScPR',
-  '10000 secret rare': '10000ScR',
-  'holographic rare': 'HR',
-  'extra secret rare': 'EScR',
-  'millennium rare': 'MLR',
-  'millennium secret rare': 'MLScR',
-  'millennium ultra rare': 'MLUR',
-  'millennium super rare': 'MLSR',
-  'millennium gold rare': 'MLGR'
-}
 const ABBREVIATIONS = new Set(Object.values(RARITY_ABBR))
 
 /**

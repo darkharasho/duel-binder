@@ -21,7 +21,7 @@ const json = (body: unknown, status: number): Response =>
  * - `collection_entries` and `value_snapshots` don't cascade from `users`, so they go first;
  * - deleting the `users` row cascades to sessions, desktop_codes, friendships,
  *   friend_request_log, friend_blocks, printing_contributions, price_request_log, wishlist_entries,
- *   binders, binder_edits, scan_sessions, favourites, graded_copies, decks, sign_ins, apple_tokens, account_change_log, merge_tickets, the user_reports about them
+ *   binders, binder_edits, scan_sessions, favourites, graded_copies, folders, folder_items, decks, sign_ins, apple_tokens, account_change_log, merge_tickets, the user_reports about them
  *   training_photos and scan_traces (foreign keys are always on in a Durable Object);
  *   deleteAccountRoute deletes the training photos' and traces' R2 objects.
  * The waitlist entries and invites under the account's emails, and the invite it signed up with,

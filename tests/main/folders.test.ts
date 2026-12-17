@@ -149,11 +149,51 @@ describe('folders repo', () => {
   it('tidies shares whose entry is gone, so a re-add starts Unfiled', () => {
     const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
     addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
-    LOCAL.deleteEntry(db, e.id, T2.toISOString())
+    // As a synced removal from another device arrives: a tombstone, at or after the filing.
+    db.prepare('UPDATE collection_entries SET deleted_at = ?, updated_at = ? WHERE id = ?').run(
+      T2.toISOString(),
+      T2.toISOString(),
+      e.id
+    )
     expect(tidyShares(db, T3, LOCAL)).toBe(1)
     expect(tidyShares(db, T3, LOCAL)).toBe(0)
     addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 4 }, T3)
     expect([eff(dad), unfiled(4)]).toEqual([0, 4])
+  })
+
+  it('never tidies on absence: an unseen entry, a removal before the filing, an unseen folder', () => {
+    // A count whose entry hasn't reached this device yet.
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    expect(tidyShares(db, T3, LOCAL)).toBe(0)
+    // Copies removed before the count was written (the count is for copies added since).
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 1 }, T1)
+    db.prepare('UPDATE collection_entries SET deleted_at = ?, updated_at = ? WHERE id = ?').run(
+      T1.toISOString(),
+      T1.toISOString(),
+      e.id
+    )
+    expect(tidyShares(db, T3, LOCAL)).toBe(0)
+    // A count for a folder this device has never held.
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 2 }, T2)
+    db.prepare(
+      `INSERT INTO folder_items (owner_id, folder_uid, pkey, image_id, game, quantity, updated_at)
+       VALUES (0, 'elsewhere', ?, ?, 'ygo', 1, ?)`
+    ).run(p.pkey, p.imageId, T2.toISOString())
+    expect(tidyShares(db, T3, LOCAL)).toBe(0)
+    expect(liveItems()).toBe(2)
+  })
+
+  it('tidies the counts of a folder held here as a tombstone', () => {
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    // As another device's folder removal arrives: the folder's tombstone, not yet its counts'.
+    db.prepare('UPDATE folders SET deleted_at = ?, updated_at = ? WHERE uid = ?').run(
+      T3.toISOString(),
+      T3.toISOString(),
+      dad
+    )
+    expect(tidyShares(db, T3, LOCAL)).toBe(1)
+    expect(liveItems()).toBe(0)
   })
 
   const secondPrinting = (): P =>

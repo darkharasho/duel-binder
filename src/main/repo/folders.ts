@@ -503,23 +503,59 @@ export function moveCopies(
 }
 
 /**
- * Tombstones stored counts whose printing has no live entry (another device removed it) or whose
- * folder is gone, so a later add of the same printing starts Unfiled. Returns how many.
+ * Tombstones stored counts on evidence of removal only, so a later add of the same printing starts
+ * Unfiled: a count whose printing has no live entry here but does have a removed one, removed at or
+ * after the count was written (another device or an old client removed the copies), or a count whose
+ * folder is here as a tombstone. A printing or folder this device hasn't seen yet (an entry still on
+ * its way, a folder the server skipped or another device hasn't pushed) is never evidence. Returns
+ * how many. Owner 0 drops removed entries without a tombstone; its removeEntry tidies counts itself.
  */
 export function tidyShares(db: SqlDb, now = new Date(), scope: Scope = LOCAL): number {
   const ts = now.toISOString()
   return db.transaction(() => {
     const items = db
       .prepare(
-        `SELECT i.folder_uid, i.pkey, i.image_id FROM folder_items i WHERE ${scope.where('i')}`
+        `SELECT i.folder_uid, i.pkey, i.image_id, i.updated_at FROM folder_items i WHERE ${scope.where('i')}`
       )
-      .all() as { folder_uid: string; pkey: string; image_id: number }[]
+      .all() as { folder_uid: string; pkey: string; image_id: number; updated_at: string }[]
     if (items.length === 0) return 0
-    const live = new Set(listFolders(db, scope).map((f) => f.uid))
+    const f = scope.folders
+    const deadFolders = new Set(
+      (
+        db
+          .prepare(
+            `SELECT f.uid FROM folders f WHERE f.${f.ownerCol} = ${f.owner} AND f.game = ${scope.game}
+               AND f.deleted_at IS NOT NULL`
+          )
+          .all() as { uid: string }[]
+      ).map((r) => r.uid)
+    )
     const owned = ownedCounts(db, scope)
+    // When each printing's copies were last removed here (a tombstoned entry), by key.
+    const removed = new Map<string, number>()
+    if (items.some((i) => !owned.has(keyOf(i.pkey, i.image_id)))) {
+      const rows = db
+        .prepare(
+          `SELECT p.pkey AS pkey, e.image_id AS image_id, e.deleted_at AS deleted_at
+           FROM collection_entries e
+           JOIN card_printings p ON p.id = e.printing_id AND +p.game = ${scope.game}
+           WHERE e.${scope.folderItems.ownerCol} = ${scope.folderItems.owner}
+             AND e.game = ${scope.game} AND e.deleted_at IS NOT NULL AND p.pkey IS NOT NULL`
+        )
+        .all() as { pkey: string; image_id: number; deleted_at: string }[]
+      for (const r of rows) {
+        const k = keyOf(r.pkey, r.image_id)
+        const at = Date.parse(r.deleted_at)
+        if (at > (removed.get(k) ?? -Infinity)) removed.set(k, at)
+      }
+    }
     let n = 0
     for (const i of items) {
-      if (live.has(i.folder_uid) && owned.has(keyOf(i.pkey, i.image_id))) continue
+      const k = keyOf(i.pkey, i.image_id)
+      const gone =
+        deadFolders.has(i.folder_uid) ||
+        (!owned.has(k) && (removed.get(k) ?? -Infinity) >= Date.parse(i.updated_at))
+      if (!gone) continue
       setStored(db, scope, i.folder_uid, i.pkey, i.image_id, 0, ts)
       n++
     }

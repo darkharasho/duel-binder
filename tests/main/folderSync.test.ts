@@ -186,6 +186,97 @@ describe('folders sync', () => {
     expect(liveItems(a)).toBe(0)
   })
 
+  it("a count that arrives before its entry isn't tidied away", async () => {
+    const b = await device()
+    await sync(b)
+    // B pulls entries, then A pushes a new entry and its filing, then B pulls folders.
+    const client = await clientFor()
+    const foldersPull = client.foldersPull.bind(client)
+    let raced = false
+    client.foldersPull = async (cursor, game) => {
+      if (!raced) {
+        raced = true
+        addEntry(a, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T2)
+        const dad = saveFolder(a, { game: 'ygo', name: 'Dad' }, T2, LOCAL).uid
+        addToFolder(a, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+        await sync(a)
+      }
+      return foldersPull(cursor, game)
+    }
+    await syncOnce(b, user, client, NOW)
+    expect(raced).toBe(true)
+    expect(liveItems(b)).toBe(1)
+    await sync(a)
+    expect(shares(a)).toEqual(new Map([['Dad', 2]]))
+    await sync(b)
+    expect(shares(b)).toEqual(new Map([['Dad', 2]]))
+  })
+
+  it("a count for a folder the server skipped isn't tidied away elsewhere", async () => {
+    const full = checkFoldersPush(
+      {
+        entries: Array.from({ length: MAX_FOLDERS }, (_, i) => ({
+          uid: `other-${i}`,
+          game: 'ygo',
+          name: `F${i}`,
+          sortOrder: i,
+          createdAt: T1.toISOString(),
+          updatedAt: T1.toISOString(),
+          deletedAt: null
+        }))
+      },
+      NOW()
+    )
+    applyFoldersPush(portal.serverDb, user, full, ['ygo'])
+    addEntry(a, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T2)
+    const dad = saveFolder(a, { game: 'ygo', name: 'Dad' }, T2, LOCAL).uid
+    addToFolder(a, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    await sync(a)
+    const b = await device()
+    await sync(b)
+    expect(listFolders(b, LOCAL).some((f) => f.uid === dad)).toBe(false)
+    expect(liveItems(b)).toBe(1)
+    expect(
+      portal.serverDb
+        .prepare('SELECT COUNT(*) AS n FROM folder_items WHERE user_id = ? AND deleted_at IS NULL')
+        .get(user)
+    ).toEqual({ n: 1 })
+  })
+
+  it('a folder removed elsewhere has its counts tidied', async () => {
+    addEntry(a, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    const dad = saveFolder(a, { game: 'ygo', name: 'Dad' }, T1, LOCAL).uid
+    addToFolder(a, p.pkey, p.imageId, 'ygo', dad, 2, T1, LOCAL)
+    await sync(a)
+    const b = await device()
+    await sync(b)
+    // Only the folder's tombstone reaches the server (as from a device that left its counts).
+    const [gone] = checkFoldersPush(
+      {
+        entries: [
+          {
+            uid: dad,
+            game: 'ygo',
+            name: 'Dad',
+            sortOrder: 0,
+            createdAt: T1.toISOString(),
+            updatedAt: T2.toISOString(),
+            deletedAt: T2.toISOString()
+          }
+        ]
+      },
+      NOW()
+    )
+    applyFoldersPush(portal.serverDb, user, [gone], ['ygo'])
+    await sync(b)
+    expect(liveItems(b)).toBe(0)
+    expect(
+      portal.serverDb
+        .prepare('SELECT COUNT(*) AS n FROM folder_items WHERE user_id = ? AND deleted_at IS NULL')
+        .get(user)
+    ).toEqual({ n: 0 })
+  })
+
   it("an old client's slab push keeps the slab's folder", async () => {
     addEntry(a, { printingId: p.id, imageId: p.imageId, quantity: 1 }, T1)
     const dad = saveFolder(a, { game: 'ygo', name: 'Dad' }, T1, LOCAL).uid

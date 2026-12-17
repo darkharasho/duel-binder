@@ -329,9 +329,9 @@ async function syncGraded(
 
 /**
  * Syncs `owner`'s folders, then their counts, on their own routes: pull both for each game from
- * their own cursors, then push both. Then counts whose card is gone (another device or an old
- * client removed it) or whose folder is gone are tombstoned, so a card bought again starts Unfiled,
- * and pushed in this run. Best effort as syncBinders is: a portal without folders (404) or a
+ * their own cursors, then push both. Then counts whose copies or folder were removed (by
+ * another device or an old client; see tidyShares) are tombstoned, so a card bought again starts
+ * Unfiled, and pushed in this run. Best effort as syncBinders is: a portal without folders (404) or a
  * failure leaves them dirty for the next run. Resolves whether anything changed.
  */
 async function syncFolders(
@@ -404,16 +404,13 @@ async function syncFolders(
     await pushFolders()
     await pushItems()
 
-    // Entries still waiting for their printing aren't counted as owned yet, so tidying would drop
-    // their counts: wait for a run with none waiting.
-    if (pendingCount(db, owner) === 0) {
-      let tidied = 0
-      for (const game of games)
-        tidied += tidyShares(db, now(), localScope(`'${game}'`, String(owner)))
-      if (tidied > 0) {
-        changed = true
-        await pushItems()
-      }
+    // Every run, before step 7 purges this run's pulled tombstones: tidying acts only on them.
+    let tidied = 0
+    for (const game of games)
+      tidied += tidyShares(db, now(), localScope(`'${game}'`, String(owner)))
+    if (tidied > 0) {
+      changed = true
+      await pushItems()
     }
   } catch (e) {
     if (e instanceof CloudAuthError) throw e

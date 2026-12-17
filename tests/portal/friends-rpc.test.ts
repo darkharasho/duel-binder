@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type Database from 'better-sqlite3'
 import { handle, type AppDeps } from '../../workers/portal/src/app'
-import { addEntry, removeEntry } from '../../src/main/repo/collection'
+import { addEntry, listEntries, removeEntry } from '../../src/main/repo/collection'
+import { saveFolder } from '../../src/main/repo/folders'
+import { saveGraded } from '../../src/main/repo/graded'
 import { userScope } from '../../workers/portal/src/scope'
 import { addUser, seededServerDb, memoryBucket, noPrintingArt, noPrices } from './helpers'
 
@@ -145,6 +147,36 @@ describe('friends RPC', () => {
     expect(r.body.result).toHaveLength(1)
     expect(r.body.result[0].notes).toBe('')
     expect((await call('friends:facets', [bob], ca)).status).toBe(200)
+  })
+
+  it("ignores the folder filter on a friend's list and strips slab folders", async () => {
+    await befriend()
+    await bobOwns()
+    const scope = userScope(bob, 'ygo')
+    const [e] = listEntries(db, { sort: 'name', dir: 'asc' }, scope)
+    const folder = saveFolder(db, { game: 'ygo', name: 'Mine' }, NOW, scope)
+    addEntry(
+      db,
+      { printingId: e.printing.id, imageId: e.imageId, quantity: 1, folderUid: folder.uid },
+      NOW,
+      scope
+    )
+    saveGraded(
+      db,
+      { printingId: e.printing.id, company: 'PSA', grade: '9', folderUid: folder.uid },
+      NOW,
+      scope
+    )
+    const plain = (await call('friends:collection', [bob, F], ca)).body.result
+    const filtered = (await call('friends:collection', [bob, { ...F, folder: 'unfiled' }], ca)).body
+      .result
+    expect(plain[0].quantity).toBe(2)
+    expect(filtered.map((x: { id: number; quantity: number }) => [x.id, x.quantity])).toEqual(
+      plain.map((x: { id: number; quantity: number }) => [x.id, x.quantity])
+    )
+    const slabs = (await call('friends:graded', [bob], ca)).body.result
+    expect(slabs).toHaveLength(1)
+    expect(slabs[0].folderUid).toBeNull()
   })
 
   it("serves a friend's dashboard with notes blanked and no value history", async () => {

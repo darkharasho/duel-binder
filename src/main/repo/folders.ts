@@ -75,6 +75,11 @@ export function saveFolder(
     if (e instanceof FolderNameError) throw new CollectionError(e.message)
     throw e
   }
+  if (
+    draft.sortOrder !== undefined &&
+    (typeof draft.sortOrder !== 'number' || !Number.isSafeInteger(draft.sortOrder))
+  )
+    throw new CollectionError('sortOrder must be a whole number')
   if (draft.game !== scopeGame(db, scope)) throw new CollectionError('Folder is for another game')
   const uid = draft.uid === undefined ? crypto.randomUUID() : checkUid(draft.uid)
   const ts = now.toISOString()

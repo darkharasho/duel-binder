@@ -205,4 +205,9 @@ export function gradedTotals(slabs: GradedCopy[]): {
 }
 
 /** A slab as a friend sees it: what was paid and the notes stay private. */
-export const slabForFriends = (s: GradedCopy): GradedCopy => ({ ...s, paid: null, notes: '' })
+export const slabForFriends = (s: GradedCopy): GradedCopy => ({
+  ...s,
+  paid: null,
+  notes: '',
+  folderUid: null
+})

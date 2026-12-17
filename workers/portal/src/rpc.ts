@@ -265,10 +265,11 @@ const HANDLERS: { [C in Exclude<PortalChannel, AccountLinkChannel>]: Handler<C> 
   // A friend's binder shows the caller's game; a friend who can't use it simply has no rows there.
   'friends:collection': ({ db, userId, game }, _s, id, f) => {
     const friend = friendId(db, userId, id)
-    // Favourites are private: the friend's never filter what the caller sees.
+    // Favourites and folders are private: the friend's never filter or cut what the caller sees.
     const filters = {
       ...(checkObject(f, 'Filters') as unknown as CollectionFilters),
-      favourites: undefined
+      favourites: undefined,
+      folder: undefined
     }
     return listEntries(db, filters, userScope(friend, game)).map((e) => ({ ...e, notes: '' }))
   },

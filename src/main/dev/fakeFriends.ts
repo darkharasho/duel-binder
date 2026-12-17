@@ -354,12 +354,14 @@ export function createFakeFriends(
       if ((report as { block?: boolean } | undefined)?.block) handlers['friends:block']?.(id)
     },
     'friends:collection': (id, f) =>
-      listEntries(db, { ...(f as CollectionFilters), favourites: undefined }, scopeOf(id)).map(
-        (e) => ({
-          ...e,
-          notes: ''
-        })
-      ),
+      listEntries(
+        db,
+        { ...(f as CollectionFilters), favourites: undefined, folder: undefined },
+        scopeOf(id)
+      ).map((e) => ({
+        ...e,
+        notes: ''
+      })),
     'friends:facets': (id) => getFacets(db, scopeOf(id)),
     'friends:stats': (id): FriendStats => {
       const scope = scopeOf(id)

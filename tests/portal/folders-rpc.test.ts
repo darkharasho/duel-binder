@@ -86,6 +86,8 @@ describe('folders RPC', () => {
     for (const [c, a] of [
       ['folders:save', ['nope']],
       ['folders:save', [{ game: 'ygo', name: '' }]],
+      ['folders:save', [{ game: 'ygo', name: 'A', sortOrder: 'x' }]],
+      ['folders:save', [{ game: 'ygo', name: 'A', sortOrder: 1.5 }]],
       ['folders:remove', ['']],
       ['folders:move', [{ printingId: 'x' }]],
       ['folders:summary', [5]]

@@ -8,7 +8,15 @@ import { isAdmin } from './auth'
 import { collectStats } from './stats'
 import { collectErrors } from './errors'
 import { costsResponse } from './costs'
-import { isSetSymbolKey, missingSetSymbols, storeSetSymbol, warmImage } from './images'
+import {
+  isSetSymbolKey,
+  missingSetSymbols,
+  storeSetSymbol,
+  warmImage,
+  warmImages,
+  WARM_BATCH_MAX,
+  WARM_BATCH_MAX_CONCURRENCY
+} from './images'
 import { MAX_SYMBOL_PNG_BYTES } from '../../../src/shared/imageSources'
 import { listSetNames } from '../../../src/main/repo/sets'
 import { browseFacetsFast } from '../../../src/main/repo/browse'
@@ -261,6 +269,29 @@ export async function adminRoute(req: Request, deps: AppDeps): Promise<Response>
     if (!isObject(body) || typeof body.path !== 'string')
       return json({ error: 'Body must be { path }' }, 400)
     return json({ result: await warmImage(deps, body.path) })
+  }
+  // The nightly art mirror (scripts/catalog/artMirror.ts): a batch of /img paths, a few at a time.
+  if (req.method === 'POST' && path === '/admin/img/warm-batch') {
+    const body: unknown = await req.json().catch(() => null)
+    const paths = isObject(body) ? body.paths : null
+    const concurrency = isObject(body) ? body.concurrency : null
+    if (
+      !Array.isArray(paths) ||
+      paths.length === 0 ||
+      paths.length > WARM_BATCH_MAX ||
+      !paths.every((p): p is string => typeof p === 'string') ||
+      typeof concurrency !== 'number' ||
+      !Number.isInteger(concurrency) ||
+      concurrency < 1 ||
+      concurrency > WARM_BATCH_MAX_CONCURRENCY
+    )
+      return json(
+        {
+          error: `Body must be { paths, concurrency }: 1 to ${WARM_BATCH_MAX} paths, 1 to ${WARM_BATCH_MAX_CONCURRENCY} at once`
+        },
+        400
+      )
+    return json({ results: await warmImages(deps, paths, concurrency) })
   }
 
   // Magic set symbols, rasterized to PNG by the nightly job (scripts/catalog/magic/symbols.ts).

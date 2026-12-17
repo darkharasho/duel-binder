@@ -87,6 +87,13 @@ jobs:
           path: catalog-work/thumbs-skip.json
           key: catalog-thumbs-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: catalog-thumbs-
+      # Its own cache (see above): card art the mirror found nothing to fetch for.
+      - name: Restore art mirror skip list
+        uses: actions/cache/restore@v4
+        with:
+          path: catalog-work/art-mirror-skip.json
+          key: catalog-artmirror-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: catalog-artmirror-
       # Its own cache (see above): what the Chinese art step has copied, so it never asks twice.
       - name: Restore Chinese art record
         uses: actions/cache/restore@v4
@@ -303,6 +310,12 @@ jobs:
       - name: Printing photo small copies
         continue-on-error: true
         run: npm run catalog:thumbs
+      # Grid-sized Yu-Gi-Oh!, Pokémon and Rush art fetched into R2 before anyone opens the set.
+      # Never fails the run: without it art is still stored on first view, as before.
+      - name: Card art mirror
+        continue-on-error: true
+        timeout-minutes: 40
+        run: npm run catalog:art-mirror
       - name: Check for problems
         run: test -z "$CATALOG_PROBLEMS"
       - name: Parity check
@@ -321,6 +334,12 @@ jobs:
             catalog-work/pokemon-src.sqlite
             catalog-work/pokemon-src.sqlite-wal
           key: catalog-work-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save art mirror skip list
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: catalog-work/art-mirror-skip.json
+          key: catalog-artmirror-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save printing photo skip list
         if: always()
         uses: actions/cache/save@v4

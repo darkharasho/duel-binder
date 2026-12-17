@@ -31,6 +31,7 @@ export default defineConfig({
         parity: `${root}scripts/catalog/parity.ts`,
         'set-art': `${root}scripts/catalog/setArtDryRun.ts`,
         thumbs: `${root}scripts/catalog/thumbs.ts`,
+        'art-mirror': `${root}scripts/catalog/artMirror.ts`,
         'zh-art': `${root}scripts/catalog/zhArt.ts`,
         snapshots: `${root}scripts/catalog/snapshots.ts`,
         rules: `${root}scripts/catalog/rules.ts`,

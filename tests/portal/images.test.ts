@@ -550,7 +550,7 @@ describe('image route', () => {
       expect(bucket.store.has('set/bp-warm')).toBe(true)
       expect(await (await warm({ path: 'set/bp-warm' })).json()).toEqual({ result: 'cached' })
       expect(await (await warm({ path: 'set/bp-nope' })).json()).toEqual({ result: 'missing' })
-      expect(await (await warm({ path: `small/${imageId}` })).json()).toEqual({ result: 'missing' })
+      expect(await (await warm({ path: `full/${imageId}` })).json()).toEqual({ result: 'missing' })
       expect((await warm({})).status).toBe(400)
       expect(upstream).toHaveBeenCalledTimes(1)
 
@@ -596,6 +596,49 @@ describe('image route', () => {
     expect(
       upstream.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('ygoprodeck'))
     ).toEqual([])
+  })
+
+  it('warms small card art in batches for the admin token only', async () => {
+    const batch = (body: unknown, token = 'a'): Promise<Response> =>
+      handle(
+        new Request(`${BASE}/admin/img/warm-batch`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          body: JSON.stringify(body)
+        }),
+        deps
+      )
+    const paths = [`small/${imageId}`, 'small/999999999', `full/${imageId}`]
+    expect((await batch({ paths, concurrency: 2 }, 'wrong')).status).toBe(401)
+    expect(await (await batch({ paths, concurrency: 2 })).json()).toEqual({
+      results: ['stored', 'missing', 'missing']
+    })
+    expect(bucket.store.has(`card/small/${imageId}`)).toBe(true)
+    expect(await (await batch({ paths: [`small/${imageId}`], concurrency: 1 })).json()).toEqual({
+      results: ['cached']
+    })
+    expect(upstream).toHaveBeenCalledTimes(1)
+    for (const bad of [
+      { paths: [], concurrency: 1 },
+      { paths: Array(26).fill(`small/${imageId}`), concurrency: 1 },
+      { paths, concurrency: 0 },
+      { paths, concurrency: 7 },
+      { paths: [1], concurrency: 1 }
+    ])
+      expect((await batch(bad)).status).toBe(400)
+  })
+
+  it('a warm whose upstream has no image is missing, not failed', async () => {
+    upstream.mockResolvedValueOnce(new Response('gone', { status: 404 }))
+    const res = await handle(
+      new Request(`${BASE}/admin/img/warm`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer a', 'content-type': 'application/json' },
+        body: JSON.stringify({ path: `small/${imageId}` })
+      }),
+      deps
+    )
+    expect(await res.json()).toEqual({ result: 'missing' })
   })
 
   it('serves a card image from upstream once, then from R2', async () => {

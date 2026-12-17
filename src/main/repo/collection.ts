@@ -18,6 +18,7 @@ import {
   addToFolder,
   folderIsLive,
   folderQuantities,
+  hasFolders,
   pkeyOf,
   rekeyShares,
   takeFromFolder,
@@ -117,24 +118,12 @@ export function entryPrice(
   const ygo = r.p_game === 'ygo'
   const marketOnly = marketOnlyGame(r.p_game)
   const market = english || marketOnly ? ((r.market_price as number | null) ?? null) : null
-  const twin =
-    !english && !marketOnly && ebayPrice === null
-      ? ((r.en_twin_price as number | null) ?? null)
-      : null
+  const twin = !english && !marketOnly && ebayPrice === null ? ((r.en_twin_price as number | null) ?? null) : null
   // A Korean printing's twin price is its Japanese twin's eBay price (twinPrice), not an English TCGplayer one.
   const japaneseTwin = twin !== null && printing.language === 'ko'
   // A market-only game takes eBay only where a set sweep prices it (Chinese Pokémon, Japanese One Piece), and only when there is a price.
-  const swept =
-    marketOnly &&
-    market === null &&
-    ebayPrice !== null &&
-    sweptPrinting(r.p_game, printing.language)
-  const ebay =
-    swept ||
-    (!marketOnly &&
-      market === null &&
-      twin === null &&
-      (english || !ygo ? ebayPrice !== null : true))
+  const swept = marketOnly && market === null && ebayPrice !== null && sweptPrinting(r.p_game, printing.language)
+  const ebay = swept || (!marketOnly && market === null && twin === null && (english || !ygo ? ebayPrice !== null : true))
   let unitPrice: number | null
   let approximate: boolean
   let noPriceReason: EntryView['noPriceReason'] = null
@@ -158,15 +147,7 @@ export function entryPrice(
   return {
     unitPrice,
     priceApproximate: approximate,
-    priceSource: japaneseTwin
-      ? 'ebay'
-      : market !== null || twin !== null
-        ? 'tcgplayer'
-        : ebay
-          ? 'ebay'
-          : ygo
-            ? 'ygoprodeck'
-            : null,
+    priceSource: japaneseTwin ? 'ebay' : market !== null || twin !== null ? 'tcgplayer' : ebay ? 'ebay' : ygo ? 'ygoprodeck' : null,
     ...(japaneseTwin ? { priceFromJapanese: true as const } : {}),
     priceCheckedAt: ebay ? ((r.ip_checked_at as string | null) ?? null) : null,
     priceListingCount: ebay ? ((r.ip_listing_count as number | null) ?? null) : null,
@@ -196,8 +177,7 @@ function toView(r: EntryDbRow, priceStatus: string | null): EntryView {
 
 export function getEntry(db: SqlDb, id: number, scope: Scope = LOCAL): EntryView | null {
   const op = gameFactsRead(scopeGame(db, scope))
-  const row = db.prepare(`${select(scope, op)} WHERE e.id = ? AND ${scope.where('e')}`).get(id) as
-    EntryDbRow | undefined
+  const row = db.prepare(`${select(scope, op)} WHERE e.id = ? AND ${scope.where('e')}`).get(id) as EntryDbRow | undefined
   return row ? toView(row, getMeta(db, 'price_service_status')) : null
 }
 
@@ -208,28 +188,21 @@ function requireEntry(db: SqlDb, id: number, scope: Scope): EntryView {
 }
 
 function assertQuantity(q: number): void {
-  if (!Number.isInteger(q) || q < 1)
-    throw new CollectionError('Quantity must be a whole number of at least 1')
+  if (!Number.isInteger(q) || q < 1) throw new CollectionError('Quantity must be a whole number of at least 1')
 }
 
 function assertLink(db: SqlDb, printingId: number, imageId: number, scope: Scope): void {
-  const p = db
-    .prepare(`SELECT card_id FROM card_printings WHERE id = ? AND +game = ${scope.game}`)
-    .get(printingId) as { card_id: number } | undefined
+  const p = db.prepare(`SELECT card_id FROM card_printings WHERE id = ? AND +game = ${scope.game}`).get(printingId) as
+    | { card_id: number }
+    | undefined
   if (!p) throw new CollectionError(`Printing ${printingId} not found`)
-  const img = db
-    .prepare(`SELECT card_id FROM card_images WHERE image_id = ? AND +game = ${scope.game}`)
-    .get(imageId) as { card_id: number } | undefined
-  if (!img || img.card_id !== p.card_id)
-    throw new CollectionError('Image does not belong to the printing’s card')
+  const img = db.prepare(`SELECT card_id FROM card_images WHERE image_id = ? AND +game = ${scope.game}`).get(imageId) as
+    | { card_id: number }
+    | undefined
+  if (!img || img.card_id !== p.card_id) throw new CollectionError('Image does not belong to the printing’s card')
 }
 
-const findExisting = (
-  db: SqlDb,
-  printingId: number,
-  imageId: number,
-  scope: Scope
-): number | undefined =>
+const findExisting = (db: SqlDb, printingId: number, imageId: number, scope: Scope): number | undefined =>
   (
     db
       .prepare(
@@ -238,12 +211,7 @@ const findExisting = (
       .get(printingId, imageId) as { id: number } | undefined
   )?.id
 
-export function addEntry(
-  db: SqlDb,
-  input: AddEntryInput,
-  now = new Date(),
-  scope: Scope = LOCAL
-): EntryView {
+export function addEntry(db: SqlDb, input: AddEntryInput, now = new Date(), scope: Scope = LOCAL): EntryView {
   assertQuantity(input.quantity)
   assertLink(db, input.printingId, input.imageId, scope)
   const ts = now.toISOString()
@@ -267,9 +235,15 @@ export function addEntry(
   return db.transaction(() => {
     const existing = findExisting(db, input.printingId, input.imageId, scope)
     if (existing !== undefined) {
-      db.prepare(
-        `UPDATE collection_entries SET quantity = quantity + ?, updated_at = ?, ${scope.touch} WHERE id = ?`
-      ).run(input.quantity, ts, existing)
+      // Stored counts an old client left above the copies (it lowered the quantity without them)
+      // are cut to what they show first, so they can't soak up the new copies. A game with no
+      // folders skips this (scans stay as fast).
+      if (hasFolders(db, scope)) trimToOwned(db, input.printingId, input.imageId, null, now, scope)
+      db.prepare(`UPDATE collection_entries SET quantity = quantity + ?, updated_at = ?, ${scope.touch} WHERE id = ?`).run(
+        input.quantity,
+        ts,
+        existing
+      )
       fileNewCopies()
       return requireEntry(db, existing, scope)
     }
@@ -302,30 +276,35 @@ export function updateEntry(
     assertQuantity(quantity)
     assertLink(db, printingId, imageId, scope)
 
+    const target = findExisting(db, printingId, imageId, scope)
+    const merge = target !== undefined && target !== id
     // Folder counts follow the copies: a printing change carries them along; a smaller quantity takes
     // from the folder in view first, then from Unfiled (the counts only shrink once they no longer fit).
+    // A game with no folders skips all of it.
+    const foldered = hasFolders(db, scope)
     const delta = quantity - cur.quantity
     // A folder that is gone files to Unfiled, as an add does: the quantity still saves.
     const folderUid =
-      patch.folderUid !== undefined && folderIsLive(db, patch.folderUid, scope)
+      foldered && patch.folderUid !== undefined && folderIsLive(db, patch.folderUid, scope)
         ? patch.folderUid
         : undefined
-    const oldPkey = pkeyOf(db, cur.printing.id, scope)
-    const newPkey = pkeyOf(db, printingId, scope)
+    const oldPkey = foldered ? pkeyOf(db, cur.printing.id, scope) : null
+    const newPkey = foldered ? pkeyOf(db, printingId, scope) : null
     const moved = oldPkey !== newPkey || cur.imageId !== imageId
-    if (folderUid !== undefined && delta < 0 && !moved && oldPkey !== null)
-      takeFromFolder(db, oldPkey, imageId, folderUid, -delta, now, scope)
+    if (foldered) {
+      // Stored counts an old client left above the copies are cut to what they show first, so a
+      // change builds on the counts in view (the merge target's too).
+      trimToOwned(db, cur.printing.id, cur.imageId, null, now, scope)
+      if (merge) trimToOwned(db, printingId, imageId, null, now, scope)
+    }
+    if (folderUid !== undefined && delta < 0 && oldPkey !== null)
+      takeFromFolder(db, oldPkey, cur.imageId, folderUid, -delta, now, scope)
     const settleFolders = (): void => {
+      if (!foldered) return
+      // Live entries are one per printing and image, so no other entry holds the old one: its
+      // counts move with the copies.
       if (moved && oldPkey !== null) {
-        const left = db
-          .prepare(
-            `SELECT 1 AS x FROM collection_entries e JOIN card_printings p ON p.id = e.printing_id AND +p.game = ${scope.game}
-             WHERE p.pkey = ? AND e.image_id = ? AND ${scope.where('e')} LIMIT 1`
-          )
-          .get(oldPkey, cur.imageId)
-        // Another entry still holds the old printing: its counts stay, trimmed to what it owns.
-        if (left) trimToOwned(db, cur.printing.id, cur.imageId, null, now, scope)
-        else if (newPkey !== null)
+        if (newPkey !== null)
           rekeyShares(
             db,
             { pkey: oldPkey, imageId: cur.imageId },
@@ -337,21 +316,21 @@ export function updateEntry(
       }
       if (folderUid !== undefined && delta > 0 && newPkey !== null)
         addToFolder(db, newPkey, imageId, scopeGame(db, scope), folderUid, delta, now, scope)
-      trimToOwned(db, printingId, imageId, folderUid ?? null, now, scope)
+      // Only a lowering trims the folder in view first; anything else trims from the last folder.
+      trimToOwned(db, printingId, imageId, delta < 0 ? (folderUid ?? null) : null, now, scope)
     }
 
-    const target = findExisting(db, printingId, imageId, scope)
-    if (target !== undefined && target !== id) {
+    if (merge && target !== undefined) {
       const t = requireEntry(db, target, scope)
       // Capped so the merge never exceeds what a write may store (and sync would otherwise truncate).
-      const joined = [t.notes, notes]
-        .filter((n) => n !== '')
-        .join('\n')
-        .slice(0, MAX_NOTES)
+      const joined = [t.notes, notes].filter((n) => n !== '').join('\n').slice(0, MAX_NOTES)
       scope.deleteEntry(db, id, ts)
-      db.prepare(
-        `UPDATE collection_entries SET quantity = ?, notes = ?, updated_at = ?, ${scope.touch} WHERE id = ?`
-      ).run(t.quantity + quantity, joined, ts, target)
+      db.prepare(`UPDATE collection_entries SET quantity = ?, notes = ?, updated_at = ?, ${scope.touch} WHERE id = ?`).run(
+        t.quantity + quantity,
+        joined,
+        ts,
+        target
+      )
       settleFolders()
       return requireEntry(db, target, scope)
     }
@@ -419,9 +398,7 @@ export function listEntries(db: SqlDb, f: CollectionFilters, scope: Scope = LOCA
       within: () =>
         (
           db
-            .prepare(
-              `SELECT DISTINCT e.printing_id AS id FROM collection_entries e WHERE ${scope.where('e')}`
-            )
+            .prepare(`SELECT DISTINCT e.printing_id AS id FROM collection_entries e WHERE ${scope.where('e')}`)
             .all() as { id: number }[]
         ).map((r) => r.id)
     })
@@ -442,10 +419,7 @@ export function listEntries(db: SqlDb, f: CollectionFilters, scope: Scope = LOCA
       const op = onePieceWhere(f)
       where.push(...op.where)
       params.push(...op.params)
-      for (const label of [
-        opRarityWhere(f.opRarities, 'p.set_rarity'),
-        opVersionWhere(f.opVersions, 'p.set_rarity')
-      ]) {
+      for (const label of [opRarityWhere(f.opRarities, 'p.set_rarity'), opVersionWhere(f.opVersions, 'p.set_rarity')]) {
         if (!label) continue
         where.push(label.sql)
         params.push(...label.params)
@@ -553,11 +527,7 @@ export function entriesForCard(db: SqlDb, cardId: number, scope: Scope = LOCAL):
   const status = getMeta(db, 'price_service_status')
   const op = gameFactsRead(scopeGame(db, scope))
   return (
-    db
-      .prepare(
-        `${select(scope, op)} WHERE c.id = ? AND ${scope.where('e')} ORDER BY p.set_code, e.id`
-      )
-      .all(cardId) as EntryDbRow[]
+    db.prepare(`${select(scope, op)} WHERE c.id = ? AND ${scope.where('e')} ORDER BY p.set_code, e.id`).all(cardId) as EntryDbRow[]
   ).map((r) => toView(r, status))
 }
 
@@ -592,11 +562,9 @@ export function getFacets(db: SqlDb, scope: Scope = LOCAL): Facets {
       ? magicFacets(
           db,
           scope,
-          (
-            db.prepare(ownedCards.replace('SELECT', 'SELECT DISTINCT')).all() as {
-              card_id: number
-            }[]
-          ).map((r) => r.card_id),
+          (db.prepare(ownedCards.replace('SELECT', 'SELECT DISTINCT')).all() as { card_id: number }[]).map(
+            (r) => r.card_id
+          ),
           { ownedFinishes: true }
         )
       : {}),
@@ -604,11 +572,9 @@ export function getFacets(db: SqlDb, scope: Scope = LOCAL): Facets {
       ? rushFacets(
           db,
           scope,
-          (
-            db.prepare(ownedCards.replace('SELECT', 'SELECT DISTINCT')).all() as {
-              card_id: number
-            }[]
-          ).map((r) => r.card_id),
+          (db.prepare(ownedCards.replace('SELECT', 'SELECT DISTINCT')).all() as { card_id: number }[]).map(
+            (r) => r.card_id
+          ),
           { owned: true }
         )
       : {})

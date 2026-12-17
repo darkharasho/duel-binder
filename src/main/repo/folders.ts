@@ -631,6 +631,11 @@ export function folderSummary(
   }
 }
 
+/** Whether the scope has any live folder in its game: with none, an add or edit skips the folder work. */
+export function hasFolders(db: SqlDb, scope: Scope = LOCAL): boolean {
+  return !!db.prepare(`SELECT 1 AS x FROM folders f WHERE ${scope.where('f')} LIMIT 1`).get()
+}
+
 /** Whether the scope holds a live folder with this uid. */
 export function folderIsLive(db: SqlDb, uid: unknown, scope: Scope = LOCAL): boolean {
   if (typeof uid !== 'string' || !uid || uid.length > MAX_UID) return false

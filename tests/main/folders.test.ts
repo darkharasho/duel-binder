@@ -330,6 +330,50 @@ describe('folders repo', () => {
     expect(updateEntry(db, e.id, { quantity: 4, folderUid: mom }, T3, LOCAL).quantity).toBe(4)
   })
 
+  // An old client lowers 3 copies (Dad 2, Mom 1) to 1 without touching the stored counts.
+  const oldClientLowersTo = (n: number): void => {
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', mom, 1, T2, LOCAL)
+    db.prepare('UPDATE collection_entries SET quantity = ?').run(n)
+  }
+
+  it('a new copy filed after an old client lowered the quantity lands where it was filed', () => {
+    oldClientLowersTo(1)
+    expect([eff(dad), eff(mom)]).toEqual([1, 0])
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 1, folderUid: mom }, T3)
+    expect([eff(dad), eff(mom), unfiled(2)]).toEqual([1, 1, 0])
+  })
+
+  it('an Unfiled add after an old client lowered the quantity stays Unfiled', () => {
+    oldClientLowersTo(1)
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 1 }, T3)
+    expect([eff(dad), eff(mom), unfiled(2)]).toEqual([1, 0, 1])
+  })
+
+  it('a raise in a folder view files there even with stale counts elsewhere', () => {
+    oldClientLowersTo(2)
+    expect([eff(dad), eff(mom)]).toEqual([2, 0])
+    const id = (db.prepare('SELECT id FROM collection_entries').get() as { id: number }).id
+    updateEntry(db, id, { quantity: 3, folderUid: dad }, T3, LOCAL)
+    expect([eff(dad), eff(mom), unfiled(3)]).toEqual([3, 0, 0])
+  })
+
+  it('a printing and quantity change in one edit in a folder view keeps the counts consistent', () => {
+    const q = secondPrinting()
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    // Lowering 3 → 2 in Dad's view takes from Dad, as it does without a printing change.
+    updateEntry(db, e.id, { printingId: q.id, imageId: q.imageId, quantity: 2, folderUid: dad }, T3)
+    const at = (x: P, uid: string): number =>
+      effectiveShares(db, LOCAL)
+        .get(`${x.pkey}|${x.imageId}`)
+        ?.find((s) => s.folderUid === uid)?.quantity ?? 0
+    expect([at(p, dad), at(q, dad)]).toEqual([0, 1])
+    expect(listEntries(db, { ...ALL, folder: UNFILED }, LOCAL).map((r) => r.quantity)).toEqual([1])
+    expect(liveItems()).toBe(1)
+  })
+
   it("lists one folder or Unfiled with that folder's counts, sorted by them", () => {
     const q = secondPrinting()
     db.prepare('UPDATE card_printings SET market_price = 1 WHERE id = ?').run(q.id)

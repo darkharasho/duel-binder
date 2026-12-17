@@ -7,6 +7,7 @@ import {
   RUSH_SET_CALLS,
   RUSH_SWEEP_BATCH,
   assignRushSweep,
+  forceRushSweep,
   parseRushListing,
   refreshRushQueue,
   runRushSweep,
@@ -349,13 +350,23 @@ describe('the Rush sweep', () => {
   })
 
   describe('refreshRushQueue', () => {
-    it('lists Japanese Rush sets once a day under rush: keys', () => {
+    it('lists Japanese Rush sets at most once an hour under rush: keys', () => {
       expect(refreshRushQueue(db, NOW)).toBe(2)
       expect(refreshRushQueue(db, new Date(NOW.getTime() + 1000))).toBe(0)
       expect(rushKeys()).toEqual([
         { key: 'rush:KP01', language: 'ja' },
         { key: 'rush:SD01', language: 'ja' }
       ])
+      expect(refreshRushQueue(db, new Date(NOW.getTime() + 3600 * 1000))).toBe(2)
+    })
+
+    it('marks a set owned within the hour of its first collection entry', () => {
+      refreshRushQueue(db, NOW)
+      own(ids.sd)
+      refreshRushQueue(db, new Date(NOW.getTime() + 3600 * 1000))
+      expect(
+        db.prepare(`SELECT owned FROM price_sweeps WHERE key = 'rush:SD01'`).get()
+      ).toEqual({ owned: 1 })
     })
 
     it('marks a set owned when a printing of it is in a collection', () => {
@@ -479,6 +490,78 @@ describe('the Rush sweep', () => {
         detail: string
       }[]
       expect(plan.map((r) => r.detail).join('\n')).toContain('idx_printings_set_code')
+    })
+  })
+
+  describe('forceRushSweep', () => {
+    it('sweeps the named sets now, past the daily caps, and counts the calls', async () => {
+      const { client, rushListings } = fakeClient()
+      setMeta(db, 'sweep_calls_day', '2026-12-09:7')
+      setMeta(db, 'sweep_rush_day', '2026-12-09:40:14')
+      expect(await forceRushSweep(db, client, ['KP01', 'SD01'], NOW)).toEqual([
+        { set: 'KP01', priced: 0, calls: 2 },
+        { set: 'SD01', priced: 0, calls: 2 }
+      ])
+      expect(rushListings.mock.calls).toEqual([
+        ['KP01', 'ja'],
+        ['SD01', 'ja']
+      ])
+      expect(getMeta(db, 'sweep_calls_day')).toBe('2026-12-09:11')
+      expect(getMeta(db, 'sweep_rush_day')).toBe('2026-12-09:44:16')
+      expect(
+        db.prepare(`SELECT key, swept_at FROM price_sweeps WHERE key LIKE 'rush:%' ORDER BY key`).all()
+      ).toEqual([
+        { key: 'rush:KP01', swept_at: NOW.toISOString() },
+        { key: 'rush:SD01', swept_at: NOW.toISOString() }
+      ])
+    })
+
+    it('writes the prices it finds', async () => {
+      const { client } = fakeClient(4000, async () => ({
+        items: [10, 11, 12].map((price, i) => ({
+          title: 'KP01-JP023 Over Rush Rare Japanese',
+          price,
+          seller: `s${i}`
+        })),
+        calls: 1
+      }))
+      expect(await forceRushSweep(db, client, ['KP01'], NOW)).toEqual([
+        { set: 'KP01', priced: 1, calls: 1 }
+      ])
+      expect(row('orr')).toEqual({ price: 11, listing_count: 3 })
+    })
+
+    it('makes no call for a set with no Japanese Rush printings', async () => {
+      const { client, rushListings } = fakeClient()
+      expect(await forceRushSweep(db, client, ['KP02'], NOW)).toEqual([
+        { set: 'KP02', error: 'no Japanese Rush printings' }
+      ])
+      expect(rushListings).not.toHaveBeenCalled()
+    })
+
+    it.each([[null], [SWEEP_RESERVE + 2 * RUSH_SET_CALLS]])(
+      'makes no call when the eBay quota is %s',
+      async (remaining) => {
+        const { client, rushListings } = fakeClient(remaining)
+        expect(await forceRushSweep(db, client, ['KP01', 'SD01'], NOW)).toEqual([
+          { set: 'KP01', error: 'eBay quota too low' },
+          { set: 'SD01', error: 'eBay quota too low' }
+        ])
+        expect(rushListings).not.toHaveBeenCalled()
+      }
+    )
+
+    it('a rate limit stops the rest; a failing set still lets the next run', async () => {
+      const { client } = fakeClient(4000, async (code) => {
+        if (code === 'KP01') throw new Error('boom')
+        throw new SweepRateLimited()
+      })
+      printing('third', 'RD/KP03-JP001', 'Common')
+      expect(await forceRushSweep(db, client, ['KP01', 'SD01', 'KP03'], NOW)).toEqual([
+        { set: 'KP01', error: 'boom' },
+        { set: 'SD01', error: 'rate limited' },
+        { set: 'KP03', error: 'rate limited' }
+      ])
     })
   })
 

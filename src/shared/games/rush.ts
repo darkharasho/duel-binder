@@ -103,7 +103,7 @@ export const RUSH: GameDef = {
   crossLanguagePriceFallback: false,
   defaultLanguage: 'ja',
   priceRule: 'marketOnly',
-  access: 'testers',
+  access: 'everyone',
   vocab: {
     cardId: 'Card',
     printingCode: 'Set code',

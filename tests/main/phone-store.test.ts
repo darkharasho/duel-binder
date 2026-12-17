@@ -23,6 +23,7 @@ import { withGameAccess, withOwnerOnlyPokemon } from '../fixtures/ownerOnlyGame'
 withOwnerOnlyPokemon()
 withGameAccess('mtg', 'testers')
 withGameAccess('op', 'testers')
+withGameAccess('rush', 'testers')
 
 type Portal = Awaited<ReturnType<typeof inProcessPortal>>
 

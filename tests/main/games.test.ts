@@ -124,7 +124,7 @@ describe('games', () => {
     expect(r.features).toEqual({ scan: true, pokedex: false })
     expect(r.cardAspect).toEqual({ width: 421, height: 614 })
     expect([r.access, r.priceRule, r.crossLanguagePriceFallback]).toEqual([
-      'testers',
+      'everyone',
       'marketOnly',
       false
     ])
@@ -159,14 +159,14 @@ describe('games', () => {
     expect(pokemonId('en/me05-068')).toBe(2449488009539745)
   })
   test('access: every game is open to everyone as shipped', () => {
-    expect(allowedGames({ isOwner: false, testerGames: [] })).toEqual(['ygo', 'pkm', 'op', 'mtg'])
     const all = ['ygo', 'pkm', 'op', 'mtg', 'rush']
+    expect(allowedGames({ isOwner: false, testerGames: [] })).toEqual(all)
     expect(allowedGames({ isOwner: true, testerGames: [] })).toEqual(all)
-    expect(allowedGames({ isOwner: false, testerGames: ['rush'] })).toEqual(all)
   })
   describe('access gate', () => {
     withGameAccess('op', 'testers')
     withGameAccess('mtg', 'testers')
+    withGameAccess('rush', 'testers')
     test('testers see a testers game, the owner sees all', () => {
       expect(allowedGames({ isOwner: false, testerGames: [] })).toEqual(['ygo', 'pkm'])
       expect(allowedGames({ isOwner: false, testerGames: ['op'] })).toEqual(['ygo', 'pkm', 'op'])

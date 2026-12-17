@@ -347,6 +347,60 @@ describe('admin catalog loader', () => {
     const many = Array.from({ length: 5001 }, (_, i) => ({ id: i }))
     expect(await bad('/admin/catalog/rows', { table: 'cards', rows: many })).toBe(400)
   })
+
+  describe('POST /admin/sweep/rush', () => {
+    const asked: string[] = []
+    beforeEach(() => {
+      asked.length = 0
+      const card = rushId(77)
+      db.prepare(
+        `INSERT INTO cards (id, game, name, type, frame_type, race, "desc", updated_at) VALUES (?, 'rush', 'R', 'Monster', 'normal', '', '', '')`
+      ).run(card)
+      db.prepare(
+        `INSERT INTO card_printings (game, card_id, set_name, set_code, set_rarity, language) VALUES ('rush', ?, 'Anniversary Pack', 'RD/AP01-JP001', 'Common', 'ja')`
+      ).run(card)
+      deps.env = {
+        ...deps.env,
+        PRICES: {
+          fetch: async (input: RequestInfo | URL) => {
+            const url = new URL(String(input))
+            asked.push(url.pathname + url.search)
+            if (url.pathname === '/v1/quota') return Response.json({ remaining: 4000 })
+            return Response.json({ items: [], calls: 1 })
+          }
+        }
+      } as AppDeps['env']
+    })
+
+    it('sweeps the named sets now', async () => {
+      const res = await call('/admin/sweep/rush', { sets: ['AP01'] })
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ results: [{ set: 'AP01', priced: 0, calls: 1 }] })
+      expect(asked).toEqual(['/v1/quota', '/v1/rush-listings?code=AP01&lang=ja'])
+    })
+
+    it('needs the admin token', async () => {
+      expect((await call('/admin/sweep/rush', { sets: ['AP01'] }, null)).status).toBe(401)
+      expect(asked).toEqual([])
+    })
+
+    it.each([
+      [{}],
+      [{ sets: 'AP01' }],
+      [{ sets: [] }],
+      [{ sets: ['ap01'] }],
+      [{ sets: ['AP01&x=1'] }],
+      [{ sets: ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((c) => `${c}P01`) }]
+    ])('refuses %j', async (body) => {
+      expect((await call('/admin/sweep/rush', body)).status).toBe(400)
+      expect(asked).toEqual([])
+    })
+
+    it('answers 503 without the price Worker', async () => {
+      deps.env = { ...deps.env, PRICE_WORKER_URL: '' }
+      expect((await call('/admin/sweep/rush', { sets: ['AP01'] })).status).toBe(503)
+    })
+  })
 })
 
 describe('CATALOG_TABLES', () => {

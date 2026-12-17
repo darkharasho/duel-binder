@@ -11,6 +11,7 @@ import { onePieceFacets, onePieceWhere, opRarityWhere, opVersionWhere } from './
 import { magicFacets, magicLocalName, magicWhere, mtgFinishWhere } from './mtgFilters'
 import { rushFacets, rushLocalName, rushRarityWhere, rushSetWhere, rushWhere } from './rushFilters'
 import { mtgBaseRaritySql } from '../../shared/games/magic'
+import { rushBaseRaritySql } from '../../shared/games/rush'
 import { catalogRollup } from './rollup'
 import { marketOnlyGame, setPrice } from './priceRule'
 
@@ -332,9 +333,11 @@ export function browseCards(db: SqlDb, f: BrowseFilters, scope: Scope = LOCAL): 
   const limit = Math.min(Math.max(1, Math.floor(f.limit ?? 120)), MAX_LIMIT)
   const offset = Math.max(0, Math.floor(f.offset ?? 0))
   // A rarity filter's printing comes first, so its photo shows on the tile (an overframe's art).
-  const rarities = f.rarities?.length ? f.rarities : []
+  // Rush filters by its own rarity list, on the word before a version.
+  const rushRarities = game === 'rush' && f.rushRarities?.length ? f.rushRarities : []
+  const rarities = rushRarities.length ? rushRarities : f.rarities?.length ? f.rarities : []
   const ofRarity = rarities.length
-    ? `(${game === 'mtg' ? mtgBaseRaritySql('p.set_rarity') : rarityLabel('p')}) NOT IN (${rarities.map(() => '?').join(',')}), `
+    ? `(${rushRarities.length ? rushBaseRaritySql('p.set_rarity') : game === 'mtg' ? mtgBaseRaritySql('p.set_rarity') : rarityLabel('p')}) NOT IN (${rarities.map(() => '?').join(',')}), `
     : ''
   // Art and the default printing are looked up only for the page, after sorting and limiting. With
   // every language, an English printing is preselected over the rest. Only a flagged Pokémon
@@ -400,6 +403,9 @@ export function browseCards(db: SqlDb, f: BrowseFilters, scope: Scope = LOCAL): 
     game === 'mtg'
       ? magicExtras(db, [...new Set([...focusCards.keys(), ...rows.map((r) => r.id)])])
       : null
+  // A Rush printing has art of its own (an Over Rush Rare's is another picture): the tile shows its
+  // default printing's, when the card has it, so the tile and the panel it opens agree.
+  const rushArt = game === 'rush' ? printingArt(db, [...rows, ...focusCards.values()]) : null
   const toCard = (r: BrowseRow): BrowseCard => ({
     id: r.id,
     name: r.name,
@@ -411,7 +417,7 @@ export function browseCards(db: SqlDb, f: BrowseFilters, scope: Scope = LOCAL): 
     linkval: r.linkval,
     atk: r.atk,
     def: r.def,
-    imageId: r.image_id,
+    imageId: rushArt?.get(r.id) ?? r.image_id,
     price: pagePriced ? (r.page_price ?? null) : r.price,
     releasedAt: r.released_at,
     owned: r.owned,
@@ -432,6 +438,31 @@ export function browseCards(db: SqlDb, f: BrowseFilters, scope: Scope = LOCAL): 
     ]
   })
   return { total: focus.length + n, cards: [...focusTiles, ...rows.map(toCard)] }
+}
+
+/** Each row's default printing's own art, by card id, where the card has that image. */
+function printingArt(db: SqlDb, rows: BrowseRow[]): Map<number, number> {
+  const out = new Map<number, number>()
+  const ids = rows.flatMap((r) => (r.default_printing_id === null ? [] : [r.default_printing_id]))
+  if (ids.length === 0) return out
+  const found = db
+    .prepare(
+      `SELECT p.card_id, p.language, p.set_rarity_code, p.contributed,
+         (SELECT json_group_array(i.image_id) FROM card_images i WHERE i.card_id = p.card_id) AS images
+       FROM card_printings p WHERE p.id IN (SELECT value FROM json_each(?))`
+    )
+    .all(JSON.stringify(ids)) as {
+    card_id: number
+    language: string
+    set_rarity_code: string
+    contributed: number
+    images: string
+  }[]
+  for (const p of found) {
+    const art = printingArtImageId(p)
+    if (art !== null && (JSON.parse(p.images) as number[]).includes(art)) out.set(p.card_id, art)
+  }
+  return out
 }
 
 /**

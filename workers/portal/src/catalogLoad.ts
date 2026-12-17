@@ -14,6 +14,8 @@ import { listSetNames } from '../../../src/main/repo/sets'
 import { browseFacetsFast } from '../../../src/main/repo/browse'
 import { userScope } from './scope'
 import { settleAllRollups, settleRollups } from './rollups'
+import { RUSH_FORCE_MAX_SETS, forceRushSweep } from './rushSweep'
+import { sweepClientFor } from './sweep'
 
 const MAX_ITEMS = 5000
 /** Keys per /admin/img/set-symbols/missing request: each is an R2 read. */
@@ -233,6 +235,25 @@ export async function adminRoute(req: Request, deps: AppDeps): Promise<Response>
     return putFingerprintRefs(req, deps)
   if (req.method === 'POST' && path === '/admin/scan/fingerprints/rollback') {
     return rollbackFingerprints(req, deps)
+  }
+
+  // Prices named Rush sets now, past the sweep's daily caps (scripts and curl).
+  if (req.method === 'POST' && path === '/admin/sweep/rush') {
+    const body: unknown = await req.json().catch(() => null)
+    const sets = isObject(body) ? body.sets : null
+    if (
+      !Array.isArray(sets) ||
+      sets.length === 0 ||
+      sets.length > RUSH_FORCE_MAX_SETS ||
+      !sets.every((s): s is string => typeof s === 'string' && /^[A-Z0-9]{3,5}$/.test(s))
+    )
+      return json(
+        { error: `Body must be { sets }: 1 to ${RUSH_FORCE_MAX_SETS} Rush set codes` },
+        400
+      )
+    const client = sweepClientFor(deps.env)
+    if (!client) return json({ error: 'No price Worker' }, 503)
+    return json({ results: await forceRushSweep(deps.db, client, sets, deps.now()) })
   }
 
   if (req.method === 'POST' && path === '/admin/img/warm') {

@@ -31,9 +31,9 @@ export interface PageView {
 export const REPO_URL = 'https://github.com/darkharasho/duel-binder'
 const TITLE = 'Duel Binder — a binder for your trading cards'
 const DESCRIPTION =
-  'Duel Binder catalogs your Yu-Gi-Oh!, Pokémon, Magic: The Gathering and One Piece cards. Scan them with a camera, follow their prices and finish your sets, on your computer, your phone and the web.'
+  'Duel Binder catalogs your Yu-Gi-Oh!, Rush Duel, Pokémon, Magic: The Gathering and One Piece cards. Scan them with a camera, follow their prices and finish your sets, on your computer, your phone and the web.'
 const LEAD =
-  'Scan your <span class="nowrap">Yu-Gi-Oh!</span>, Pokémon, Magic and One Piece cards with a camera, or add them by hand. Duel Binder finds the exact printing, keeps prices up to date and shows what each set still needs.'
+  'Scan your <span class="nowrap">Yu-Gi-Oh!</span>, Rush Duel, Pokémon, Magic and One Piece cards with a camera, or add them by hand. Duel Binder finds the exact printing, keeps prices up to date and shows what each set still needs.'
 
 // The D binder mark, as in the app's sidebar (src/renderer/src/assets/logo-mark.svg). It stands in
 // for the name, so its alt text is the name.
@@ -135,6 +135,11 @@ const GAMES: { id: keyof typeof FANS; name: string; body: string }[] = [
     body: 'TCG and OCG printings, in English, Japanese, Korean, Chinese and the European languages.'
   },
   {
+    id: 'rush',
+    name: 'Rush Duel',
+    body: 'Japanese Rush Duel sets, every rarity down to Over Rush Rare.'
+  },
+  {
     id: 'pkm',
     name: 'Pokémon',
     body: 'English, Japanese, Chinese and European sets, plus a Pokédex to fill.'
@@ -156,7 +161,7 @@ function games(appUrl: string): string {
     const fan = FANS[g.id]
     return `<div class="game g-${g.id}" data-wash="${esc(fan.wash)}"><div><h3>${g.name}</h3><p>${g.body}</p><p class="data mono">${esc(fan.codes)}</p></div><div class="fan" aria-hidden="true">${fan.ids.map((id) => cardImg(appUrl, id)).join('')}</div></div>`
   }).join('\n')
-  return `<section class="games" id="games"><h2>Four games, each with its own binder</h2><p class="intro">Each game keeps its own collection, sets and prices. Switch between them from the sidebar.</p>
+  return `<section class="games" id="games"><h2>Five games, each with its own binder</h2><p class="intro">Each game keeps its own collection, sets and prices. Switch between them from the sidebar.</p>
 ${rows}
 </section>`
 }

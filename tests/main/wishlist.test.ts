@@ -28,6 +28,7 @@ import { withGameAccess, withOwnerOnlyPokemon } from '../fixtures/ownerOnlyGame'
 withOwnerOnlyPokemon()
 withGameAccess('mtg', 'testers')
 withGameAccess('op', 'testers')
+withGameAccess('rush', 'testers')
 
 const T1 = new Date('2026-10-25T11:00:00.000Z')
 const T2 = new Date('2026-10-25T12:00:00.000Z')

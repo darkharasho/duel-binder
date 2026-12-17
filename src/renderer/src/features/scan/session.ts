@@ -192,11 +192,15 @@ export function useScanSession(
         const opt = row?.options.find((o) => o.printingId === printingId)
         if (!row || !opt) return list
         // A reprint in another set is another card: its name, and an artwork of its own, which
-        // the collection needs the printing's card to have.
+        // the collection needs the printing's card to have. A printing of the same card with art
+        // of its own (a Rush Over Rush Rare, a One Piece parallel) takes that art, or the entry
+        // keeps the other rarity's picture.
         const card =
-          opt.cardId === row.cardId
-            ? {}
-            : { cardId: opt.cardId, name: opt.name, imageId: opt.imageIds[0] ?? row.imageId }
+          opt.cardId !== row.cardId
+            ? { cardId: opt.cardId, name: opt.name, imageId: opt.imageIds[0] ?? row.imageId }
+            : opt.imageIds.length > 0 && !opt.imageIds.includes(row.imageId)
+              ? { imageId: opt.imageIds[0] }
+              : {}
         const next: ScanRow = {
           ...row,
           ...card,

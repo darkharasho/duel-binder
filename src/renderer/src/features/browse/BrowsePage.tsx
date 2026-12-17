@@ -316,8 +316,9 @@ export function BrowsePage({ onAddCard }: Props): React.JSX.Element {
                   <TiltCard className="mb-2">
                     <CardArt
                       imageId={c.imageId}
-                      // Filtered to a rarity, the tile shows that rarity's printing (an overframe).
-                      printingId={filters.rarities?.length ? c.defaultPrintingId : undefined}
+                      // The photo of the printing the tile opens on, so the two agree: a rarity
+                      // filter's printing (an overframe), a version tile's, else the default one.
+                      printingId={c.defaultPrintingId}
                       size={tileImage}
                       alt={c.name}
                       className="w-full rounded-[4px] shadow-[0_8px_20px_rgb(0_0_0/0.45)]"

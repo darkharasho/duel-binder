@@ -98,6 +98,7 @@ export function CardFolders({
               <span className="min-w-0 truncate">{gradeTitle(s)} · Move to…</span>
               <FolderPicker
                 game={game}
+                label={`Folder for ${gradeTitle(s)}`}
                 value={folderUid ?? UNFILED}
                 onChange={(v) => fileSlab.mutate({ slab: s, folderUid: v === UNFILED ? null : v })}
                 allowAll={false}

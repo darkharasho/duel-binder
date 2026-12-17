@@ -280,7 +280,7 @@ describe('folders on the card panel', () => {
       }
     })
     renderWithProviders(<CardFolders cardId={101} game="ygo" />, { api })
-    await user.click(await screen.findByRole('combobox', { name: 'Folder' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Folder for PSA 10' }))
     await user.click(await screen.findByRole('option', { name: 'Dad' }))
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith(

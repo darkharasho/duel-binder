@@ -64,6 +64,10 @@ export interface Scope {
   graded: WishlistScope
   /** `decks` scoping: the same shape as `wishlist`. */
   decks: WishlistScope
+  /** `folders` scoping: the same shape as `wishlist`. */
+  folders: WishlistScope
+  /** `folder_items` scoping: the same shape as `wishlist`. */
+  folderItems: WishlistScope
   /**
    * value_snapshots scoping. `insertCols`/`insertVals` are comma-terminated fragments placed before
    * `date` / `?` in an INSERT (and `insertCols + 'date'` is the upsert conflict target); `where` limits a read
@@ -186,6 +190,20 @@ export function localScope(game: string, owner: string = ACTIVE_OWNER): Scope {
       touch: 'dirty = 1'
     },
     decks: {
+      ownerCol: 'owner_id',
+      owner,
+      markerCol: 'dirty',
+      marker: '1',
+      touch: 'dirty = 1'
+    },
+    folders: {
+      ownerCol: 'owner_id',
+      owner,
+      markerCol: 'dirty',
+      marker: '1',
+      touch: 'dirty = 1'
+    },
+    folderItems: {
       ownerCol: 'owner_id',
       owner,
       markerCol: 'dirty',

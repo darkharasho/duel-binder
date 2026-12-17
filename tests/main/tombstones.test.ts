@@ -260,6 +260,7 @@ const ENTRY_REFS: Record<string, [count: number, kind: string]> = {
   'src/main/repo/wishlist.ts': [2, LIVE],
   'src/main/repo/binders.ts': [1, LIVE],
   'src/main/repo/decks.ts': [1, SCOPED],
+  'src/main/repo/folders.ts': [2, SCOPED],
   'workers/portal/src/friends.ts': [
     1,
     'live rows for the card count; all rows incl. tombstones for the last-change time'

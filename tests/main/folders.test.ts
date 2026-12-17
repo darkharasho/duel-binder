@@ -1,0 +1,152 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import type Database from 'better-sqlite3'
+import { addEntry } from '../../src/main/repo/collection'
+import { CollectionError } from '../../src/main/repo/collection'
+import {
+  addToFolder,
+  effectiveShares,
+  folderSummary,
+  listFolders,
+  moveCopies,
+  removeFolder,
+  saveFolder,
+  tidyShares
+} from '../../src/main/repo/folders'
+import { saveGraded } from '../../src/main/repo/graded'
+import { LOCAL } from '../../src/main/repo/scope'
+import { MAX_FOLDERS, UNFILED } from '../../src/shared/folders'
+import { seededDb } from './helpers'
+
+const T1 = new Date('2026-12-17T10:00:00.000Z')
+const T2 = new Date('2026-12-17T11:00:00.000Z')
+const T3 = new Date('2026-12-17T12:00:00.000Z')
+
+interface P {
+  id: number
+  imageId: number
+  pkey: string
+}
+
+const firstPrinting = (db: Database.Database): P =>
+  db
+    .prepare(
+      `SELECT p.id, p.pkey,
+         (SELECT i.image_id FROM card_images i WHERE i.card_id = p.card_id ORDER BY i.sort_order LIMIT 1) AS imageId
+       FROM card_printings p WHERE p.game = 'ygo' AND p.pkey IS NOT NULL AND p.language = 'en'
+       ORDER BY p.id LIMIT 1`
+    )
+    .get() as P
+
+describe('folders repo', () => {
+  let db: Database.Database
+  let p: P
+  let dad: string
+  let mom: string
+  const key = (): string => `${p.pkey}|${p.imageId}`
+  const eff = (uid: string): number =>
+    effectiveShares(db, LOCAL).get(key())?.find((s) => s.folderUid === uid)?.quantity ?? 0
+  const unfiled = (owned: number): number =>
+    owned - (effectiveShares(db, LOCAL).get(key()) ?? []).reduce((n, s) => n + s.quantity, 0)
+
+  beforeEach(async () => {
+    db = await seededDb()
+    p = firstPrinting(db)
+    db.prepare('UPDATE card_printings SET market_price = 5 WHERE id = ?').run(p.id)
+    dad = saveFolder(db, { game: 'ygo', name: 'Dad' }, T1, LOCAL).uid
+    mom = saveFolder(db, { game: 'ygo', name: 'Mom' }, T2, LOCAL).uid
+  })
+
+  it('saves and lists folders in order, with a cap per game', () => {
+    expect(listFolders(db, LOCAL).map((f) => f.name)).toEqual(['Dad', 'Mom'])
+    for (let i = 2; i < MAX_FOLDERS; i++) saveFolder(db, { game: 'ygo', name: `F${i}` }, T3, LOCAL)
+    expect(() => saveFolder(db, { game: 'ygo', name: 'one too many' }, T3, LOCAL)).toThrow(
+      CollectionError
+    )
+    expect(() => saveFolder(db, { game: 'ygo', name: '  ' }, T3, LOCAL)).toThrow(CollectionError)
+    // Another game has its own cap; renaming an existing one is fine at the cap.
+    db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('active_game', 'pkm')").run()
+    expect(saveFolder(db, { game: 'pkm', name: 'Pika' }, T3, LOCAL).game).toBe('pkm')
+    db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('active_game', 'ygo')").run()
+    expect(saveFolder(db, { uid: dad, game: 'ygo', name: 'Papa' }, T3, LOCAL).name).toBe('Papa')
+  })
+
+  it('shows stored counts when they fit the entry', () => {
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', mom, 1, T2, LOCAL)
+    expect([eff(dad), eff(mom), unfiled(3)]).toEqual([2, 1, 0])
+  })
+
+  it('clamps in folder order when the entry shrinks behind its back', () => {
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', mom, 1, T2, LOCAL)
+    db.prepare('UPDATE collection_entries SET quantity = 2').run()
+    expect([eff(dad), eff(mom), unfiled(2)]).toEqual([2, 0, 0])
+    const keyed = effectiveShares(db, LOCAL, [{ pkey: p.pkey, imageId: p.imageId }])
+    expect(keyed.get(key())).toEqual([{ folderUid: dad, quantity: 2 }])
+  })
+
+  it('moves copies from Unfiled, never more than the source holds', () => {
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    moveCopies(db, { printingId: p.id, imageId: p.imageId, from: null, to: dad, quantity: 2 }, T2, LOCAL)
+    expect([eff(dad), unfiled(3)]).toEqual([2, 1])
+    expect(() =>
+      moveCopies(db, { printingId: p.id, imageId: p.imageId, from: null, to: dad, quantity: 5 }, T2, LOCAL)
+    ).toThrow(CollectionError)
+    // Folder to folder, and folder to Unfiled.
+    moveCopies(db, { printingId: p.id, imageId: p.imageId, from: dad, to: mom, quantity: 1 }, T3, LOCAL)
+    expect([eff(dad), eff(mom), unfiled(3)]).toEqual([1, 1, 1])
+    moveCopies(db, { printingId: p.id, imageId: p.imageId, from: mom, to: null, quantity: 1 }, T3, LOCAL)
+    expect([eff(dad), eff(mom), unfiled(3)]).toEqual([1, 0, 2])
+  })
+
+  it('removing a folder files its copies as Unfiled and frees its slabs', () => {
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    const slab = saveGraded(db, { printingId: p.id, company: 'PSA', grade: '10', value: 40 }, T2)
+    db.prepare('UPDATE graded_copies SET folder_uid = ? WHERE uid = ?').run(dad, slab)
+    removeFolder(db, dad, T3, LOCAL)
+    expect(listFolders(db, LOCAL).map((f) => f.uid)).toEqual([mom])
+    expect([eff(dad), unfiled(3)]).toEqual([0, 3])
+    const g = db.prepare('SELECT folder_uid, dirty FROM graded_copies WHERE uid = ?').get(slab) as {
+      folder_uid: string | null
+      dirty: number
+    }
+    expect(g).toEqual({ folder_uid: null, dirty: 1 })
+    expect(
+      (db.prepare('SELECT quantity FROM collection_entries').get() as { quantity: number }).quantity
+    ).toBe(3)
+  })
+
+  it('tidies shares whose entry is gone, so a re-add starts Unfiled', () => {
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    LOCAL.deleteEntry(db, e.id, T2.toISOString())
+    expect(tidyShares(db, T3, LOCAL)).toBe(1)
+    expect(tidyShares(db, T3, LOCAL)).toBe(0)
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 4 }, T3)
+    expect([eff(dad), unfiled(4)]).toEqual([0, 4])
+  })
+
+  it('summarises a folder with its slabs, and Unfiled', () => {
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    const slab = saveGraded(db, { printingId: p.id, company: 'PSA', grade: '10', value: 40 }, T2)
+    db.prepare('UPDATE graded_copies SET folder_uid = ? WHERE uid = ?').run(dad, slab)
+    expect(folderSummary(db, dad, LOCAL)).toEqual({
+      totalCards: 2,
+      uniqueCards: 1,
+      totalValue: 10,
+      slabs: 1,
+      slabValue: 40
+    })
+    expect(folderSummary(db, UNFILED, LOCAL)).toEqual({
+      totalCards: 1,
+      uniqueCards: 1,
+      totalValue: 5,
+      slabs: 0,
+      slabValue: 0
+    })
+  })
+})

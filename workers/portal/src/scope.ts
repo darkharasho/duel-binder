@@ -25,6 +25,12 @@ export const NEXT_GRADED_SEQ = '(SELECT COALESCE(MAX(seq), 0) + 1 FROM graded_co
 /** SQL for the next decks seq: one past the highest in use (the column is unique). */
 export const NEXT_DECK_SEQ = '(SELECT COALESCE(MAX(seq), 0) + 1 FROM decks)'
 
+/** SQL for the next folders seq: one past the highest in use (the column is unique). */
+export const NEXT_FOLDERS_SEQ = '(SELECT COALESCE(MAX(seq), 0) + 1 FROM folders)'
+
+/** SQL for the next folder_items seq: one past the highest in use (the column is unique). */
+export const NEXT_FOLDER_ITEMS_SEQ = '(SELECT COALESCE(MAX(seq), 0) + 1 FROM folder_items)'
+
 /** One user's live (non-deleted) rows of one game on the server. */
 export function userScope(userId: number, game: GameId): Scope {
   if (!Number.isSafeInteger(userId)) throw new Error(`Invalid user id: ${userId}`)
@@ -104,6 +110,20 @@ export function userScope(userId: number, game: GameId): Scope {
       markerCol: 'seq',
       marker: NEXT_DECK_SEQ,
       touch: `seq = ${NEXT_DECK_SEQ}`
+    },
+    folders: {
+      ownerCol: 'user_id',
+      owner: String(userId),
+      markerCol: 'seq',
+      marker: NEXT_FOLDERS_SEQ,
+      touch: `seq = ${NEXT_FOLDERS_SEQ}`
+    },
+    folderItems: {
+      ownerCol: 'user_id',
+      owner: String(userId),
+      markerCol: 'seq',
+      marker: NEXT_FOLDER_ITEMS_SEQ,
+      touch: `seq = ${NEXT_FOLDER_ITEMS_SEQ}`
     },
     snapshotTable: {
       insertCols: 'user_id, game, ',

@@ -770,6 +770,12 @@ export interface BinderCard {
   /** As on EntryView. */
   photoPrintingId?: number | null
   /**
+   * The printing the slot's wishlist heart wants: a printing slot's own; for a card or art slot, the
+   * owned printing shown, or else the cheapest that could fill it. Null when the card has none;
+   * absent from a server that predates it.
+   */
+  wishPrintingId?: number | null
+  /**
    * When the slot came out: its printing's set date, or else the card's first release. Null when
    * undated, and absent from a server that predates it.
    */

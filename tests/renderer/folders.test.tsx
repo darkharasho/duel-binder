@@ -2,7 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Folder } from '@shared/folders'
 import type { GradedCopy } from '@shared/graded'
-import type { CardRow, EntryView, Printing } from '@shared/types'
+import type { AddEntryInput, CardDetail, CardRow, EntryView, Printing } from '@shared/types'
+import { AddCardDialog } from '@/features/add-card/AddCardDialog'
+import { CardFolders } from '@/features/folders/CardFolders'
 import { CollectionPage } from '@/features/collection/CollectionPage'
 import { GradedPage } from '@/features/graded/GradedPage'
 import { createMockApi, renderWithProviders } from './mockApi'
@@ -180,5 +182,165 @@ describe('folders on the Graded page', () => {
     renderWithProviders(<GradedPage />, { api })
     await pick('Dad')
     await waitFor(() => expect(list).toHaveBeenLastCalledWith('dad-uid'))
+  })
+})
+
+describe('folders on the card panel', () => {
+  beforeEach(() => localStorage.clear())
+
+  const forCard = async (): Promise<{
+    entries: {
+      entryId: number
+      shares: { folderUid: string; quantity: number }[]
+      unfiled: number
+    }[]
+    slabs: { uid: string; folderUid: string | null }[]
+  }> => ({
+    entries: [{ entryId: 1, shares: [{ folderUid: 'dad-uid', quantity: 2 }], unfiled: 1 }],
+    slabs: []
+  })
+
+  it('shows where the copies are filed', async () => {
+    const api = createMockApi({
+      collection: { forCard: async () => [dm] },
+      folders: { list: async () => [dad], forCard }
+    })
+    renderWithProviders(<CardFolders cardId={101} game="ygo" />, { api })
+    expect(await screen.findByText('In folders: 2 in Dad · 1 Unfiled')).toBeInTheDocument()
+  })
+
+  it('shows nothing when the game has no folders', async () => {
+    const list = vi.fn(async () => [])
+    const api = createMockApi({
+      collection: { forCard: async () => [dm] },
+      folders: { list, forCard }
+    })
+    renderWithProviders(<CardFolders cardId={101} game="ygo" />, { api })
+    await waitFor(() => expect(list).toHaveBeenCalled())
+    expect(screen.queryByText(/In folders/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move to…' })).not.toBeInTheDocument()
+  })
+
+  it('moves one Unfiled copy into a folder', async () => {
+    const user = userEvent.setup()
+    const move = vi.fn(async () => undefined)
+    const api = createMockApi({
+      collection: { forCard: async () => [dm] },
+      folders: { list: async () => [dad], forCard, move }
+    })
+    renderWithProviders(<CardFolders cardId={101} game="ygo" />, { api })
+    await user.click(await screen.findByRole('button', { name: 'Move to…' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('combobox', { name: 'From' }))
+    await user.click(await screen.findByRole('option', { name: /Unfiled/ }))
+    await user.click(within(dialog).getByRole('combobox', { name: 'To' }))
+    await user.click(await screen.findByRole('option', { name: 'Dad' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }))
+    await waitFor(() =>
+      expect(move).toHaveBeenCalledWith({
+        printingId: 1,
+        imageId: 101,
+        from: null,
+        to: 'dad-uid',
+        quantity: 1
+      })
+    )
+  })
+
+  it('files a slab with graded:save', async () => {
+    const user = userEvent.setup()
+    const save = vi.fn(async () => 's1')
+    const slab = {
+      uid: 's1',
+      game: 'ygo',
+      folderUid: null,
+      pkey: 'pk',
+      card,
+      printing,
+      imageId: 101,
+      printingScan: true,
+      company: 'PSA',
+      grade: '10',
+      label: '',
+      cert: '1',
+      subgrades: '',
+      value: 5,
+      paid: null,
+      notes: '',
+      rawPrice: 1,
+      market: null,
+      createdAt: '2026-11-01T00:00:00Z'
+    } as GradedCopy
+    const api = createMockApi({
+      collection: { forCard: async () => [] },
+      graded: { forCard: async () => [slab], save },
+      folders: {
+        list: async () => [dad],
+        forCard: async () => ({ entries: [], slabs: [{ uid: 's1', folderUid: null }] })
+      }
+    })
+    renderWithProviders(<CardFolders cardId={101} game="ygo" />, { api })
+    await user.click(await screen.findByRole('combobox', { name: 'Folder' }))
+    await user.click(await screen.findByRole('option', { name: 'Dad' }))
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({ uid: 's1', printingId: 1, folderUid: 'dad-uid' })
+      )
+    )
+  })
+})
+
+describe('File into on the add dialog', () => {
+  beforeEach(() => localStorage.clear())
+
+  const detail: CardDetail = {
+    card,
+    printings: [printing],
+    images: [{ imageId: 101, cardId: 101, sortOrder: 0 }]
+  }
+  const open = async (
+    add: ReturnType<typeof vi.fn<(i: AddEntryInput) => Promise<never>>>
+  ): Promise<ReturnType<typeof userEvent.setup>> => {
+    const user = userEvent.setup()
+    const api = createMockApi({
+      cards: {
+        search: async () => [
+          {
+            id: 101,
+            name: 'Dark Magician',
+            type: 'Normal Monster',
+            defaultImageId: 101,
+            matchedSetCode: null
+          }
+        ],
+        get: async () => detail
+      },
+      collection: { add },
+      folders: { list: async () => [dad] }
+    })
+    renderWithProviders(<AddCardDialog open onOpenChange={() => {}} />, { api })
+    await user.type(await screen.findByPlaceholderText(/Search cards/), 'dark')
+    await user.click(await screen.findByText('Dark Magician'))
+    await user.click(await screen.findByText('LOB-EN001'))
+    return user
+  }
+
+  it('sends the picked folder', async () => {
+    const add = vi.fn(async (_input: AddEntryInput) => ({}) as never)
+    const user = await open(add)
+    await user.click(await screen.findByRole('combobox', { name: 'File into' }))
+    await user.click(await screen.findByRole('option', { name: 'Dad' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(add).toHaveBeenCalledWith(expect.objectContaining({ folderUid: 'dad-uid' }))
+    )
+  })
+
+  it('files nothing by default', async () => {
+    const add = vi.fn(async (_input: AddEntryInput) => ({}) as never)
+    const user = await open(add)
+    await user.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(add).toHaveBeenCalled())
+    expect(add.mock.calls[0][0]).not.toHaveProperty('folderUid')
   })
 })

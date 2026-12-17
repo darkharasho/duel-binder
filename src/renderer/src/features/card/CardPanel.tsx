@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { LoadingState } from '@/components/ui/loading'
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { EntryEditor } from '@/features/collection/EntryEditor'
+import { CardFolders } from '@/features/folders/CardFolders'
 import { FriendCopies } from '@/features/friends/FriendCopies'
 import { FriendWants } from '@/features/friends/FriendWants'
 import { GradedCopies } from '@/features/graded/GradedCopies'
@@ -92,7 +93,7 @@ export function CardPanel({
   nav,
   slab
 }: CardPanelProps): React.JSX.Element {
-  const { def } = useGame()
+  const { def, game } = useGame()
   const detail = useQuery({
     queryKey: queryKeys.card(cardId),
     queryFn: () => api.cards.get(cardId)
@@ -310,6 +311,8 @@ export function CardPanel({
           onClose={onClose}
         />
       )}
+
+      <CardFolders cardId={cardId} game={game} />
 
       {name && (
         <GradedCopies

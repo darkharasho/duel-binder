@@ -43,6 +43,9 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { UNFILED } from '@shared/folders'
+import { FolderPicker } from '@/features/folders/FolderPicker'
+import { readFolderChoice } from '@/features/folders/useFolderChoice'
 import { Input } from '@/components/ui/input'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
@@ -103,6 +106,13 @@ export function AddCardDialog({
   const [preferredId, setPreferredId] = useState<number | null>(null)
   const [seeded, setSeeded] = useState<AddCardDialogProps['initial']>(null)
   const [highlight, setHighlight] = useState<string | undefined>()
+  // The folder the copies are filed into; undefined until picked, then the Collection page's own.
+  const [filedInto, setFiledInto] = useState<string | undefined>()
+  const folders = useQuery({
+    queryKey: queryKeys.folders(def.id),
+    queryFn: () => api.folders.list(),
+    enabled: open
+  })
   // The dialog's own copy of the language filter: null until the user picks, then it follows the
   // shared setting (or the language of the printing the dialog was opened on).
   const [sharedLanguage] = useLanguageFilter()
@@ -126,6 +136,15 @@ export function AddCardDialog({
     queryFn: () => api.collection.forCard(card!.id),
     enabled: open && card !== null
   })
+
+  const pageFolder = readFolderChoice(def.id)
+  const folderValue =
+    filedInto ??
+    (pageFolder !== null &&
+    (pageFolder === UNFILED || folders.data?.some((f) => f.uid === pageFolder))
+      ? pageFolder
+      : UNFILED)
+  const folderUid = folderValue === UNFILED ? undefined : folderValue
 
   const printings = (detail.data?.printings ?? []).filter((p) => !p.missingFromApi)
   const images = [...(detail.data?.images ?? [])].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -168,6 +187,7 @@ export function AddCardDialog({
     setCard(null)
     setPrinting(null)
     setQuantity('1')
+    setFiledInto(undefined)
     setPreferredId(null)
     setPickedLanguage(null)
     setHighlight(undefined)
@@ -175,7 +195,12 @@ export function AddCardDialog({
 
   const add = useMutation({
     mutationFn: () =>
-      api.collection.add({ printingId: printing!.id, imageId: imageId(printing), quantity: qty }),
+      api.collection.add({
+        printingId: printing!.id,
+        imageId: imageId(printing),
+        quantity: qty,
+        ...(folderUid ? { folderUid } : {})
+      }),
     onSuccess: () => {
       void invalidateAfterEdit(qc)
       toast.success(`Added ${qty} × ${card!.name} (${printing!.setCode})`)
@@ -460,6 +485,19 @@ export function AddCardDialog({
                 className="w-28 font-mono text-xl tabular-nums"
               />
             </label>
+            {(folders.data?.length ?? 0) > 0 && (
+              <div className="grid gap-1.5 font-mono text-[11px] tracking-[0.14em] uppercase">
+                File into
+                <FolderPicker
+                  game={def.id}
+                  value={folderValue}
+                  onChange={(v) => setFiledInto(v ?? UNFILED)}
+                  allowAll={false}
+                  allowCreate={false}
+                  label="File into"
+                />
+              </div>
+            )}
             <Button
               type="submit"
               className="rounded-full px-6"

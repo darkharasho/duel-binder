@@ -6,6 +6,11 @@ import { api, queryKeys } from '@/lib/api'
 
 const keyOf = (game: GameId): string => `collection.folder.${game}`
 
+/** The folder the Collection page last showed for a game (null is All). */
+export function readFolderChoice(game: GameId): string | null {
+  return read(game)
+}
+
 function read(game: GameId): string | null {
   try {
     return localStorage.getItem(keyOf(game))

@@ -22,13 +22,16 @@ export function FolderPicker({
   value,
   onChange,
   allowAll = true,
-  allowCreate = true
+  allowCreate = true,
+  label = 'Folder'
 }: {
   game: GameId
   value: string | null
   onChange: (v: string | null) => void
   allowAll?: boolean
   allowCreate?: boolean
+  /** The trigger's accessible name. */
+  label?: string
 }): React.JSX.Element {
   const folders = useQuery({ queryKey: queryKeys.folders(game), queryFn: () => api.folders.list() })
   const [creating, setCreating] = useState(false)
@@ -42,7 +45,7 @@ export function FolderPicker({
           else onChange(v === ALL ? null : v)
         }}
       >
-        <SelectTrigger aria-label="Folder" className="w-auto max-w-40 min-w-0">
+        <SelectTrigger aria-label={label} className="w-auto max-w-40 min-w-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

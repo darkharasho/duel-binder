@@ -81,6 +81,8 @@ export interface GradedDraft extends GradedFields {
   printingId: number
   /** The art in the case; the printing's own art (or the card's first) when left out. */
   imageId?: number
+  /** The folder the slab is filed in; null or left out is Unfiled. */
+  folderUid?: string | null
 }
 
 /** A slab as the app shows it. */
@@ -92,6 +94,8 @@ export interface GradedCopy extends GradedFields {
   card: CardRow
   printing: Printing
   imageId: number
+  /** The folder it is filed in; null is Unfiled. */
+  folderUid: string | null
   /** As on EntryView: whether the printing's own scan shows. */
   printingScan: boolean
   photoPrintingId?: number | null

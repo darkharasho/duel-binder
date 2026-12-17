@@ -13,7 +13,7 @@ import {
 } from '../../shared/folders'
 import { gradedTotals } from '../../shared/graded'
 import { CollectionError, listEntries } from './collection'
-import { listGraded } from './graded'
+import { gradedForCard, listGraded } from './graded'
 import { LOCAL, scopeGame, type Scope } from './scope'
 
 const MAX_UID = 64
@@ -340,7 +340,9 @@ export function addToFolder(
 /** A printing's folder key (`pkey`), or null when it has none. */
 export function pkeyOf(db: SqlDb, printingId: number, scope: Scope = LOCAL): string | null {
   const r = db
-    .prepare(`SELECT p.pkey AS pkey FROM card_printings p WHERE p.id = ? AND +p.game = ${scope.game}`)
+    .prepare(
+      `SELECT p.pkey AS pkey FROM card_printings p WHERE p.id = ? AND +p.game = ${scope.game}`
+    )
     .get(printingId) as { pkey: string | null } | undefined
   return r?.pkey ?? null
 }
@@ -429,9 +431,19 @@ export function rekeyShares(
     const folders = listFolders(db, scope)
     const src = storedShares(db, scope, folders, [from])
     if (src.length === 0) return
-    const dst = new Map(storedShares(db, scope, folders, [to]).map((s) => [s.folderUid, s.quantity]))
+    const dst = new Map(
+      storedShares(db, scope, folders, [to]).map((s) => [s.folderUid, s.quantity])
+    )
     for (const s of src) {
-      setStored(db, scope, s.folderUid, to.pkey, to.imageId, (dst.get(s.folderUid) ?? 0) + s.quantity, ts)
+      setStored(
+        db,
+        scope,
+        s.folderUid,
+        to.pkey,
+        to.imageId,
+        (dst.get(s.folderUid) ?? 0) + s.quantity,
+        ts
+      )
       setStored(db, scope, s.folderUid, from.pkey, from.imageId, 0, ts)
     }
   })()
@@ -471,7 +483,15 @@ export function moveCopies(
       if (s.quantity !== heldBy(s.folderUid))
         setStored(db, scope, s.folderUid, p.pkey, input.imageId, heldBy(s.folderUid), ts)
     if (input.from !== null)
-      setStored(db, scope, input.from, p.pkey, input.imageId, heldBy(input.from) - input.quantity, ts)
+      setStored(
+        db,
+        scope,
+        input.from,
+        p.pkey,
+        input.imageId,
+        heldBy(input.from) - input.quantity,
+        ts
+      )
     if (input.to !== null)
       setStored(db, scope, input.to, p.pkey, input.imageId, heldBy(input.to) + input.quantity, ts)
   })()
@@ -525,7 +545,9 @@ export function folderSummary(
     const filed = a.shares.reduce((n, s) => n + s.quantity, 0)
     pool.set(
       k,
-      unfiledView ? a.owned - filed : (a.shares.find((s) => s.folderUid === folderUid)?.quantity ?? 0)
+      unfiledView
+        ? a.owned - filed
+        : (a.shares.find((s) => s.folderUid === folderUid)?.quantity ?? 0)
     )
   }
   let totalCards = 0
@@ -534,7 +556,7 @@ export function folderSummary(
   const entries = listEntries(db, { sort: 'value', dir: 'desc' }, scope).sort((a, b) => a.id - b.id)
   for (const e of entries) {
     const pkey = keyById.get(e.id) ?? null
-    let q = 0
+    let q: number
     if (pkey === null) q = unfiledView ? e.quantity : 0
     else {
       const k = keyOf(pkey, e.imageId)
@@ -565,5 +587,95 @@ export function folderSummary(
     totalValue,
     slabs: g.count,
     slabValue: g.value
+  }
+}
+
+/** Whether the scope holds a live folder with this uid. */
+export function folderIsLive(db: SqlDb, uid: unknown, scope: Scope = LOCAL): boolean {
+  if (typeof uid !== 'string' || !uid || uid.length > MAX_UID) return false
+  return !!db
+    .prepare(`SELECT 1 AS x FROM folders f WHERE f.uid = ? AND ${scope.where('f')}`)
+    .get(uid)
+}
+
+interface EntryFolders {
+  shares: FolderShare[]
+  unfiled: number
+}
+
+/**
+ * Each live entry's copies by folder: a printing's effective shares handed out to its entries in id
+ * order, folder by folder; what no folder holds is Unfiled.
+ */
+function entryFolders(db: SqlDb, scope: Scope): Map<number, EntryFolders> {
+  const rows = db
+    .prepare(
+      `SELECT e.id AS id, e.quantity AS quantity, e.image_id AS image_id, p.pkey AS pkey
+       FROM collection_entries e
+       JOIN card_printings p ON p.id = e.printing_id AND +p.game = ${scope.game}
+       WHERE ${scope.where('e')} ORDER BY e.id`
+    )
+    .all() as { id: number; quantity: number; image_id: number; pkey: string | null }[]
+  const shares = effectiveShares(db, scope)
+  // What each (printing, folder) still has to hand out.
+  const left = new Map<string, number>()
+  for (const [k, list] of shares) for (const s of list) left.set(`${k}|${s.folderUid}`, s.quantity)
+  const out = new Map<number, EntryFolders>()
+  for (const r of rows) {
+    const k = r.pkey === null ? null : keyOf(r.pkey, r.image_id)
+    const mine: FolderShare[] = []
+    let rest = r.quantity
+    for (const s of (k && shares.get(k)) || []) {
+      const pool = left.get(`${k}|${s.folderUid}`) ?? 0
+      const q = Math.min(pool, rest)
+      if (q <= 0) continue
+      left.set(`${k}|${s.folderUid}`, pool - q)
+      rest -= q
+      mine.push({ folderUid: s.folderUid, quantity: q })
+    }
+    out.set(r.id, { shares: mine, unfiled: rest })
+  }
+  return out
+}
+
+/** Copies of each entry in one folder (or Unfiled); entries with none are left out. */
+export function folderQuantities(
+  db: SqlDb,
+  folder: string,
+  scope: Scope = LOCAL
+): Map<number, number> {
+  const out = new Map<number, number>()
+  for (const [id, f] of entryFolders(db, scope)) {
+    const q =
+      folder === UNFILED ? f.unfiled : (f.shares.find((s) => s.folderUid === folder)?.quantity ?? 0)
+    if (q > 0) out.set(id, q)
+  }
+  return out
+}
+
+export interface CardFolders {
+  entries: { entryId: number; shares: FolderShare[]; unfiled: number }[]
+  slabs: { uid: string; folderUid: string | null }[]
+}
+
+/** Where each of a card's entries' copies and slabs are filed. */
+export function foldersForCard(db: SqlDb, cardId: number, scope: Scope = LOCAL): CardFolders {
+  const all = entryFolders(db, scope)
+  const ids = (
+    db
+      .prepare(
+        `SELECT e.id AS id FROM collection_entries e
+         JOIN card_printings p ON p.id = e.printing_id AND +p.game = ${scope.game}
+         WHERE p.card_id = ? AND ${scope.where('e')} ORDER BY e.id`
+      )
+      .all(cardId) as { id: number }[]
+  ).map((r) => r.id)
+  return {
+    entries: ids.map((entryId) => ({
+      entryId,
+      shares: all.get(entryId)?.shares ?? [],
+      unfiled: all.get(entryId)?.unfiled ?? 0
+    })),
+    slabs: gradedForCard(db, cardId, scope).map((s) => ({ uid: s.uid, folderUid: s.folderUid }))
   }
 }

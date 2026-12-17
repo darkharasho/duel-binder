@@ -16,8 +16,12 @@ import {
 import { saveGraded } from '../../src/main/repo/graded'
 import { LOCAL } from '../../src/main/repo/scope'
 import { MAX_FOLDERS, UNFILED } from '../../src/shared/folders'
+import { listEntries } from '../../src/main/repo/collection'
+import { listGraded } from '../../src/main/repo/graded'
+import { createDataHandlers } from '../../src/main/ipc/dataHandlers'
 import { seededDb } from './helpers'
 
+const ALL = { sort: 'name', dir: 'asc' } as const
 const T1 = new Date('2026-12-17T10:00:00.000Z')
 const T2 = new Date('2026-12-17T11:00:00.000Z')
 const T3 = new Date('2026-12-17T12:00:00.000Z')
@@ -45,7 +49,9 @@ describe('folders repo', () => {
   let mom: string
   const key = (): string => `${p.pkey}|${p.imageId}`
   const eff = (uid: string): number =>
-    effectiveShares(db, LOCAL).get(key())?.find((s) => s.folderUid === uid)?.quantity ?? 0
+    effectiveShares(db, LOCAL)
+      .get(key())
+      ?.find((s) => s.folderUid === uid)?.quantity ?? 0
   const unfiled = (owned: number): number =>
     owned - (effectiveShares(db, LOCAL).get(key()) ?? []).reduce((n, s) => n + s.quantity, 0)
 
@@ -90,15 +96,35 @@ describe('folders repo', () => {
 
   it('moves copies from Unfiled, never more than the source holds', () => {
     addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
-    moveCopies(db, { printingId: p.id, imageId: p.imageId, from: null, to: dad, quantity: 2 }, T2, LOCAL)
+    moveCopies(
+      db,
+      { printingId: p.id, imageId: p.imageId, from: null, to: dad, quantity: 2 },
+      T2,
+      LOCAL
+    )
     expect([eff(dad), unfiled(3)]).toEqual([2, 1])
     expect(() =>
-      moveCopies(db, { printingId: p.id, imageId: p.imageId, from: null, to: dad, quantity: 5 }, T2, LOCAL)
+      moveCopies(
+        db,
+        { printingId: p.id, imageId: p.imageId, from: null, to: dad, quantity: 5 },
+        T2,
+        LOCAL
+      )
     ).toThrow(CollectionError)
     // Folder to folder, and folder to Unfiled.
-    moveCopies(db, { printingId: p.id, imageId: p.imageId, from: dad, to: mom, quantity: 1 }, T3, LOCAL)
+    moveCopies(
+      db,
+      { printingId: p.id, imageId: p.imageId, from: dad, to: mom, quantity: 1 },
+      T3,
+      LOCAL
+    )
     expect([eff(dad), eff(mom), unfiled(3)]).toEqual([1, 1, 1])
-    moveCopies(db, { printingId: p.id, imageId: p.imageId, from: mom, to: null, quantity: 1 }, T3, LOCAL)
+    moveCopies(
+      db,
+      { printingId: p.id, imageId: p.imageId, from: mom, to: null, quantity: 1 },
+      T3,
+      LOCAL
+    )
     expect([eff(dad), eff(mom), unfiled(3)]).toEqual([1, 0, 2])
   })
 
@@ -140,7 +166,11 @@ describe('folders repo', () => {
       )
       .get(p.id) as P
   const liveItems = (): number =>
-    (db.prepare('SELECT COUNT(*) AS n FROM folder_items WHERE deleted_at IS NULL').get() as { n: number }).n
+    (
+      db.prepare('SELECT COUNT(*) AS n FROM folder_items WHERE deleted_at IS NULL').get() as {
+        n: number
+      }
+    ).n
 
   it('lowering with no folder in view takes from Unfiled first, then folders', () => {
     const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
@@ -171,7 +201,9 @@ describe('folders repo', () => {
     addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
     updateEntry(db, e.id, { printingId: q.id, imageId: q.imageId }, T3, LOCAL)
     const at = (x: P): number =>
-      effectiveShares(db, LOCAL).get(`${x.pkey}|${x.imageId}`)?.find((s) => s.folderUid === dad)?.quantity ?? 0
+      effectiveShares(db, LOCAL)
+        .get(`${x.pkey}|${x.imageId}`)
+        ?.find((s) => s.folderUid === dad)?.quantity ?? 0
     expect([at(p), at(q)]).toEqual([0, 2])
     // Merge: an entry of p (Dad 1 of 2) moves onto q's entry (Dad 2 of 2).
     const e2 = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 2 }, T1)
@@ -187,7 +219,9 @@ describe('folders repo', () => {
     expect(liveItems()).toBe(0)
     addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 1 }, T3)
     addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 1, T3, LOCAL)
-    const set = db.prepare('SELECT set_name, language FROM card_printings WHERE id = ?').get(p.id) as {
+    const set = db
+      .prepare('SELECT set_name, language FROM card_printings WHERE id = ?')
+      .get(p.id) as {
       set_name: string
       language: 'en'
     }
@@ -215,5 +249,84 @@ describe('folders repo', () => {
       slabs: 0,
       slabValue: 0
     })
+  })
+
+  it('files copies on add, in the add itself, and a gone folder files to Unfiled', () => {
+    const add = { printingId: p.id, imageId: p.imageId, quantity: 1, folderUid: dad }
+    addEntry(db, add, T1)
+    const e = addEntry(db, add, T2)
+    expect([e.quantity, eff(dad)]).toEqual([2, 2])
+    const gone = addEntry(db, { ...add, folderUid: 'no-such-folder' }, T3)
+    expect([gone.quantity, eff(dad), unfiled(3)]).toEqual([3, 2, 1])
+    removeFolder(db, mom, T3, LOCAL)
+    const dead = addEntry(db, { ...add, folderUid: mom }, T3)
+    expect([dead.quantity, unfiled(4)]).toEqual([4, 2])
+  })
+
+  it('a repeated named add through the handler files once', async () => {
+    const handlers = createDataHandlers({
+      db,
+      onEdit: () => undefined,
+      availableGames: () => ['ygo'],
+      onGameChanged: () => undefined
+    })
+    const input = {
+      printingId: p.id,
+      imageId: p.imageId,
+      quantity: 1,
+      folderUid: dad,
+      requestId: 'r1'
+    }
+    await handlers['collection:add'](input)
+    const again = (await handlers['collection:add'](input)) as { quantity: number }
+    expect([again.quantity, eff(dad)]).toEqual([1, 1])
+  })
+
+  it('raising a quantity with a gone folder keeps the quantity and files to Unfiled', () => {
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 1 }, T1)
+    const up = updateEntry(db, e.id, { quantity: 3, folderUid: 'no-such-folder' }, T2, LOCAL)
+    expect([up.quantity, eff(dad), unfiled(3)]).toEqual([3, 0, 3])
+    removeFolder(db, mom, T3, LOCAL)
+    expect(updateEntry(db, e.id, { quantity: 4, folderUid: mom }, T3, LOCAL).quantity).toBe(4)
+  })
+
+  it("lists one folder or Unfiled with that folder's counts, sorted by them", () => {
+    const q = secondPrinting()
+    db.prepare('UPDATE card_printings SET market_price = 1 WHERE id = ?').run(q.id)
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addEntry(db, { printingId: q.id, imageId: q.imageId, quantity: 2 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    const all = listEntries(db, ALL, LOCAL)
+    expect(all.map((e) => e.quantity).sort()).toEqual([2, 3])
+    const inDad = listEntries(db, { ...ALL, folder: dad }, LOCAL)
+    expect(inDad.map((e) => [e.printing.id, e.quantity, e.totalValue])).toEqual([[p.id, 2, 10]])
+    const rest = listEntries(db, { ...ALL, folder: UNFILED, sort: 'quantity', dir: 'desc' }, LOCAL)
+    expect(rest.map((e) => [e.printing.id, e.quantity])).toEqual([
+      [q.id, 2],
+      [p.id, 1]
+    ])
+    expect(listEntries(db, { ...ALL, folder: mom }, LOCAL)).toEqual([])
+  })
+
+  it('files a slab and lists it by folder', () => {
+    const uid = saveGraded(
+      db,
+      { printingId: p.id, company: 'PSA', grade: '10', folderUid: dad },
+      T1,
+      LOCAL
+    )
+    const other = saveGraded(db, { printingId: p.id, company: 'PSA', grade: '9' }, T1, LOCAL)
+    expect(listGraded(db, LOCAL, { folder: dad }).map((s) => s.uid)).toEqual([uid])
+    expect(listGraded(db, LOCAL, { folder: UNFILED }).map((s) => s.uid)).toEqual([other])
+    // Editing without a folder leaves it filed; a gone folder files to Unfiled.
+    saveGraded(db, { uid, printingId: p.id, company: 'PSA', grade: '10' }, T2, LOCAL)
+    expect(listGraded(db, LOCAL).find((s) => s.uid === uid)?.folderUid).toBe(dad)
+    saveGraded(
+      db,
+      { uid, printingId: p.id, company: 'PSA', grade: '10', folderUid: null },
+      T2,
+      LOCAL
+    )
+    expect(listGraded(db, LOCAL).find((s) => s.uid === uid)?.folderUid).toBeNull()
   })
 })

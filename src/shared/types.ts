@@ -197,6 +197,8 @@ export interface AddEntryInput {
    * the first result instead of adding the copies twice.
    */
   requestId?: string
+  /** Files the new copies into this folder; a folder that is gone files them to Unfiled. */
+  folderUid?: string
 }
 
 export interface UpdateEntryInput {
@@ -214,6 +216,8 @@ export type SortKey = 'name' | 'value' | 'unitPrice' | 'quantity' | 'added' | 'r
 
 export interface CollectionFilters {
   q?: string
+  /** A folder uid, or UNFILED: only the copies in it (quantity and value count just those). */
+  folder?: string
   cardTypes?: string[]
   attributes?: string[]
   levelMin?: number

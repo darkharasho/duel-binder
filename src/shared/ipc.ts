@@ -85,6 +85,7 @@ import type { Prefs } from './prefs'
 import type { SupporterPlan, SupporterStatus } from './supporter'
 import type { BinderDraft, BinderEditAction, BinderTarget, RuleField } from './binders'
 import type { GradedCopy, GradedDraft } from './graded'
+import type { Folder, FolderDraft, FolderShare, FolderSummary, MoveCopiesInput } from './folders'
 import type { PackState } from './decks/pack'
 import type { DeckDetail, DeckDraft, DeckList, DeckVerdictMark } from './decks/types'
 import type { DeckLineRef } from './decks/ygo/lists'
@@ -228,10 +229,27 @@ export interface Api {
     /** Finds the catalog card for each pasted or imported deck line. */
     resolve(refs: DeckLineRef[]): Promise<DeckResolution[]>
   }
+  /** Folders: sub-collections of the game shown that hold copies; they never change totals or value. */
+  folders: {
+    list(): Promise<Folder[]>
+    /** Adds a folder (no uid) or renames/reorders one; returns it. */
+    save(draft: FolderDraft): Promise<Folder>
+    /** Deletes a folder; its cards become Unfiled. */
+    remove(uid: string): Promise<void>
+    /** Moves copies of a printing between folders (null is Unfiled). */
+    move(input: MoveCopiesInput): Promise<void>
+    /** Totals for a folder, or for Unfiled (UNFILED). */
+    summary(folder: string): Promise<FolderSummary>
+    /** Where a card's copies and slabs are filed. */
+    forCard(cardId: number): Promise<{
+      entries: { entryId: number; shares: FolderShare[]; unfiled: number }[]
+      slabs: { uid: string; folderUid: string | null }[]
+    }>
+  }
   /** Graded copies (slabs), in the game shown; private, and never counted toward completion. */
   graded: {
     /** The slabs, newest first. */
-    list(): Promise<GradedCopy[]>
+    list(folder?: string): Promise<GradedCopy[]>
     forCard(cardId: number): Promise<GradedCopy[]>
     /** Adds a slab (no uid) or edits one; returns its uid. */
     save(draft: GradedDraft): Promise<string>
@@ -628,6 +646,12 @@ export const INVOKE_CHANNELS = [
   'decks:remove',
   'decks:markSeen',
   'decks:resolve',
+  'folders:list',
+  'folders:save',
+  'folders:remove',
+  'folders:move',
+  'folders:summary',
+  'folders:forCard',
   'graded:list',
   'graded:forCard',
   'graded:save',

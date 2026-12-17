@@ -93,6 +93,9 @@ const EDITS: readonly DataChannel[] = [
   'favourites:set',
   'decks:save',
   'decks:remove',
+  'folders:save',
+  'folders:remove',
+  'folders:move',
   'graded:save',
   'graded:remove',
   'binders:save',
@@ -316,6 +319,7 @@ export function createPhoneApi(deps: {
     wishlist: dataPart('wishlist'),
     sessions: dataPart('sessions'),
     favourites: dataPart('favourites'),
+    folders: dataPart('folders'),
     graded: dataPart('graded'),
     binders: dataPart('binders'),
     scan: {

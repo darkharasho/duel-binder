@@ -40,6 +40,7 @@ const printing = (id: number, cardId: number, setCode = `LOB-EN00${id}`): Printi
 const slab = (uid: string, patch: Partial<GradedCopy> = {}): GradedCopy => ({
   uid,
   game: 'ygo',
+  folderUid: null,
   pkey: `pk-${uid}`,
   card: card(1, 'Blue-Eyes White Dragon'),
   printing: printing(11, 1),

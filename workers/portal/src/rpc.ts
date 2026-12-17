@@ -60,6 +60,15 @@ import {
   wishesForCard
 } from '../../../src/main/repo/wishlist'
 import { listFavourites, setFavourite } from '../../../src/main/repo/favourites'
+import type { FolderDraft, MoveCopiesInput } from '../../../src/shared/folders'
+import {
+  folderSummary,
+  foldersForCard,
+  listFolders,
+  moveCopies,
+  removeFolder,
+  saveFolder
+} from '../../../src/main/repo/folders'
 import { gradedForCard, listGraded, removeGraded, saveGraded } from '../../../src/main/repo/graded'
 import type { AppDeps } from './app'
 import { currentUser, gamesFor } from './auth'
@@ -320,7 +329,38 @@ const HANDLERS: { [C in Exclude<PortalChannel, AccountLinkChannel>]: Handler<C> 
   'decks:markSeen': ({ db }, scope, uid, mark) =>
     markDeckSeen(db, checkBounded(uid, 'uid', MAX_UID), mark, scope),
   'decks:resolve': ({ db }, scope, refs) => resolveDeckLines(db, refs, scope),
-  'graded:list': ({ db }, scope) => listGraded(db, scope),
+  'folders:list': ({ db }, scope) => listFolders(db, scope),
+  'folders:save': ({ db, now }, scope, draft) =>
+    saveFolder(db, checkObject(draft, 'Folder') as unknown as FolderDraft, now(), scope),
+  'folders:remove': ({ db, now }, scope, uid) =>
+    removeFolder(db, checkBounded(uid, 'uid', MAX_UID), now(), scope),
+  'folders:move': ({ db, now }, scope, input) => {
+    const o = checkObject(input, 'Move')
+    const end = (v: unknown, what: string): string | null =>
+      v === null ? null : checkBounded(v, what, MAX_UID)
+    return moveCopies(
+      db,
+      {
+        printingId: checkId(o.printingId, 'printingId'),
+        imageId: checkId(o.imageId, 'imageId'),
+        from: end(o.from, 'from'),
+        to: end(o.to, 'to'),
+        quantity: checkId(o.quantity, 'quantity')
+      } satisfies MoveCopiesInput,
+      now(),
+      scope
+    )
+  },
+  'folders:summary': ({ db }, scope, folder) =>
+    folderSummary(db, checkBounded(folder, 'folder', MAX_UID), scope),
+  'folders:forCard': ({ db }, scope, cardId) =>
+    foldersForCard(db, checkId(cardId, 'cardId'), scope),
+  'graded:list': ({ db }, scope, folder) =>
+    listGraded(
+      db,
+      scope,
+      folder === undefined ? {} : { folder: checkBounded(folder, 'folder', MAX_UID) }
+    ),
   'graded:forCard': ({ db }, scope, cardId) => gradedForCard(db, checkId(cardId, 'cardId'), scope),
   'graded:save': ({ db, now }, scope, draft) => saveGraded(db, draft, now(), scope),
   'graded:remove': ({ db, now }, scope, uid) => removeGraded(db, uid, now(), scope),

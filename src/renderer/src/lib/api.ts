@@ -61,6 +61,9 @@ export const queryKeys = {
   decks: ['decks'] as const,
   deck: (uid: string) => ['decks', uid] as const,
   rulesPack: (game: string) => ['rulesPack', game] as const,
+  folders: (game: string) => ['folders', game] as const,
+  folderSummary: (uid: string) => ['folders', 'summary', uid] as const,
+  folderShares: (cardId: number) => ['folders', 'card', cardId] as const,
   graded: ['graded'] as const,
   gradedForCard: (id: number) => ['graded', 'card', id] as const,
   pokedex: ['pokedex'] as const,
@@ -79,6 +82,7 @@ export const mutationInvalidationKeys = [
   ['binders'],
   ['favourites'],
   ['graded'],
+  ['folders'],
   ['decks'],
   ['sessions'],
   // Also the species panels, `['pokedex', n]`.

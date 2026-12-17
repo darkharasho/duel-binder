@@ -53,6 +53,15 @@ import { listWishlist, removeWish, setWish, settleWishlist, wishesForCard } from
 import { listFavourites, setFavourite } from '../repo/favourites'
 import { gradedForCard, listGraded, removeGraded, saveGraded } from '../repo/graded'
 import type { GradedDraft } from '@shared/graded'
+import type { FolderDraft, MoveCopiesInput } from '@shared/folders'
+import {
+  folderSummary,
+  foldersForCard,
+  listFolders,
+  moveCopies,
+  removeFolder,
+  saveFolder
+} from '../repo/folders'
 import {
   getDeck,
   listDecks,
@@ -112,6 +121,12 @@ export const DATA_CHANNELS = [
   'decks:remove',
   'decks:markSeen',
   'decks:resolve',
+  'folders:list',
+  'folders:save',
+  'folders:remove',
+  'folders:move',
+  'folders:summary',
+  'folders:forCard',
   'graded:list',
   'graded:forCard',
   'graded:save',
@@ -298,7 +313,14 @@ export function createDataHandlers({
     'decks:remove': async (uid: string) => edited(removeDeck(db, uid)),
     'decks:markSeen': async (uid: string, mark: DeckVerdictMark) => markDeckSeen(db, uid, mark),
     'decks:resolve': async (refs: DeckLineRef[]) => resolveDeckLines(db, refs),
-    'graded:list': async () => listGraded(db),
+    'folders:list': async () => listFolders(db),
+    'folders:save': async (draft: FolderDraft) => edited(saveFolder(db, draft)),
+    'folders:remove': async (uid: string) => edited(removeFolder(db, uid)),
+    'folders:move': async (input: MoveCopiesInput) => edited(moveCopies(db, input)),
+    'folders:summary': async (folder: string) => folderSummary(db, folder),
+    'folders:forCard': async (cardId: number) => foldersForCard(db, wholeNumber(cardId, 'cardId')),
+    'graded:list': async (folder?: string) =>
+      listGraded(db, LOCAL, folder === undefined ? {} : { folder: String(folder) }),
     'graded:forCard': async (cardId: number) => gradedForCard(db, wholeNumber(cardId, 'cardId')),
     'graded:save': async (draft: GradedDraft) => edited(saveGraded(db, draft)),
     'graded:remove': async (uid: string) => edited(removeGraded(db, uid)),

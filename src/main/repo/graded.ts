@@ -7,6 +7,7 @@ import {
   type GradedDraft
 } from '../../shared/graded'
 import type { GameId } from '../../shared/games'
+import { UNFILED } from '../../shared/folders'
 import { checkObject } from './args'
 import {
   printingArtImageId,
@@ -24,7 +25,7 @@ const MAX_UID = 64
 function readGraded(db: SqlDb, scope: Scope, where: string, args: unknown[]): GradedCopy[] {
   const rows = db
     .prepare(
-      `SELECT g.uid AS g_uid, g.game AS g_game, g.pkey AS g_pkey, g.image_id AS g_image_id,
+      `SELECT g.uid AS g_uid, g.game AS g_game, g.pkey AS g_pkey, g.image_id AS g_image_id, g.folder_uid AS g_folder_uid,
               g.company AS g_company, g.grade AS g_grade, g.label AS g_label, g.cert AS g_cert,
               g.subgrades AS g_subgrades,
               g.value AS g_value, g.paid AS g_paid, g.notes AS g_notes, g.created_at AS g_created_at,
@@ -44,6 +45,11 @@ function readGraded(db: SqlDb, scope: Scope, where: string, args: unknown[]): Gr
     )
     .all(...args) as Record<string, unknown>[]
   const status = getMeta(db, 'price_service_status')
+  const liveFolders = new Set(
+    (
+      db.prepare(`SELECT f.uid FROM folders f WHERE ${scope.where('f')}`).all() as { uid: string }[]
+    ).map((f) => f.uid)
+  )
   return rows.map((r) => {
     const card = rowToCard(r as unknown as CardDbRow)
     const printing = rowToPrinting({
@@ -59,6 +65,8 @@ function readGraded(db: SqlDb, scope: Scope, where: string, args: unknown[]): Gr
       card,
       printing,
       imageId: r.g_image_id as number,
+      // A slab filed in a folder that is gone is Unfiled.
+      folderUid: liveFolders.has(r.g_folder_uid as string) ? (r.g_folder_uid as string) : null,
       printingScan: true,
       company: r.g_company as string,
       grade: r.g_grade as string,
@@ -82,9 +90,18 @@ function readGraded(db: SqlDb, scope: Scope, where: string, args: unknown[]): Gr
   })
 }
 
-/** The scope's slabs of the game shown, newest first. */
-export function listGraded(db: SqlDb, scope: Scope = LOCAL): GradedCopy[] {
-  return readGraded(db, scope, '', [])
+/**
+ * The scope's slabs of the game shown, newest first. `folder` (a folder uid, or UNFILED) keeps the
+ * ones filed there.
+ */
+export function listGraded(
+  db: SqlDb,
+  scope: Scope = LOCAL,
+  f: { folder?: string } = {}
+): GradedCopy[] {
+  const all = readGraded(db, scope, '', [])
+  if (f.folder === undefined) return all
+  return all.filter((s) => (f.folder === UNFILED ? s.folderUid === null : s.folderUid === f.folder))
 }
 
 /** The scope's slabs of one card, newest first. */
@@ -157,6 +174,22 @@ export function saveGraded(
   const { pkey, imageId } = printingAndArt(db, d.printingId, d.imageId, scope)
   const ts = now.toISOString()
   const { ownerCol, owner, markerCol, marker, touch } = scope.graded
+  // Left out keeps a slab where it is (a new one is Unfiled); a folder that is gone files to Unfiled.
+  if (
+    d.folderUid !== undefined &&
+    d.folderUid !== null &&
+    (typeof d.folderUid !== 'string' || !d.folderUid || d.folderUid.length > MAX_UID)
+  )
+    throw new CollectionError('folderUid must be text')
+  const folderUid =
+    d.folderUid === undefined
+      ? undefined
+      : d.folderUid !== null &&
+          db
+            .prepare(`SELECT 1 AS x FROM folders f WHERE f.uid = ? AND ${scope.where('f')}`)
+            .get(d.folderUid)
+        ? d.folderUid
+        : null
   const values = [
     pkey,
     imageId,
@@ -173,19 +206,20 @@ export function saveGraded(
     const info = db
       .prepare(
         `UPDATE graded_copies AS g SET pkey = ?, image_id = ?, company = ?, grade = ?, label = ?, cert = ?,
-           subgrades = ?, value = ?, paid = ?, notes = ?, updated_at = ?, ${touch}
+           subgrades = ?, value = ?, paid = ?, notes = ?, updated_at = ?,
+           ${folderUid !== undefined ? 'folder_uid = ?,' : ''} ${touch}
          WHERE g.uid = ? AND ${scope.where('g')}`
       )
-      .run(...values, ts, d.uid)
+      .run(...values, ts, ...(folderUid !== undefined ? [folderUid] : []), d.uid)
     if (info.changes === 0) throw new CollectionError('That graded copy is gone')
     return d.uid
   }
   const uid = crypto.randomUUID()
   db.prepare(
     `INSERT INTO graded_copies (${ownerCol}, uid, game, pkey, image_id, company, grade, label, cert, subgrades, value,
-       paid, notes, created_at, updated_at, ${markerCol})
-     VALUES (${owner}, ?, ${scope.game}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${marker})`
-  ).run(uid, ...values, ts, ts)
+       paid, notes, created_at, updated_at, folder_uid, ${markerCol})
+     VALUES (${owner}, ?, ${scope.game}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${marker})`
+  ).run(uid, ...values, ts, ts, folderUid ?? null)
   return uid
 }
 

@@ -205,6 +205,7 @@ describe('DashboardPage', () => {
     const slab = (uid: string, patch: Partial<GradedCopy>): GradedCopy => ({
       uid,
       game: 'ygo',
+      folderUid: null,
       pkey: `pk-${uid}`,
       card: base.card,
       printing: base.printing,

@@ -353,6 +353,7 @@ describe("a friend's graded tab", () => {
   const slab: GradedCopy = {
     uid: 'g1',
     game: 'ygo',
+    folderUid: null,
     pkey: 'pk-g1',
     card: {
       id: 1001,

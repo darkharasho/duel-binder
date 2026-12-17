@@ -45,7 +45,8 @@ export function checkAddInput(v: unknown): AddEntryInput {
   return {
     printingId: checkId(o.printingId, 'printingId'),
     imageId: checkId(o.imageId, 'imageId'),
-    quantity: checkId(o.quantity, 'quantity')
+    quantity: checkId(o.quantity, 'quantity'),
+    ...(o.folderUid !== undefined ? { folderUid: checkString(o.folderUid, 'folderUid') } : {})
   }
 }
 

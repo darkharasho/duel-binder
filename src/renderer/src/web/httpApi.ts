@@ -279,6 +279,14 @@ export function createHttpApi(opts: HttpApiOptions = {}): Api {
       markSeen: call('decks:markSeen'),
       resolve: call('decks:resolve')
     },
+    folders: {
+      list: call('folders:list'),
+      save: call('folders:save'),
+      remove: call('folders:remove'),
+      move: call('folders:move'),
+      summary: call('folders:summary'),
+      forCard: call('folders:forCard')
+    },
     graded: {
       list: call('graded:list'),
       forCard: call('graded:forCard'),

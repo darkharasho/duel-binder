@@ -40,6 +40,14 @@ import { applyWishPush, checkWishPush, wishPullSince } from './wishlist'
 import { applyFavouritePush, checkFavouritePush, favouritePullSince } from './favourites'
 import { applyDecksPush, checkDecksPush, decksPullSince } from './decks'
 import { applyGradedPush, checkGradedPush, gradedPullSince } from './graded'
+import {
+  applyFolderItemsPush,
+  applyFoldersPush,
+  checkFolderItemsPush,
+  checkFoldersPush,
+  folderItemsPullSince,
+  foldersPullSince
+} from './folderSync'
 import { checkGradedPriceKeys, gradedPricesFor } from './gradedPrices'
 import { NEXT_SEQ, userScope } from './scope'
 import { checkHistoryExchange, exchangeHistory } from './valueHistory'
@@ -370,6 +378,8 @@ const POST_PATHS: ReadonlySet<string> = new Set([
   'graded-push',
   'graded-prices',
   'decks-push',
+  'folders-push',
+  'folder-items-push',
   'sessions-push',
   'history'
 ])
@@ -383,6 +393,8 @@ const GET_PATHS: ReadonlySet<string> = new Set([
   'favourites-pull',
   'graded-pull',
   'decks-pull',
+  'folders-pull',
+  'folder-items-pull',
   'sessions-pull'
 ])
 
@@ -390,7 +402,7 @@ const GET_PATHS: ReadonlySet<string> = new Set([
  * POST /api/sync/push, GET /api/sync/pull, GET /api/sync/price-changes, GET /api/sync/search-terms, POST /api/sync/prices,
  * POST /api/sync/price-requests, POST /api/sync/wishlist-push and GET /api/sync/wishlist-pull, and the same
  * pairs for binders (binders-push/-pull), their edits (binder-edits-push/-pull) and favourites
- * (favourites-push/-pull), graded copies (graded-push/-pull, and their prices: graded-prices), decks (decks-push/-pull) and scan sessions (sessions-push/-pull), and POST /api/sync/history (value history);
+ * (favourites-push/-pull), graded copies (graded-push/-pull, and their prices: graded-prices), decks (decks-push/-pull), folders (folders-push/-pull) and their counts (folder-items-push/-pull) and scan sessions (sessions-push/-pull), and POST /api/sync/history (value history);
  * desktop tokens only (the phone app has one too).
  */
 export async function syncRoute(req: Request, deps: AppDeps, path: string): Promise<Response> {
@@ -429,7 +441,11 @@ export async function syncRoute(req: Request, deps: AppDeps, path: string): Prom
                   ? gradedPullSince
                   : path === 'decks-pull'
                     ? decksPullSince
-                    : binderEditPullSince
+                    : path === 'folders-pull'
+                      ? foldersPullSince
+                      : path === 'folder-items-pull'
+                        ? folderItemsPullSince
+                        : binderEditPullSince
       return json(pull(deps.db, user.id, cursor, MAX_PULL, game))
     }
 
@@ -496,6 +512,18 @@ export async function syncRoute(req: Request, deps: AppDeps, path: string): Prom
       if (Array.isArray(raw) && raw.length > MAX_PUSH) return json({ error: 'too-many' }, 413)
       const entries = checkDecksPush(body, deps.now())
       return json({ results: applyDecksPush(deps.db, user.id, entries, games()) })
+    }
+
+    if (path === 'folders-push' || path === 'folder-items-push') {
+      const raw = (body as { entries?: unknown } | null)?.entries
+      if (Array.isArray(raw) && raw.length > MAX_PUSH) return json({ error: 'too-many' }, 413)
+      const now = deps.now()
+      return json({
+        results:
+          path === 'folders-push'
+            ? applyFoldersPush(deps.db, user.id, checkFoldersPush(body, now), games())
+            : applyFolderItemsPush(deps.db, user.id, checkFolderItemsPush(body, now), games())
+      })
     }
 
     if (path === 'graded-prices') return json(gradedPricesFor(deps.db, checkGradedPriceKeys(body)))

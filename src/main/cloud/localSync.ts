@@ -22,6 +22,8 @@ import {
   type WireBinderEdit,
   type WireEntry,
   type WireFavourite,
+  type WireFolder,
+  type WireFolderItem,
   type WireGraded,
   type WirePrice,
   type WireWish
@@ -92,6 +94,8 @@ export type SyncStream =
   | 'favourites'
   | 'graded'
   | 'decks'
+  | 'folders'
+  | 'folderItems'
   | 'sessions'
   | 'history'
   | 'terms'
@@ -133,7 +137,7 @@ export function saveGameCursor(
   ).run(owner, game, stream, cursor)
 }
 
-/** Whether this computer has never-signed-in entries, wishes, binders, favourites, slabs, decks or scan sessions (owner 0), tombstones included. */
+/** Whether this computer has never-signed-in entries, wishes, binders, favourites, slabs, decks, folders or scan sessions (owner 0), tombstones included. */
 export function hasLocalData(db: SqlDb): boolean {
   return [
     'collection_entries',
@@ -143,6 +147,8 @@ export function hasLocalData(db: SqlDb): boolean {
     'favourites',
     'graded_copies',
     'decks',
+    'folders',
+    'folder_items',
     'scan_sessions'
   ].some(
     (table) => db.prepare(`SELECT 1 FROM ${table} WHERE owner_id = 0 LIMIT 1`).get() !== undefined
@@ -181,6 +187,12 @@ export function adoptLocalData(db: SqlDb, owner: number): number {
     db.prepare('DELETE FROM graded_copies WHERE owner_id = 0').run()
     db.prepare('UPDATE OR IGNORE decks SET owner_id = ?, dirty = 1 WHERE owner_id = 0').run(owner)
     db.prepare('DELETE FROM decks WHERE owner_id = 0').run()
+    db.prepare('UPDATE OR IGNORE folders SET owner_id = ?, dirty = 1 WHERE owner_id = 0').run(owner)
+    db.prepare('DELETE FROM folders WHERE owner_id = 0').run()
+    db.prepare('UPDATE OR IGNORE folder_items SET owner_id = ?, dirty = 1 WHERE owner_id = 0').run(
+      owner
+    )
+    db.prepare('DELETE FROM folder_items WHERE owner_id = 0').run()
     db.prepare('UPDATE OR IGNORE scan_sessions SET owner_id = ?, dirty = 1 WHERE owner_id = 0').run(
       owner
     )
@@ -197,6 +209,8 @@ const OWNED_TABLES = [
   'favourites',
   'graded_copies',
   'decks',
+  'folders',
+  'folder_items',
   'scan_sessions',
   'value_snapshots',
   'sync_pending',
@@ -220,7 +234,7 @@ const holdKey = (from: number): `merge_hold:${number}` => `merge_hold:${from}`
  * - Collection: unsent live rows stay held under `from` (never pushed, never shown) until `to` has
  *   pulled the merge (`resolveMergeHolds`), so a carried count is compared with the merged one and
  *   never lowers it. Calling this again before then changes nothing.
- * - Wishes, favourites, graded copies, decks, binders, binder edits and scan sessions keep their keys, and replace `to`'s row on the same
+ * - Wishes, favourites, graded copies, decks, binders, binder edits, folders, folder counts and scan sessions keep their keys, and replace `to`'s row on the same
  *   key. Their unsent tombstones move too, so a deletion still reaches the server.
  * Everything already sent is dropped, as is the old account's bookkeeping: the server's merged state
  * reaches this device through the normal cursor sync, and a stale row of `from` must never be pushed
@@ -244,6 +258,8 @@ export function adoptMergedData(db: SqlDb, from: number, to: number, now: string
       'favourites',
       'graded_copies',
       'decks',
+      'folders',
+      'folder_items',
       'scan_sessions'
     ]) {
       db.prepare(
@@ -747,11 +763,12 @@ interface GradedRow {
   created_at: string
   updated_at: string
   deleted_at: string | null
+  folder_uid: string | null
   dirty: number
 }
 
 const GRADED_COLS =
-  'uid, game, pkey, image_id, company, grade, label, cert, subgrades, value, paid, notes, created_at, updated_at, deleted_at, dirty'
+  'uid, game, pkey, image_id, company, grade, label, cert, subgrades, value, paid, notes, created_at, updated_at, deleted_at, folder_uid, dirty'
 
 const gradedToWire = (r: GradedRow): WireGraded => ({
   uid: r.uid,
@@ -768,7 +785,8 @@ const gradedToWire = (r: GradedRow): WireGraded => ({
   notes: r.notes,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
-  deletedAt: r.deleted_at
+  deletedAt: r.deleted_at,
+  folderUid: r.folder_uid
 })
 
 /**
@@ -853,16 +871,18 @@ export function applyRemoteGraded(db: SqlDb, owner: number, g: WireGraded): bool
     if (local.dirty === 1 && !replaces(g, wire)) return false
   }
   const subgrades = g.subgrades ?? local?.subgrades ?? ''
+  // A portal from before folders leaves folderUid out: keep the slab where it is here.
+  const folderUid = g.folderUid === undefined ? (local?.folder_uid ?? null) : g.folderUid
   db.prepare(
     `INSERT INTO graded_copies (owner_id, uid, game, pkey, image_id, company, grade, label, cert, subgrades,
-       value, paid, notes, created_at, updated_at, deleted_at, dirty)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+       value, paid, notes, created_at, updated_at, deleted_at, folder_uid, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
      ON CONFLICT(owner_id, uid) DO UPDATE SET game = excluded.game, pkey = excluded.pkey,
        image_id = excluded.image_id, company = excluded.company, grade = excluded.grade,
        label = excluded.label, cert = excluded.cert, subgrades = excluded.subgrades,
        value = excluded.value, paid = excluded.paid, notes = excluded.notes,
        created_at = excluded.created_at, updated_at = excluded.updated_at,
-       deleted_at = excluded.deleted_at, dirty = 0`
+       deleted_at = excluded.deleted_at, folder_uid = excluded.folder_uid, dirty = 0`
   ).run(
     owner,
     g.uid,
@@ -879,7 +899,8 @@ export function applyRemoteGraded(db: SqlDb, owner: number, g: WireGraded): bool
     g.notes,
     g.createdAt,
     g.updatedAt,
-    g.deletedAt
+    g.deletedAt,
+    folderUid
   )
   return true
 }
@@ -1206,6 +1227,167 @@ export function applyRemoteBinderEdit(db: SqlDb, owner: number, e: WireBinderEdi
 export function purgeCleanBinderEdits(db: SqlDb, owner: number): void {
   db.prepare(
     'DELETE FROM binder_edits WHERE owner_id = ? AND deleted_at IS NOT NULL AND dirty = 0'
+  ).run(owner)
+}
+
+interface FolderRow {
+  uid: string
+  game: GameId
+  name: string
+  sort_order: number
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+  dirty: number
+}
+
+const FOLDER_COLS = 'uid, game, name, sort_order, created_at, updated_at, deleted_at, dirty'
+
+const folderToWire = (r: FolderRow): WireFolder => ({
+  uid: r.uid,
+  game: r.game,
+  name: r.name,
+  sortOrder: r.sort_order,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+  deletedAt: r.deleted_at
+})
+
+/** Up to `limit` of the owner's unpushed folders, tombstones included, leaving out the uids in `skip`. */
+export function dirtyFolders(
+  db: SqlDb,
+  owner: number,
+  limit: number,
+  skip: ReadonlySet<string>
+): WireFolder[] {
+  const rows = db
+    .prepare(
+      `SELECT ${FOLDER_COLS} FROM folders
+       WHERE owner_id = ? AND dirty = 1 AND uid NOT IN (SELECT value FROM json_each(?))
+       ORDER BY updated_at, uid LIMIT ?`
+    )
+    .all(owner, JSON.stringify([...skip]), limit) as FolderRow[]
+  return rows.map(folderToWire)
+}
+
+/** Marks a pushed folder clean, unless it was edited again since `f` was read. */
+export function markFoldersPushed(db: SqlDb, owner: number, f: WireFolder): void {
+  db.prepare(
+    'UPDATE folders SET dirty = 0 WHERE owner_id = ? AND uid = ? AND updated_at = ? AND deleted_at IS ?'
+  ).run(owner, f.uid, f.updatedAt, f.deletedAt)
+}
+
+/** Applies one server folder, clean; a newer unpushed local edit is kept. Returns whether it wrote. */
+export function applyRemoteFolders(db: SqlDb, owner: number, f: WireFolder): boolean {
+  const local = db
+    .prepare(`SELECT ${FOLDER_COLS} FROM folders WHERE owner_id = ? AND uid = ?`)
+    .get(owner, f.uid) as FolderRow | undefined
+  if (!local && f.deletedAt !== null) return false
+  if (local) {
+    const wire = folderToWire(local)
+    if (local.dirty === 0 && sameFields(wire, f)) return false
+    if (local.dirty === 1 && !replaces(f, wire)) return false
+  }
+  db.prepare(
+    `INSERT INTO folders (owner_id, uid, game, name, sort_order, created_at, updated_at, deleted_at, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+     ON CONFLICT(owner_id, uid) DO UPDATE SET game = excluded.game, name = excluded.name,
+       sort_order = excluded.sort_order, created_at = excluded.created_at,
+       updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, dirty = 0`
+  ).run(owner, f.uid, f.game, f.name, f.sortOrder, f.createdAt, f.updatedAt, f.deletedAt)
+  return true
+}
+
+/** Deletes the owner's folder tombstones the server already has. */
+export function purgeCleanFolders(db: SqlDb, owner: number): void {
+  db.prepare('DELETE FROM folders WHERE owner_id = ? AND deleted_at IS NOT NULL AND dirty = 0').run(
+    owner
+  )
+}
+
+interface FolderItemRow {
+  folder_uid: string
+  pkey: string
+  image_id: number
+  game: GameId
+  quantity: number
+  updated_at: string
+  deleted_at: string | null
+  dirty: number
+}
+
+const FOLDER_ITEM_COLS = 'folder_uid, pkey, image_id, game, quantity, updated_at, deleted_at, dirty'
+
+const folderItemToWire = (r: FolderItemRow): WireFolderItem => ({
+  folderUid: r.folder_uid,
+  pkey: r.pkey,
+  imageId: r.image_id,
+  game: r.game,
+  quantity: r.quantity,
+  updatedAt: r.updated_at,
+  deletedAt: r.deleted_at
+})
+
+/** Up to `limit` of the owner's unpushed folder counts, tombstones included, leaving out those whose folderItemKey is in `skip`. */
+export function dirtyFolderItems(
+  db: SqlDb,
+  owner: number,
+  limit: number,
+  skip: ReadonlySet<string>
+): WireFolderItem[] {
+  const rows = db
+    .prepare(
+      `SELECT ${FOLDER_ITEM_COLS} FROM folder_items
+       WHERE owner_id = ? AND dirty = 1
+         AND folder_uid || char(31) || pkey || char(31) || image_id NOT IN (SELECT value FROM json_each(?))
+       ORDER BY updated_at, folder_uid, pkey, image_id LIMIT ?`
+    )
+    .all(owner, JSON.stringify([...skip]), limit) as FolderItemRow[]
+  return rows.map(folderItemToWire)
+}
+
+/** Marks a pushed folder count clean, unless it was edited again since `i` was read. */
+export function markFolderItemsPushed(db: SqlDb, owner: number, i: WireFolderItem): void {
+  db.prepare(
+    `UPDATE folder_items SET dirty = 0
+     WHERE owner_id = ? AND folder_uid = ? AND pkey = ? AND image_id = ? AND updated_at = ?
+       AND deleted_at IS ? AND quantity = ?`
+  ).run(owner, i.folderUid, i.pkey, i.imageId, i.updatedAt, i.deletedAt, i.quantity)
+}
+
+/**
+ * Applies one server folder count, clean; a newer unpushed local edit is kept. Returns whether it
+ * wrote. A count is stored whether or not its folder is here: the folder may be on its way, and
+ * reads only look at live folders' counts, so an orphan does nothing.
+ */
+export function applyRemoteFolderItems(db: SqlDb, owner: number, i: WireFolderItem): boolean {
+  const local = db
+    .prepare(
+      `SELECT ${FOLDER_ITEM_COLS} FROM folder_items
+       WHERE owner_id = ? AND folder_uid = ? AND pkey = ? AND image_id = ?`
+    )
+    .get(owner, i.folderUid, i.pkey, i.imageId) as FolderItemRow | undefined
+  if (!local && i.deletedAt !== null) return false
+  if (local) {
+    const wire = folderItemToWire(local)
+    if (local.dirty === 0 && sameFields(wire, i)) return false
+    if (local.dirty === 1 && !replaces(i, wire)) return false
+  }
+  db.prepare(
+    `INSERT INTO folder_items (owner_id, folder_uid, pkey, image_id, game, quantity, updated_at,
+                               deleted_at, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+     ON CONFLICT(owner_id, folder_uid, pkey, image_id) DO UPDATE SET game = excluded.game,
+       quantity = excluded.quantity, updated_at = excluded.updated_at,
+       deleted_at = excluded.deleted_at, dirty = 0`
+  ).run(owner, i.folderUid, i.pkey, i.imageId, i.game, i.quantity, i.updatedAt, i.deletedAt)
+  return true
+}
+
+/** Deletes the owner's folder count tombstones the server already has. */
+export function purgeCleanFolderItems(db: SqlDb, owner: number): void {
+  db.prepare(
+    'DELETE FROM folder_items WHERE owner_id = ? AND deleted_at IS NOT NULL AND dirty = 0'
   ).run(owner)
 }
 

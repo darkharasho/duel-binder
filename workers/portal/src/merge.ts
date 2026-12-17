@@ -16,6 +16,8 @@ import {
   NEXT_BINDER_SEQ,
   NEXT_DECK_SEQ,
   NEXT_FAVOURITE_SEQ,
+  NEXT_FOLDER_ITEMS_SEQ,
+  NEXT_FOLDERS_SEQ,
   NEXT_GRADED_SEQ,
   NEXT_SESSION_SEQ,
   NEXT_SEQ,
@@ -218,14 +220,46 @@ function mergeGraded(db: SqlDb, a: MergeArgs, nowIso: string): void {
     .all(a.closed) as { uid: string }[]
   const copy = db.prepare(
     `INSERT INTO graded_copies (user_id, uid, game, pkey, image_id, company, grade, label, cert, subgrades,
-       value, paid, notes, created_at, updated_at, seq)
+       value, paid, notes, created_at, updated_at, folder_uid, seq)
      SELECT ?, uid, game, pkey, image_id, company, grade, label, cert, subgrades, value, paid, notes,
-       created_at, ?,
+       created_at, ?, folder_uid,
        ${NEXT_GRADED_SEQ}
        FROM graded_copies WHERE user_id = ? AND uid = ?
      ON CONFLICT(user_id, uid) DO NOTHING`
   )
   for (const g of uids) copy.run(a.survivor, nowIso, a.closed, g.uid)
+}
+
+/**
+ * Copies `closed`'s live folders and their live counts, keeping uids, as mergeGraded copies slabs:
+ * a folder the survivor already has (live or not) stays as it is, and so does a count it has. One
+ * row per statement: the seq is read once per statement.
+ */
+function mergeFolders(db: SqlDb, a: MergeArgs, nowIso: string): void {
+  const uids = db
+    .prepare('SELECT uid FROM folders WHERE user_id = ? AND deleted_at IS NULL')
+    .all(a.closed) as { uid: string }[]
+  const copy = db.prepare(
+    `INSERT INTO folders (user_id, uid, game, name, sort_order, created_at, updated_at, seq)
+     SELECT ?, uid, game, name, sort_order, created_at, ?, ${NEXT_FOLDERS_SEQ}
+       FROM folders WHERE user_id = ? AND uid = ?
+     ON CONFLICT(user_id, uid) DO NOTHING`
+  )
+  const items = db.prepare(
+    `SELECT pkey, image_id FROM folder_items
+      WHERE user_id = ? AND folder_uid = ? AND deleted_at IS NULL AND quantity > 0`
+  )
+  const copyItem = db.prepare(
+    `INSERT INTO folder_items (user_id, folder_uid, pkey, image_id, game, quantity, updated_at, seq)
+     SELECT ?, folder_uid, pkey, image_id, game, quantity, ?, ${NEXT_FOLDER_ITEMS_SEQ}
+       FROM folder_items WHERE user_id = ? AND folder_uid = ? AND pkey = ? AND image_id = ?
+     ON CONFLICT(user_id, folder_uid, pkey, image_id) DO NOTHING`
+  )
+  for (const f of uids) {
+    if (copy.run(a.survivor, nowIso, a.closed, f.uid).changes === 0) continue
+    for (const i of items.all(a.closed, f.uid) as { pkey: string; image_id: number }[])
+      copyItem.run(a.survivor, nowIso, a.closed, f.uid, i.pkey, i.image_id)
+  }
 }
 
 /**
@@ -383,6 +417,7 @@ function applyMerge(db: SqlDb, a: MergeArgs): void {
   mergeSessions(db, a, nowIso)
   mergeGraded(db, a, nowIso)
   mergeDecks(db, a, nowIso)
+  mergeFolders(db, a, nowIso)
   mergeFriends(db, a, nowIso)
   const { moved, appleToken } = moveSignIns(db, a, nowIso)
   mergeSupporter(db, a.survivor, a.closed)

@@ -767,6 +767,8 @@ export function createPhoneStore(deps: {
             'binder_edits',
             'favourites',
             'graded_copies',
+            'folders',
+            'folder_items',
             'scan_sessions',
             'value_snapshots',
             'sync_pending',

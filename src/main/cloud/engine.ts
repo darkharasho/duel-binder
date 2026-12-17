@@ -4,6 +4,7 @@ import { localDate, recordSnapshot } from '../repo/stats'
 import { MAX_CONTRIBUTE, type ContributeResult } from '../../shared/catalogFeed'
 import { settleWishlist } from '../repo/wishlist'
 import { localScope } from '../repo/scope'
+import { tidyShares } from '../repo/folders'
 import {
   MAX_HISTORY,
   MAX_GRADED_PRICE_KEYS,
@@ -11,6 +12,7 @@ import {
   MAX_PUSH,
   binderEditKey,
   editTime,
+  folderItemKey,
   gamesOf,
   type WireEntry,
   type WireValuePoint
@@ -25,6 +27,8 @@ import {
   applyRemoteBinder,
   applyRemoteBinderEdit,
   applyRemoteFavourite,
+  applyRemoteFolderItems,
+  applyRemoteFolders,
   applyGradedPrices,
   applyRemoteDeck,
   applyRemoteGraded,
@@ -35,6 +39,8 @@ import {
   dirtyBinders,
   dirtyEntries,
   dirtyFavourites,
+  dirtyFolderItems,
+  dirtyFolders,
   dirtyDecks,
   dirtyGraded,
   gradedPriceKeys,
@@ -47,6 +53,8 @@ import {
   markBinderEditPushed,
   markBinderPushed,
   markFavouritePushed,
+  markFolderItemsPushed,
+  markFoldersPushed,
   markDecksPushed,
   markGradedPushed,
   markSessionsPushed,
@@ -59,6 +67,8 @@ import {
   purgeCleanBinderEdits,
   purgeCleanBinders,
   purgeCleanFavourites,
+  purgeCleanFolderItems,
+  purgeCleanFolders,
   purgeCleanDecks,
   purgeCleanGraded,
   purgeCleanSessions,
@@ -313,6 +323,102 @@ async function syncGraded(
     if (e instanceof CloudAuthError) throw e
     if (!(e instanceof CloudNotFoundError) && !(e instanceof CloudOfflineError))
       console.warn('Graded copies sync failed; they stay queued', e)
+  }
+  return changed
+}
+
+/**
+ * Syncs `owner`'s folders, then their counts, on their own routes: pull both for each game from
+ * their own cursors, then push both. Then counts whose card is gone (another device or an old
+ * client removed it) or whose folder is gone are tombstoned, so a card bought again starts Unfiled,
+ * and pushed in this run. Best effort as syncBinders is: a portal without folders (404) or a
+ * failure leaves them dirty for the next run. Resolves whether anything changed.
+ */
+async function syncFolders(
+  db: SqlDb,
+  owner: number,
+  client: CloudClient,
+  games: GameId[],
+  now: () => Date
+): Promise<boolean> {
+  let changed = false
+  const pushFolders = async (): Promise<void> => {
+    const sent = new Set<string>()
+    for (;;) {
+      const batch = dirtyFolders(db, owner, MAX_PUSH, sent)
+      if (batch.length === 0) break
+      for (const f of batch) sent.add(f.uid)
+      const results = await client.foldersPush(batch)
+      const byUid = new Map(batch.map((f) => [f.uid, f]))
+      db.transaction(() => {
+        for (const r of results) {
+          const f = byUid.get(r.uid)
+          if (!f || r.status === 'skipped') continue
+          markFoldersPushed(db, owner, f)
+          if (r.status === 'stale' && applyRemoteFolders(db, owner, r.current)) changed = true
+        }
+      })()
+    }
+  }
+  const pushItems = async (): Promise<void> => {
+    const sent = new Set<string>()
+    for (;;) {
+      const batch = dirtyFolderItems(db, owner, MAX_PUSH, sent)
+      if (batch.length === 0) break
+      for (const i of batch) sent.add(folderItemKey(i))
+      const results = await client.folderItemsPush(batch)
+      const byKey = new Map(batch.map((i) => [folderItemKey(i), i]))
+      db.transaction(() => {
+        for (const r of results) {
+          const i = byKey.get(r.key)
+          if (!i || r.status === 'skipped') continue
+          markFolderItemsPushed(db, owner, i)
+          if (r.status === 'stale' && applyRemoteFolderItems(db, owner, r.current)) changed = true
+        }
+      })()
+    }
+  }
+  try {
+    for (const game of games) {
+      let cursor = gameCursor(db, owner, game, 'folders')
+      for (;;) {
+        const page = await client.foldersPull(cursor, game)
+        db.transaction(() => {
+          for (const f of page.entries) if (applyRemoteFolders(db, owner, f)) changed = true
+          saveGameCursor(db, owner, game, 'folders', page.cursor)
+        })()
+        cursor = page.cursor
+        if (!page.more || page.entries.length === 0) break
+      }
+      cursor = gameCursor(db, owner, game, 'folderItems')
+      for (;;) {
+        const page = await client.folderItemsPull(cursor, game)
+        db.transaction(() => {
+          for (const i of page.entries) if (applyRemoteFolderItems(db, owner, i)) changed = true
+          saveGameCursor(db, owner, game, 'folderItems', page.cursor)
+        })()
+        cursor = page.cursor
+        if (!page.more || page.entries.length === 0) break
+      }
+    }
+    await pushFolders()
+    await pushItems()
+
+    // Entries still waiting for their printing aren't counted as owned yet, so tidying would drop
+    // their counts: wait for a run with none waiting.
+    if (pendingCount(db, owner) === 0) {
+      let tidied = 0
+      for (const game of games)
+        tidied += tidyShares(db, now(), localScope(`'${game}'`, String(owner)))
+      if (tidied > 0) {
+        changed = true
+        await pushItems()
+      }
+    }
+  } catch (e) {
+    if (e instanceof CloudAuthError) throw e
+    if (!(e instanceof CloudNotFoundError) && !(e instanceof CloudOfflineError))
+      console.warn('Folders sync failed; they stay queued', e)
   }
   return changed
 }
@@ -739,6 +845,9 @@ export async function syncOnce(
   if (await syncGraded(db, owner, client, games)) changed = true
   if (await syncGradedPrices(db, owner, client, now().getTime())) changed = true
 
+  // 6a'. Folders and their counts, after the slabs that name them.
+  if (await syncFolders(db, owner, client, games, now)) changed = true
+
   // 6b. Decks, on their own routes.
   if (await syncDecks(db, owner, client, games)) changed = true
 
@@ -753,6 +862,8 @@ export async function syncOnce(
     purgeCleanBinderEdits(db, owner)
     purgeCleanFavourites(db, owner)
     purgeCleanGraded(db, owner)
+    purgeCleanFolders(db, owner)
+    purgeCleanFolderItems(db, owner)
     purgeCleanDecks(db, owner)
     purgeCleanSessions(db, owner)
     saveAccountState(db, owner, { syncedAt: now().toISOString() })

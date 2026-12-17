@@ -37,6 +37,14 @@ export function checkGradedPush(body: unknown, now: Date): WireGraded[] {
     }
     // An app from before subgrades leaves them out: undefined keeps the server's.
     const subgrades = o.subgrades === undefined ? undefined : fields.subgrades
+    // An app from before folders leaves folderUid out: undefined keeps the server's too.
+    if (
+      o.folderUid !== undefined &&
+      o.folderUid !== null &&
+      (typeof o.folderUid !== 'string' || !o.folderUid || o.folderUid.length > MAX_UID)
+    )
+      throw new CollectionError('folderUid must be text or null')
+    const folderUid = o.folderUid as string | null | undefined
     return {
       uid: o.uid,
       game: o.game,
@@ -46,7 +54,8 @@ export function checkGradedPush(body: unknown, now: Date): WireGraded[] {
       subgrades,
       createdAt: checkTime(o.createdAt, 'createdAt', now),
       updatedAt: checkTime(o.updatedAt, 'updatedAt', now),
-      deletedAt: o.deletedAt === null ? null : checkTime(o.deletedAt, 'deletedAt', now)
+      deletedAt: o.deletedAt === null ? null : checkTime(o.deletedAt, 'deletedAt', now),
+      folderUid
     }
   })
 }
@@ -67,6 +76,7 @@ interface GradedRow {
   created_at: string
   updated_at: string
   deleted_at: string | null
+  folder_uid: string | null
   seq: number
 }
 
@@ -85,7 +95,8 @@ const toWire = (r: GradedRow): WireGraded => ({
   notes: r.notes,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
-  deletedAt: r.deleted_at
+  deletedAt: r.deleted_at,
+  folderUid: r.folder_uid
 })
 
 /**
@@ -102,19 +113,20 @@ export function applyGradedPush(
   const find = db.prepare('SELECT * FROM graded_copies WHERE user_id = ? AND uid = ?')
   const write = db.prepare(
     `INSERT INTO graded_copies (user_id, uid, game, pkey, image_id, company, grade, label, cert, subgrades,
-       value, paid, notes, created_at, updated_at, deleted_at, seq)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_GRADED_SEQ})
+       value, paid, notes, created_at, updated_at, deleted_at, folder_uid, seq)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_GRADED_SEQ})
      ON CONFLICT(user_id, uid) DO UPDATE SET game = excluded.game, pkey = excluded.pkey,
        image_id = excluded.image_id, company = excluded.company, grade = excluded.grade,
        label = excluded.label, cert = excluded.cert, subgrades = excluded.subgrades,
        value = excluded.value, paid = excluded.paid,
        notes = excluded.notes, created_at = excluded.created_at, updated_at = excluded.updated_at,
-       deleted_at = excluded.deleted_at, seq = excluded.seq`
+       deleted_at = excluded.deleted_at, folder_uid = excluded.folder_uid, seq = excluded.seq`
   )
   const applyOne = (g: WireGraded): GradedPushResult => {
     if (!games.includes(g.game)) return { uid: g.uid, status: 'skipped' }
     const existing = find.get(userId, g.uid) as GradedRow | undefined
     if (g.subgrades === undefined) g = { ...g, subgrades: existing?.subgrades ?? '' }
+    if (g.folderUid === undefined) g = { ...g, folderUid: existing?.folder_uid ?? null }
     if (existing) {
       const current = toWire(existing)
       if (JSON.stringify(current) === JSON.stringify(g)) return { uid: g.uid, status: 'applied' }
@@ -139,7 +151,8 @@ export function applyGradedPush(
       g.notes,
       g.createdAt,
       g.updatedAt,
-      g.deletedAt
+      g.deletedAt,
+      g.folderUid ?? null
     )
     return { uid: g.uid, status: 'applied' }
   }

@@ -173,6 +173,8 @@ export interface FavouritePullResponse {
 export interface WireGraded extends Omit<GradedFields, 'subgrades'> {
   /** Left out by apps from before subgrades; the server then keeps what it has. */
   subgrades?: string
+  /** The slab's folder (null: Unfiled). Left out by apps from before folders; the server then keeps what it has. */
+  folderUid?: string | null
   uid: string
   game: GameId
   pkey: string
@@ -273,6 +275,54 @@ export interface BinderPullResponse {
 
 export interface BinderEditPullResponse {
   entries: WireBinderEdit[]
+  cursor: number
+  more: boolean
+}
+
+/** One folder as the sync protocol carries it; a user has one per uid, tombstones included. */
+export interface WireFolder {
+  uid: string
+  game: GameId
+  name: string
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+/** How many copies of one printing (`pkey`, `imageId`) a folder holds; keyed by folderItemKey. */
+export interface WireFolderItem {
+  folderUid: string
+  pkey: string
+  imageId: number
+  game: GameId
+  quantity: number
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export type FolderPushResult =
+  | { uid: string; status: 'applied' | 'skipped' }
+  /** The server kept its newer row for this uid. */
+  | { uid: string; status: 'stale'; current: WireFolder }
+
+export type FolderItemPushResult =
+  | { key: string; status: 'applied' | 'skipped' }
+  /** The server kept its newer row for this key. */
+  | { key: string; status: 'stale'; current: WireFolderItem }
+
+/** What identifies a folder count: the folder, the printing and the art. */
+export const folderItemKey = (i: Pick<WireFolderItem, 'folderUid' | 'pkey' | 'imageId'>): string =>
+  `${i.folderUid}\u001f${i.pkey}\u001f${i.imageId}`
+
+export interface FolderPullResponse {
+  entries: WireFolder[]
+  cursor: number
+  more: boolean
+}
+
+export interface FolderItemPullResponse {
+  entries: WireFolderItem[]
   cursor: number
   more: boolean
 }

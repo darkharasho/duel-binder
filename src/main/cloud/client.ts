@@ -14,6 +14,10 @@ import type {
   BinderPushResult,
   DeckPullResponse,
   DeckPushResult,
+  FolderItemPullResponse,
+  FolderItemPushResult,
+  FolderPullResponse,
+  FolderPushResult,
   FavouritePullResponse,
   FavouritePushResult,
   GradedPriceKey,
@@ -30,6 +34,8 @@ import type {
   WireBinder,
   WireBinderEdit,
   WireDeck,
+  WireFolder,
+  WireFolderItem,
   WireEntry,
   WireFavourite,
   WireGraded,
@@ -117,6 +123,14 @@ export interface CloudClient {
   decksPush(entries: WireDeck[]): Promise<DeckPushResult[]>
   /** One page of the account's decks of `game` after `cursor`; as `decksPush` on an old portal. */
   decksPull(cursor: number, game: GameId): Promise<DeckPullResponse>
+  /** Pushes folders; a portal without them rejects with CloudNotFoundError. */
+  foldersPush(entries: WireFolder[]): Promise<FolderPushResult[]>
+  /** One page of the account's folders of `game` after `cursor`; as `foldersPush` on an old portal. */
+  foldersPull(cursor: number, game: GameId): Promise<FolderPullResponse>
+  /** Pushes folder counts; as `foldersPush` on an old portal. */
+  folderItemsPush(entries: WireFolderItem[]): Promise<FolderItemPushResult[]>
+  /** One page of the account's folder counts of `game` after `cursor`; as `foldersPush` on an old portal. */
+  folderItemsPull(cursor: number, game: GameId): Promise<FolderItemPullResponse>
   /** Pushes scan sessions; a portal without sessions rejects with CloudNotFoundError. */
   sessionsPush(entries: WireScanSession[]): Promise<ScanSessionPushResult[]>
   /** One page of the account's scan sessions of `game` after `cursor`; as `sessionsPush` on an old portal. */
@@ -412,6 +426,22 @@ export function createCloudClient(opts: {
         .results,
     decksPull: (cursor, game) =>
       call<DeckPullResponse>(`/api/sync/decks-pull?cursor=${cursor}&game=${game}`, 'GET'),
+    foldersPush: async (entries) =>
+      (await call<{ results: FolderPushResult[] }>('/api/sync/folders-push', 'POST', { entries }))
+        .results,
+    foldersPull: (cursor, game) =>
+      call<FolderPullResponse>(`/api/sync/folders-pull?cursor=${cursor}&game=${game}`, 'GET'),
+    folderItemsPush: async (entries) =>
+      (
+        await call<{ results: FolderItemPushResult[] }>('/api/sync/folder-items-push', 'POST', {
+          entries
+        })
+      ).results,
+    folderItemsPull: (cursor, game) =>
+      call<FolderItemPullResponse>(
+        `/api/sync/folder-items-pull?cursor=${cursor}&game=${game}`,
+        'GET'
+      ),
     sessionsPush: async (entries) =>
       (
         await call<{ results: ScanSessionPushResult[] }>('/api/sync/sessions-push', 'POST', {

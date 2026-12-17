@@ -858,7 +858,7 @@ describe('server-42 feeds mtg_cards', () => {
           name: string
         }
       ).name
-    ).toBe('server-58')
+    ).toBe('server-59')
     db.close()
   })
 })
@@ -919,7 +919,7 @@ describe('server-57 feeds rush_cards', () => {
           name: string
         }
       ).name
-    ).toBe('server-58')
+    ).toBe('server-59')
     db.close()
   })
 })
@@ -1017,6 +1017,28 @@ describe('server-54 (user reports)', () => {
     expect(db.prepare('SELECT reporter_id, reported_id FROM user_reports').all()).toEqual([
       { reporter_id: null, reported_id: b }
     ])
+    db.close()
+  })
+})
+
+describe('server-59 (folders)', () => {
+  it('makes folders and folder_items and adds folder_uid to graded_copies', () => {
+    const db = freshDb()
+    migrateServer(db)
+    const cols = (t: string): string[] =>
+      (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name)
+    expect(cols('folders')).toEqual(
+      expect.arrayContaining(['user_id', 'uid', 'game', 'name', 'sort_order', 'deleted_at', 'seq'])
+    )
+    expect(cols('folder_items')).toEqual(
+      expect.arrayContaining(['user_id', 'folder_uid', 'pkey', 'image_id', 'quantity', 'seq'])
+    )
+    expect(cols('graded_copies')).toContain('folder_uid')
+    expect(
+      (db.prepare('SELECT name FROM server_migrations').all() as { name: string }[]).map(
+        (r) => r.name
+      )
+    ).toContain('server-59')
     db.close()
   })
 })

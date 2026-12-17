@@ -1130,6 +1130,25 @@ UPDATE scan_sessions SET cards = (
 UPDATE intl_prices SET checked_at = '1970-01-01T00:00:00.000Z' WHERE printing_id IN (
   SELECT id FROM card_printings WHERE language <> 'en' AND set_rarity = 'Grand Master Rare');
 `
+  },
+  // Folders (per-game sub-collections of copies), numbered by their own clock (`seq`), as graded
+  // copies are in server-49. Slabs name their folder in `folder_uid`.
+  {
+    name: 'server-59',
+    sql: `
+CREATE TABLE folders (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, uid TEXT NOT NULL,
+  game TEXT NOT NULL, name TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL, deleted_at TEXT, seq INTEGER NOT NULL, PRIMARY KEY (user_id, uid));
+CREATE UNIQUE INDEX ux_folders_seq ON folders(seq);
+CREATE INDEX ix_folders_user_seq ON folders(user_id, seq);
+CREATE TABLE folder_items (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  folder_uid TEXT NOT NULL, pkey TEXT NOT NULL, image_id INTEGER NOT NULL, game TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity >= 0), updated_at TEXT NOT NULL, deleted_at TEXT,
+  seq INTEGER NOT NULL, PRIMARY KEY (user_id, folder_uid, pkey, image_id));
+CREATE UNIQUE INDEX ux_folder_items_seq ON folder_items(seq);
+CREATE INDEX ix_folder_items_user_seq ON folder_items(user_id, seq);
+ALTER TABLE graded_copies ADD COLUMN folder_uid TEXT;
+`
   }
 ]
 

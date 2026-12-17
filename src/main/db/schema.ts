@@ -826,6 +826,27 @@ ${gameRollupTriggers(
 /** The server keeps rollups out, as V24 does. */
 export const SCHEMA_V54_SERVER = RUSH_TABLES
 
+/**
+ * Folders: per-game sub-collections holding copies. `folder_items` says how many copies of one
+ * printing (`pkey`, `image_id`) a folder holds; the rest of the collection's copies are Unfiled.
+ * Slabs name their folder in `graded_copies.folder_uid`. No foreign keys, as the wishlist's
+ * are. The server has its own shape, so this step is desktop-only (see server-59).
+ */
+export const SCHEMA_V55 = `
+CREATE TABLE folders (owner_id INTEGER NOT NULL DEFAULT 0, uid TEXT NOT NULL, game TEXT NOT NULL,
+  name TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL, deleted_at TEXT, dirty INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (owner_id, uid));
+CREATE TABLE folder_items (owner_id INTEGER NOT NULL DEFAULT 0, folder_uid TEXT NOT NULL,
+  pkey TEXT NOT NULL, image_id INTEGER NOT NULL, game TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity >= 0), updated_at TEXT NOT NULL, deleted_at TEXT,
+  dirty INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (owner_id, folder_uid, pkey, image_id));
+CREATE INDEX ix_folder_items_key ON folder_items(owner_id, pkey, image_id);
+CREATE INDEX ix_folders_dirty ON folders(owner_id) WHERE dirty = 1;
+CREATE INDEX ix_folder_items_dirty ON folder_items(owner_id) WHERE dirty = 1;
+ALTER TABLE graded_copies ADD COLUMN folder_uid TEXT;
+`
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, sql: SCHEMA_V1 },
   { version: 2, sql: SCHEMA_V2 },
@@ -880,5 +901,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 51, sql: SCHEMA_V51, server: false },
   { version: 52, sql: SCHEMA_V52, server: false },
   { version: 53, sql: SCHEMA_V53, server: false },
-  { version: 54, sql: SCHEMA_V54, server: SCHEMA_V54_SERVER }
+  { version: 54, sql: SCHEMA_V54, server: SCHEMA_V54_SERVER },
+  { version: 55, sql: SCHEMA_V55, server: false }
 ]

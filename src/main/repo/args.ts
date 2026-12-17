@@ -56,5 +56,6 @@ export function checkUpdatePatch(v: unknown): UpdateEntryInput {
   if (o.printingId !== undefined) patch.printingId = checkId(o.printingId, 'printingId')
   if (o.imageId !== undefined) patch.imageId = checkId(o.imageId, 'imageId')
   if (o.notes !== undefined) patch.notes = checkString(o.notes, 'notes')
+  if (o.folderUid !== undefined) patch.folderUid = checkString(o.folderUid, 'folderUid')
   return patch
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type Database from 'better-sqlite3'
-import { addEntry } from '../../src/main/repo/collection'
+import { addEntry, removeEntry, updateEntry } from '../../src/main/repo/collection'
+import { adjustPrinting } from '../../src/main/repo/sets'
 import { CollectionError } from '../../src/main/repo/collection'
 import {
   addToFolder,
@@ -127,6 +128,72 @@ describe('folders repo', () => {
     expect(tidyShares(db, T3, LOCAL)).toBe(0)
     addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 4 }, T3)
     expect([eff(dad), unfiled(4)]).toEqual([0, 4])
+  })
+
+  const secondPrinting = (): P =>
+    db
+      .prepare(
+        `SELECT p.id, p.pkey,
+           (SELECT i.image_id FROM card_images i WHERE i.card_id = p.card_id ORDER BY i.sort_order LIMIT 1) AS imageId
+         FROM card_printings p WHERE p.game = 'ygo' AND p.pkey IS NOT NULL AND p.card_id <> (SELECT card_id FROM card_printings WHERE id = ?)
+         ORDER BY p.id LIMIT 1`
+      )
+      .get(p.id) as P
+  const liveItems = (): number =>
+    (db.prepare('SELECT COUNT(*) AS n FROM folder_items WHERE deleted_at IS NULL').get() as { n: number }).n
+
+  it('lowering with no folder in view takes from Unfiled first, then folders', () => {
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    updateEntry(db, e.id, { quantity: 2 }, T3, LOCAL)
+    expect([eff(dad), unfiled(2)]).toEqual([2, 0])
+    updateEntry(db, e.id, { quantity: 1 }, T3, LOCAL)
+    expect([eff(dad), unfiled(1)]).toEqual([1, 0])
+  })
+
+  it('lowering in a folder view takes from that folder first', () => {
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    updateEntry(db, e.id, { quantity: 2, folderUid: dad }, T3, LOCAL)
+    expect([eff(dad), unfiled(2)]).toEqual([1, 1])
+  })
+
+  it('raising in a folder view files the new copies there', () => {
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    updateEntry(db, e.id, { quantity: 4, folderUid: dad }, T3, LOCAL)
+    expect([eff(dad), unfiled(4)]).toEqual([3, 1])
+  })
+
+  it('changing the printing carries the counts, and a merge adds onto the target', () => {
+    const q = secondPrinting()
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 2 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    updateEntry(db, e.id, { printingId: q.id, imageId: q.imageId }, T3, LOCAL)
+    const at = (x: P): number =>
+      effectiveShares(db, LOCAL).get(`${x.pkey}|${x.imageId}`)?.find((s) => s.folderUid === dad)?.quantity ?? 0
+    expect([at(p), at(q)]).toEqual([0, 2])
+    // Merge: an entry of p (Dad 1 of 2) moves onto q's entry (Dad 2 of 2).
+    const e2 = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 2 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 1, T2, LOCAL)
+    updateEntry(db, e2.id, { printingId: q.id, imageId: q.imageId }, T3, LOCAL)
+    expect([at(p), at(q)]).toEqual([0, 3])
+  })
+
+  it('removing an entry or the last copy drops its counts', () => {
+    const e = addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 3 }, T1)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 2, T2, LOCAL)
+    removeEntry(db, e.id, T3, LOCAL)
+    expect(liveItems()).toBe(0)
+    addEntry(db, { printingId: p.id, imageId: p.imageId, quantity: 1 }, T3)
+    addToFolder(db, p.pkey, p.imageId, 'ygo', dad, 1, T3, LOCAL)
+    const set = db.prepare('SELECT set_name, language FROM card_printings WHERE id = ?').get(p.id) as {
+      set_name: string
+      language: 'en'
+    }
+    adjustPrinting(db, set.set_name, set.language, p.id, -1, T3, LOCAL)
+    expect(liveItems()).toBe(0)
+    expect(db.prepare('SELECT COUNT(*) AS n FROM collection_entries').get()).toEqual({ n: 0 })
   })
 
   it('summarises a folder with its slabs, and Unfiled', () => {

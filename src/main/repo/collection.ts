@@ -14,6 +14,7 @@ import type {
   UpdateEntryInput
 } from '../../shared/types'
 import { getMeta } from '../db/meta'
+import { addToFolder, pkeyOf, rekeyShares, takeFromFolder, trimToOwned } from './folders'
 import { LOCAL, favouriteSql, scopeGame, type Scope } from './scope'
 import { pokemonFacets, pokemonSearch, pokemonWhere } from './pkmFilters'
 import { magicFacets, magicLocalName, magicWhere, mtgFinishWhere } from './mtgFilters'
@@ -243,6 +244,33 @@ export function updateEntry(
     assertQuantity(quantity)
     assertLink(db, printingId, imageId, scope)
 
+    // Folder counts follow the copies: a printing change carries them along; a smaller quantity takes
+    // from the folder in view first, then from Unfiled (the counts only shrink once they no longer fit).
+    const delta = quantity - cur.quantity
+    const oldPkey = pkeyOf(db, cur.printing.id, scope)
+    const newPkey = pkeyOf(db, printingId, scope)
+    const moved = oldPkey !== newPkey || cur.imageId !== imageId
+    if (patch.folderUid !== undefined && delta < 0 && !moved && oldPkey !== null)
+      takeFromFolder(db, oldPkey, imageId, patch.folderUid, -delta, now, scope)
+    const settleFolders = (): void => {
+      if (moved && oldPkey !== null) {
+        const left = db
+          .prepare(
+            `SELECT 1 AS x FROM collection_entries e JOIN card_printings p ON p.id = e.printing_id AND +p.game = ${scope.game}
+             WHERE p.pkey = ? AND e.image_id = ? AND ${scope.where('e')} LIMIT 1`
+          )
+          .get(oldPkey, cur.imageId)
+        // Another entry still holds the old printing: its counts stay, trimmed to what it owns.
+        if (left) trimToOwned(db, cur.printing.id, cur.imageId, null, now, scope)
+        else if (newPkey !== null)
+          rekeyShares(db, { pkey: oldPkey, imageId: cur.imageId }, { pkey: newPkey, imageId }, now, scope)
+        else trimToOwned(db, cur.printing.id, cur.imageId, null, now, scope)
+      }
+      if (patch.folderUid !== undefined && delta > 0 && newPkey !== null)
+        addToFolder(db, newPkey, imageId, scopeGame(db, scope), patch.folderUid, delta, now, scope)
+      trimToOwned(db, printingId, imageId, patch.folderUid ?? null, now, scope)
+    }
+
     const target = findExisting(db, printingId, imageId, scope)
     if (target !== undefined && target !== id) {
       const t = requireEntry(db, target, scope)
@@ -255,18 +283,26 @@ export function updateEntry(
         ts,
         target
       )
+      settleFolders()
       return requireEntry(db, target, scope)
     }
     db.prepare(
       `UPDATE collection_entries SET printing_id = ?, image_id = ?, quantity = ?, notes = ?, updated_at = ?, ${scope.touch}
        WHERE id = ?`
     ).run(printingId, imageId, quantity, notes, ts, id)
+    settleFolders()
     return requireEntry(db, id, scope)
   })()
 }
 
 export function removeEntry(db: SqlDb, id: number, now = new Date(), scope: Scope = LOCAL): void {
-  scope.deleteEntry(db, id, now.toISOString())
+  db.transaction(() => {
+    const e = db
+      .prepare(`SELECT e.printing_id AS printingId, e.image_id AS imageId FROM collection_entries e WHERE e.id = ? AND ${scope.where('e')}`)
+      .get(id) as { printingId: number; imageId: number } | undefined
+    scope.deleteEntry(db, id, now.toISOString())
+    if (e) trimToOwned(db, e.printingId, e.imageId, null, now, scope)
+  })()
 }
 
 const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (c) => `\\${c}`)

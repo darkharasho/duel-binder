@@ -337,6 +337,106 @@ export function addToFolder(
   })()
 }
 
+/** A printing's folder key (`pkey`), or null when it has none. */
+export function pkeyOf(db: SqlDb, printingId: number, scope: Scope = LOCAL): string | null {
+  const r = db
+    .prepare(`SELECT p.pkey AS pkey FROM card_printings p WHERE p.id = ? AND +p.game = ${scope.game}`)
+    .get(printingId) as { pkey: string | null } | undefined
+  return r?.pkey ?? null
+}
+
+/**
+ * Cuts stored counts of a printing down to `newQty` copies: from `prefer` first, then from folders
+ * in reverse display order. A count that reaches 0 is tombstoned. Does nothing when they already fit.
+ */
+export function trimShares(
+  db: SqlDb,
+  pkey: string,
+  imageId: number,
+  newQty: number,
+  prefer: string | null,
+  now = new Date(),
+  scope: Scope = LOCAL
+): void {
+  const ts = now.toISOString()
+  db.transaction(() => {
+    const folders = listFolders(db, scope)
+    const stored = storedShares(db, scope, folders, [{ pkey, imageId }])
+    let excess = stored.reduce((n, s) => n + s.quantity, 0) - Math.max(0, newQty)
+    if (excess <= 0) return
+    const rank = new Map(folders.map((f, i) => [f.uid, i]))
+    const order = [...stored].sort((a, b) => {
+      if (prefer !== null && (a.folderUid === prefer) !== (b.folderUid === prefer))
+        return a.folderUid === prefer ? -1 : 1
+      return (rank.get(b.folderUid) ?? 0) - (rank.get(a.folderUid) ?? 0)
+    })
+    for (const s of order) {
+      if (excess <= 0) break
+      const cut = Math.min(s.quantity, excess)
+      excess -= cut
+      setStored(db, scope, s.folderUid, pkey, imageId, s.quantity - cut, ts)
+    }
+  })()
+}
+
+/** Trims a printing's stored counts to the copies the scope still owns of it (all of them gone: none). */
+export function trimToOwned(
+  db: SqlDb,
+  printingId: number,
+  imageId: number,
+  prefer: string | null,
+  now = new Date(),
+  scope: Scope = LOCAL
+): void {
+  const pkey = pkeyOf(db, printingId, scope)
+  if (pkey === null) return
+  const owned = ownedCounts(db, scope, [{ pkey, imageId }]).get(keyOf(pkey, imageId)) ?? 0
+  trimShares(db, pkey, imageId, owned, prefer, now, scope)
+}
+
+/** Takes up to `quantity` copies out of one folder's effective count (they become Unfiled). */
+export function takeFromFolder(
+  db: SqlDb,
+  pkey: string,
+  imageId: number,
+  folderUid: string,
+  quantity: number,
+  now = new Date(),
+  scope: Scope = LOCAL
+): void {
+  const ts = now.toISOString()
+  db.transaction(() => {
+    const held =
+      effectiveShares(db, scope, [{ pkey, imageId }])
+        .get(keyOf(pkey, imageId))
+        ?.find((s) => s.folderUid === folderUid)?.quantity ?? 0
+    if (held > 0)
+      setStored(db, scope, folderUid, pkey, imageId, held - Math.min(held, quantity), ts)
+  })()
+}
+
+/** Adds one printing's stored counts onto another's (a printing change or merge), tombstoning the source's. */
+export function rekeyShares(
+  db: SqlDb,
+  from: { pkey: string; imageId: number },
+  to: { pkey: string; imageId: number },
+  now = new Date(),
+  scope: Scope = LOCAL
+): void {
+  if (from.pkey === to.pkey && from.imageId === to.imageId) return
+  const ts = now.toISOString()
+  db.transaction(() => {
+    const folders = listFolders(db, scope)
+    const src = storedShares(db, scope, folders, [from])
+    if (src.length === 0) return
+    const dst = new Map(storedShares(db, scope, folders, [to]).map((s) => [s.folderUid, s.quantity]))
+    for (const s of src) {
+      setStored(db, scope, s.folderUid, to.pkey, to.imageId, (dst.get(s.folderUid) ?? 0) + s.quantity, ts)
+      setStored(db, scope, s.folderUid, from.pkey, from.imageId, 0, ts)
+    }
+  })()
+}
+
 /** Moves copies of a printing between folders and Unfiled (null), never more than the source holds. */
 export function moveCopies(
   db: SqlDb,

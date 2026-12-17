@@ -205,6 +205,8 @@ export interface UpdateEntryInput {
   printingId?: number
   /** No longer sent by the app (art comes from the printing); still accepted from older clients. */
   imageId?: number
+  /** The folder in view: a quantity change files into / takes from it first. */
+  folderUid?: string
 }
 
 /** 'value' is an entry's total (price × quantity); 'unitPrice' is one copy's price. */

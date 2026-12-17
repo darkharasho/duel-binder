@@ -13,6 +13,7 @@ import type { GameId } from '../../shared/games'
 import { RUSH_RARITIES } from '../../shared/games/rush'
 import { setImageKey } from '../../shared/setImages'
 import { addEntry, CollectionError } from './collection'
+import { trimToOwned } from './folders'
 import { parseTypes, printingArtImageId } from './cards'
 import { LOCAL, scopeGame, type Scope } from './scope'
 import { twinPrice } from './enTwin'
@@ -640,10 +641,12 @@ export function adjustPrinting(
     } else {
       const entry = db
         .prepare(
-          `SELECT id, quantity FROM collection_entries WHERE printing_id = ? AND ${scope.where('collection_entries')}
+          `SELECT id, quantity, image_id AS imageId FROM collection_entries WHERE printing_id = ? AND ${scope.where('collection_entries')}
            ORDER BY image_id = ? DESC, updated_at DESC, id DESC LIMIT 1`
         )
-        .get(printingId, image?.image_id ?? null) as { id: number; quantity: number } | undefined
+        .get(printingId, image?.image_id ?? null) as
+        | { id: number; quantity: number; imageId: number }
+        | undefined
       if (entry && entry.quantity > 1) {
         db.prepare(
           `UPDATE collection_entries SET quantity = quantity - 1, updated_at = ?, ${scope.touch} WHERE id = ?`
@@ -651,6 +654,7 @@ export function adjustPrinting(
       } else if (entry) {
         scope.deleteEntry(db, entry.id, now.toISOString())
       }
+      if (entry) trimToOwned(db, printingId, entry.imageId, null, now, scope)
     }
     return checklistCards(db, setName, language, p.card_id, scope)[0]
   })()

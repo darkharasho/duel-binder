@@ -41,6 +41,8 @@ interface CardPanelProps {
   cardId: number
   /** The entry the panel opened on, when the page selected one. */
   entryId?: number
+  /** The folder in view on the page behind: entry edits file into / take from it. */
+  folder?: string
   /** The printing to show when there's no entry to; else the seed's default one. */
   printingId?: number | null
   seed?: CardPanelSeed
@@ -78,6 +80,7 @@ interface Pick {
 export function CardPanel({
   cardId,
   entryId,
+  folder,
   printingId,
   seed,
   onSelectEntry,
@@ -301,6 +304,7 @@ export function CardPanel({
         <EntryEditor
           key={entry.id}
           entry={entry}
+          folder={folder}
           printings={detail.data?.printings ?? []}
           onSelectEntry={selectEntry}
           onClose={onClose}

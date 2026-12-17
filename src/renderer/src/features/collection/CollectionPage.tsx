@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { LayoutGrid, Table2 } from 'lucide-react'
+import { UNFILED } from '@shared/folders'
 import { LANGUAGES } from '@shared/languages'
 import type { CollectionFilters, EntryView, Friend, SortKey } from '@shared/types'
 import { useArtWash } from '@/components/artWashContext'
@@ -45,6 +46,9 @@ import { CardPanel } from '../card/CardPanel'
 import { usePrefetchNeighbours } from '@/features/card/usePrefetchNeighbours'
 import { FriendEntryPanel } from '../friends/FriendEntryPanel'
 import { DEFAULT_FILTERS } from './defaultFilters'
+import { FolderHeader } from '@/features/folders/FolderHeader'
+import { FolderPicker } from '@/features/folders/FolderPicker'
+import { useFolderChoice } from '@/features/folders/useFolderChoice'
 import { StartHere } from '@/features/dashboard/StartHere'
 import type { NavigateFn } from '@/components/AppShell'
 
@@ -95,10 +99,17 @@ export function CollectionPage({
 }: Props): React.JSX.Element {
   const [pageFilters, setFilters] = useState<CollectionFilters>(DEFAULT_FILTERS)
   const [languageFilter, setLanguageFilter, defaultLanguage] = useLanguageFilter()
+  const { game: shownGame } = useGame()
+  // Folders are one's own: a friend's collection is never filed.
+  const [folder, setFolder] = useFolderChoice(shownGame, !friend)
   // The language is the shared app-wide setting, not page state.
   const filters = useMemo<CollectionFilters>(
-    () => ({ ...pageFilters, language: languageFilter === 'all' ? undefined : languageFilter }),
-    [pageFilters, languageFilter]
+    () => ({
+      ...pageFilters,
+      language: languageFilter === 'all' ? undefined : languageFilter,
+      ...(folder !== null ? { folder } : {})
+    }),
+    [pageFilters, languageFilter, folder]
   )
   const [storedView, setView] = useState<View>(readView)
   // The table needs desktop width, so the phone always shows the grid.
@@ -307,12 +318,15 @@ export function CollectionPage({
               filtersOpen={panel.open}
               onToggleFilters={() => panel.setOpen(!panel.open)}
               sort={
-                <SortControl
-                  options={SORTS}
-                  value={filters.sort}
-                  dir={filters.dir}
-                  onChange={(sort, dir) => onChange({ sort, dir })}
-                />
+                <>
+                  {!friend && <FolderPicker game={shownGame} value={folder} onChange={setFolder} />}
+                  <SortControl
+                    options={SORTS}
+                    value={filters.sort}
+                    dir={filters.dir}
+                    onChange={(sort, dir) => onChange({ sort, dir })}
+                  />
+                </>
               }
               toggle={!phone && !inFriendHeader && viewToggle}
               chips={chips}
@@ -327,6 +341,7 @@ export function CollectionPage({
               {friendsErrorMessage(entries.error)}
             </p>
           )}
+          {!friend && folder !== null && <FolderHeader folder={folder} />}
           {!friend && <TermNotes q={filters.q ?? ''} />}
           {friendLoadFailed && entries.isError ? (
             <div className="flex flex-col items-center gap-3 py-24 text-center">
@@ -418,6 +433,7 @@ export function CollectionPage({
               <CardPanel
                 cardId={cardId}
                 entryId={selectedId}
+                folder={folder !== null && folder !== UNFILED ? folder : undefined}
                 onSelectEntry={setSelectedId}
                 onClose={close}
                 nav={nav}

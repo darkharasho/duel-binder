@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button'
 import { CardGridSkeleton } from '@/components/ui/loading'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CardPanel } from '@/features/card/CardPanel'
+import { FolderPicker } from '@/features/folders/FolderPicker'
+import { useFolderChoice } from '@/features/folders/useFolderChoice'
 import { api, queryKeys } from '@/lib/api'
 import { formatUsd } from '@/lib/format'
 import { pageInGame, useGame } from '@/lib/game'
@@ -99,9 +101,14 @@ export function GradedPage({
   friendHeader?: React.ReactNode
 } = {}): React.JSX.Element {
   const { game } = useGame()
+  const [folder, setFolder] = useFolderChoice(game, !friend)
   const graded = useQuery({
-    queryKey: friend ? queryKeys.friendGraded(friend.id, game) : queryKeys.graded,
-    queryFn: () => (friend ? api.friends.graded(friend.id) : api.graded.list()),
+    queryKey: friend
+      ? queryKeys.friendGraded(friend.id, game)
+      : folder === null
+        ? queryKeys.graded
+        : [...queryKeys.graded, 'folder', folder],
+    queryFn: () => (friend ? api.friends.graded(friend.id) : api.graded.list(folder ?? undefined)),
     retry: friend ? false : undefined
   })
   const slabs = useMemo(() => graded.data ?? [], [graded.data])
@@ -135,8 +142,9 @@ export function GradedPage({
         {totals.unvalued > 0 && (
           <p className="text-sm tabular-nums">{totals.unvalued} without a price</p>
         )}
-        {slabs.length > 0 && (
+        {(slabs.length > 0 || folder !== null) && (
           <div className="flex flex-wrap items-center gap-3">
+            {!friend && <FolderPicker game={game} value={folder} onChange={setFolder} />}
             <SearchInput
               label="Search graded cards"
               placeholder="Search by name, set code, company or cert"

@@ -157,6 +157,22 @@ export function createMockApi(overrides: DeepPartial<Api> = {}): Api {
     decks: {
       rules: vi.fn(async () => ({ state: 'missing' as const }))
     },
+    folders: {
+      list: vi.fn(async () => []),
+      save: vi.fn(async () => {
+        throw new Error('folders.save not mocked')
+      }),
+      remove: vi.fn(async () => undefined),
+      move: vi.fn(async () => undefined),
+      summary: vi.fn(async () => ({
+        totalCards: 0,
+        uniqueCards: 0,
+        totalValue: 0,
+        slabs: 0,
+        slabValue: 0
+      })),
+      forCard: vi.fn(async () => ({ entries: [], slabs: [] }))
+    },
     graded: {
       list: vi.fn(async () => []),
       forCard: vi.fn(async () => []),

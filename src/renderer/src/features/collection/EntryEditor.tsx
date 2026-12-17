@@ -25,11 +25,14 @@ import { displayTotal } from './displayTotal'
  */
 export function EntryEditor({
   entry,
+  folder,
   printings,
   onSelectEntry,
   onClose
 }: {
   entry: EntryView
+  /** The folder in view: a quantity change files into / takes from it first. */
+  folder?: string
   printings: {
     id: number
     setCode: string
@@ -55,7 +58,11 @@ export function EntryEditor({
   const invalidate = (): Promise<unknown> => invalidateAfterEdit(qc)
 
   const update = useMutation({
-    mutationFn: (patch: UpdateEntryInput) => api.collection.update(entry.id, patch),
+    mutationFn: (patch: UpdateEntryInput) =>
+      api.collection.update(
+        entry.id,
+        folder === undefined ? patch : { ...patch, folderUid: folder }
+      ),
     onSuccess: async (result) => {
       await invalidate()
       if (result.id !== entry.id) {

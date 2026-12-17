@@ -7,9 +7,9 @@ import { cn } from '@/lib/utils'
 import { HEART_BUTTON } from './tileLayout'
 
 /**
- * A rarity tile's heart: wants that rarity's printing (an overframe apart from the plain card),
- * or stops wanting any of the rarity's printings. Only that rarity's tile fills; the card's other
- * rarities stay as they are. Answers at once, before the wishlist reloads.
+ * A tile's wishlist heart: wants one printing, or stops wanting a group of them. A rarity tile's
+ * wants that rarity's printing (an overframe apart from the plain card) and only that tile fills;
+ * a binder pocket's wants the slot's printing. Answers at once, before the wishlist reloads.
  */
 export function RarityWishHeart({
   printingId,

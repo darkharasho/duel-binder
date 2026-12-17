@@ -495,7 +495,40 @@ function firstReleases(db: SqlDb, cardIds: number[], scope: Scope): Map<number, 
 const CARD_COLS = `c.id, c.name, c.type, c.frame_type, c.race, c.attribute, c.level, c.linkval, c.atk,
   c.def, c.archetype, c.desc, c.tcgplayer_price, ${POKEMON_COLS}`
 
-function binderCards(db: SqlDb, slots: Slot[], scope: Scope): BinderCard[] {
+/**
+ * The printing a card or art slot's heart puts on the wishlist when the slot names none: the
+ * cheapest printing that could fill it (any of the card's for an added slot, else one passing the
+ * rules), or the oldest when none is priced.
+ */
+function wishPrintings(slots: Slot[], printings: SlotPrinting[]): Map<string, number> {
+  const best = { any: new Map<number, SlotPrinting>(), rule: new Map<number, SlotPrinting>() }
+  const better = (a: SlotPrinting, b: SlotPrinting | undefined): boolean => {
+    if (!b) return true
+    const pa = a.price !== null && a.price > 0 ? a.price : null
+    const pb = b.price !== null && b.price > 0 ? b.price : null
+    if (pa !== pb) return pb === null || (pa !== null && pa < pb)
+    return a.printingId < b.printingId
+  }
+  for (const p of printings) {
+    if (!p.listed) continue
+    if (better(p, best.any.get(p.cardId))) best.any.set(p.cardId, p)
+    if (p.qualifies && better(p, best.rule.get(p.cardId))) best.rule.set(p.cardId, p)
+  }
+  const wish = new Map<string, number>()
+  for (const slot of slots) {
+    if (slot.printing) continue
+    const p = best[slot.added ? 'any' : 'rule'].get(slot.cardId) ?? best.any.get(slot.cardId)
+    if (p) wish.set(slot.key, p.printingId)
+  }
+  return wish
+}
+
+function binderCards(
+  db: SqlDb,
+  slots: Slot[],
+  scope: Scope,
+  candidates: SlotPrinting[] = []
+): BinderCard[] {
   if (slots.length === 0) return []
   const cardIds = [...new Set(slots.map((s) => s.cardId))]
   const op = gameFactsRead(scopeGame(db, scope))
@@ -530,6 +563,7 @@ function binderCards(db: SqlDb, slots: Slot[], scope: Scope): BinderCard[] {
   const printingDates = new Map(printingRows.map((r) => [r.id, r.release_date]))
   const cardDates = firstReleases(db, cardIds, scope)
   const shown = shownPrintings(db, slots, scope)
+  const wish = wishPrintings(slots, candidates)
 
   return slots.flatMap((slot) => {
     const found = cards.get(slot.cardId)
@@ -543,6 +577,8 @@ function binderCards(db: SqlDb, slots: Slot[], scope: Scope): BinderCard[] {
         printing: (slot.printing && printings.get(slot.printing.printingId)) ?? null,
         printingScan: true,
         ...(shown.has(slot.key) && { photoPrintingId: shown.get(slot.key) }),
+        wishPrintingId:
+          slot.printing?.printingId ?? shown.get(slot.key) ?? wish.get(slot.key) ?? null,
         releaseDate:
           (slot.level === 'printing' && slot.printing
             ? printingDates.get(slot.printing.printingId)
@@ -569,7 +605,7 @@ export function getBinder(db: SqlDb, uid: string, scope: Scope = LOCAL): BinderD
   return {
     ...summarize(db, row, source, loaded, scope),
     rules: source.rules ?? NO_RULES,
-    cards: binderCards(db, slots, scope),
+    cards: binderCards(db, slots, scope, loaded.printings),
     valueToFinish,
     unpricedMissing
   }

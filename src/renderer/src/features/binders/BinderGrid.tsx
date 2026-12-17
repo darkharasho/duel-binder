@@ -7,13 +7,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CardArt } from '@/components/CardArt'
 import { binderScanFor } from '@/components/scanFor'
-import { FavouriteHeart } from '@/components/FavouriteHeart'
+import { RarityWishHeart } from '@/components/RarityWishHeart'
 import { useArtPrefetch } from '@/lib/artPrefetch'
 import { useTileImage } from '@/lib/cardSize'
-import { useFavourites } from '@/lib/favourites'
 import { formatUsd } from '@/lib/format'
 import { useCardAspect } from '@/lib/game'
 import { useSwipe } from '@/lib/useSwipe'
+import { useWishlist } from '@/lib/wishlist'
 import { cn } from '@/lib/utils'
 import { binderStyle } from './binderColour'
 import './binderLook.css'
@@ -94,22 +94,51 @@ interface Props {
   resetKey?: string
 }
 
+/** The account's wishlist, by printing and by card, for the hearts on a binder's pockets. */
+interface Wishes {
+  printings: Set<number>
+  /** Each wanted card's wanted printings. */
+  byCard: Map<number, number[]>
+}
+
 interface PocketProps {
   card: BinderCard
   onOpen: (card: BinderCard) => void
   onRemove?: (card: BinderCard) => void
-  favourites?: ReturnType<typeof useFavourites>
+  wishes?: Wishes
   tileImage: ReturnType<typeof useTileImage>
 }
 
-/** One slot: an owned card in its sleeve, or a missing one printed faintly on the page. */
-function Pocket({
+/**
+ * A pocket's wishlist heart: wants the slot's printing. A printing slot is wanted when that
+ * printing is; a card or art slot when any printing of the card is, and its heart takes them all off.
+ */
+function PocketWishHeart({
   card: c,
-  onOpen,
-  onRemove,
-  favourites,
-  tileImage
-}: PocketProps): React.JSX.Element {
+  wishes
+}: {
+  card: BinderCard
+  wishes: Wishes
+}): React.JSX.Element | null {
+  const printingId = c.wishPrintingId ?? c.printing?.id ?? c.photoPrintingId ?? null
+  if (printingId === null) return null
+  const printingIds =
+    c.level === 'printing' ? [printingId] : (wishes.byCard.get(c.card.id) ?? [printingId])
+  const where = c.printing ? `, ${c.printing.setCode}` : ''
+  return (
+    <RarityWishHeart
+      printingId={printingId}
+      printingIds={printingIds}
+      wanted={printingIds.some((id) => wishes.printings.has(id))}
+      label={`${c.card.name}${where}`}
+      // A heart on every pocket crowds a phone page; the card panel still has them there.
+      className="absolute bottom-3.5 left-3.5 z-[3] bg-background/75 backdrop-blur-sm max-md:hidden"
+    />
+  )
+}
+
+/** One slot: an owned card in its sleeve, or a missing one printed faintly on the page. */
+function Pocket({ card: c, onOpen, onRemove, wishes, tileImage }: PocketProps): React.JSX.Element {
   const missing = c.owned === 0
   const aspect = useCardAspect(c.imageId || undefined)
   const where = c.printing ? `${c.printing.setCode} · ${c.printing.setRarity}` : null
@@ -168,15 +197,7 @@ function Pocket({
         </Badge>
       )}
       {/* on art: fixed */}
-      {favourites && (
-        <FavouriteHeart
-          cardId={c.card.id}
-          name={c.card.name}
-          favourites={favourites}
-          // A heart on every pocket crowds a phone page; the card panel still has one there.
-          className="absolute bottom-3.5 left-3.5 z-[3] bg-background/75 backdrop-blur-sm max-md:hidden"
-        />
-      )}
+      {wishes && <PocketWishHeart card={c} wishes={wishes} />}
       {/* on art: fixed */}
       {onRemove && (
         <button
@@ -222,9 +243,18 @@ export function BinderGrid({
   resetKey
 }: Props): React.JSX.Element {
   const tileImage = useTileImage()
-  // Favourites are private: a friend's binder (read-only) has no hearts.
-  const ownFavourites = useFavourites(!readOnly)
-  const favourites = readOnly ? undefined : ownFavourites
+  // The hearts are this account's wishlist: a friend's binder (read-only) has none.
+  const wishlist = useWishlist({ enabled: !readOnly })
+  const wishes = useMemo<Wishes | undefined>(() => {
+    if (readOnly) return undefined
+    const byCard = new Map<number, number[]>()
+    for (const w of wishlist.data ?? []) {
+      const ids = byCard.get(w.card.id)
+      if (ids) ids.push(w.printing.id)
+      else byCard.set(w.card.id, [w.printing.id])
+    }
+    return { printings: new Set((wishlist.data ?? []).map((w) => w.printing.id)), byCard }
+  }, [readOnly, wishlist.data])
   const wide = useSyncExternalStore(subscribeWide, readWide)
   const aspect = useCardAspect()
   const [el, setEl] = useState<HTMLDivElement | null>(null)
@@ -368,7 +398,7 @@ export function BinderGrid({
               card={c}
               onOpen={onOpen}
               onRemove={readOnly ? undefined : onRemove}
-              favourites={favourites}
+              wishes={wishes}
               tileImage={tileImage}
             />
           ))}

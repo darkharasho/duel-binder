@@ -1,6 +1,6 @@
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { BinderCard, BinderDetail, BinderSummary, CardRow } from '@shared/types'
+import type { BinderCard, BinderDetail, BinderSummary, CardRow, WishlistItem } from '@shared/types'
 import { BindersPage } from '@/features/binders/BindersPage'
 import { BinderView } from '@/features/binders/BinderView'
 import { binderColour } from '@/features/binders/binderColour'
@@ -263,6 +263,42 @@ describe('a binder', () => {
     renderWithProviders(<BinderView detail={detail()} />)
     await userEvent.click(screen.getByRole('button', { name: /^Card 2/ }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it("a pocket's heart puts the slot's printing on the wishlist", async () => {
+    const api = createMockApi()
+    renderWithProviders(
+      <BinderView detail={detail({ cards: [slot(2, 0, { wishPrintingId: 42 })] })} />,
+      { api }
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Want Card 2' }))
+    await waitFor(() => expect(api.wishlist.set).toHaveBeenCalledWith(42, null))
+    expect(api.favourites.set).not.toHaveBeenCalled()
+  })
+
+  it('a wanted card fills its heart, and the heart takes every wanted printing of it off', async () => {
+    const api = createMockApi({
+      wishlist: {
+        list: vi.fn(async () =>
+          [7, 8].map((id) => ({ card: { id: 2 }, printing: { id } }) as WishlistItem)
+        )
+      }
+    })
+    renderWithProviders(
+      <BinderView detail={detail({ cards: [slot(2, 0, { wishPrintingId: 42 })] })} />,
+      { api }
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop wanting Card 2' }))
+    await waitFor(() => expect(api.wishlist.remove).toHaveBeenCalledTimes(2))
+    expect(api.wishlist.remove).toHaveBeenCalledWith(7)
+    expect(api.wishlist.remove).toHaveBeenCalledWith(8)
+  })
+
+  it("a friend's binder has no hearts", () => {
+    renderWithProviders(
+      <BinderView detail={detail({ cards: [slot(2, 0, { wishPrintingId: 42 })] })} readOnly />
+    )
+    expect(screen.queryByRole('button', { name: /Want Card 2/ })).not.toBeInTheDocument()
   })
 
   it('shows a printing scan only when the binder allows it', () => {

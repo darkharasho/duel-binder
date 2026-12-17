@@ -323,6 +323,24 @@ describe('slots read from the catalog and the collection', () => {
     expect(detail?.cards.find((c) => c.card.id === DARK_MAGICIAN)?.price).toBe(2)
   })
 
+  it("names the printing each slot's wishlist heart wants", async () => {
+    const db = await seededDb()
+    db.prepare('UPDATE card_printings SET market_price = NULL, set_price = NULL').run()
+    db.prepare("UPDATE card_printings SET market_price = 3 WHERE set_code = 'LOB-EN005'").run()
+    db.prepare("UPDATE card_printings SET market_price = 2 WHERE set_code = 'SDY-006'").run()
+    const uid = saveBinder(db, draft({}, name('Dark Magician')), T1)
+    const slot = () => getBinder(db, uid)?.cards.find((c) => c.card.id === DARK_MAGICIAN)
+    // Missing: the cheapest printing that could fill it.
+    expect(slot()?.wishPrintingId).toBe(printingId(db, SDY_DM))
+    // Owned: the printing shown on it.
+    give(db, LOB_DM)
+    expect(slot()?.wishPrintingId).toBe(printingId(db, LOB_DM))
+    // A printing slot: its own.
+    const each = saveBinder(db, draft(goal('printing'), name('Dark Magician')), T1)
+    const lob = getBinder(db, each)?.cards.find((c) => c.key === `printing:${SDY_DM}`)
+    expect(lob?.wishPrintingId).toBe(printingId(db, SDY_DM))
+  })
+
   it('reads the printing of a printing slot with its price', async () => {
     const db = await seededDb()
     db.prepare("UPDATE card_printings SET market_price = 4 WHERE set_code = 'LOB-EN005'").run()

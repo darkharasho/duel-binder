@@ -111,7 +111,7 @@ const STEP =
 
 /** One scanned card: art, code and price, its printing, how many, and remove. */
 function ReviewRow({ row, disabled }: { row: ScanRow; disabled: boolean }): React.JSX.Element {
-  const { session, flashed } = useScanHub()
+  const { session, flashed, folder } = useScanHub()
   const language = useScanLanguage()
   const choices = useMemo(() => choicesFor(row, language), [row, language])
   const price = priceOf(row)
@@ -189,6 +189,7 @@ function ReviewRow({ row, disabled }: { row: ScanRow; disabled: boolean }): Reac
           <SlabRowActions
             row={row}
             disabled={disabled}
+            folderUid={folder ?? undefined}
             onAdded={() => session.takeOne(row.key)}
             onNotSlab={() => session.setSlab(row.key, false)}
           />

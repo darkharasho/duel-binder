@@ -40,6 +40,8 @@ import { AddByHand } from './AddByHand'
 import { SendTrace } from './SendTrace'
 import { PhotoButton } from './PhotoButton'
 import { useScanPickers } from './pickerOptions'
+import { FolderPicker } from '@/features/folders/FolderPicker'
+import { UNFILED } from '@shared/folders'
 import { useGame } from '@/lib/game'
 
 const UNNAMED_CAMERA = 'unnamed-camera-'
@@ -112,6 +114,19 @@ export function ScanPage({
 
   if (!openKnown) return <div className="p-8" />
 
+  // New folders can be made here: filing a scan into one made just before it is the common case.
+  const fileInto = (
+    <span className="flex items-center gap-2">
+      <span className="text-sm text-muted-foreground">File into</span>
+      <FolderPicker
+        game={game}
+        value={hub.folder ?? UNFILED}
+        onChange={(v) => hub.setFolder(v === UNFILED ? null : v)}
+        allowAll={false}
+        label="File into"
+      />
+    </span>
+  )
   const newScansAs = rarities && (
     <span className="flex items-center gap-2">
       <span className="text-sm text-muted-foreground">New scans as</span>
@@ -282,6 +297,7 @@ export function ScanPage({
         <AddByHand />
         <SendTrace />
         <span className="ml-auto flex items-center gap-2">
+          {fileInto}
           {newScansAs}
           <ScanFinishPicker />
           <AssumeSlabToggle />

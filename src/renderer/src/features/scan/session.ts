@@ -91,7 +91,10 @@ const messageOf = (err: unknown): string =>
  * The unsaved scans of `game`. Both games share one saved list, so a game's scans wait there while
  * the other game shows; everything here (the rows, the total, Add, Clear) is the one game's.
  */
-export function useScanSession(game: GameId = 'ygo'): {
+export function useScanSession(
+  game: GameId = 'ygo',
+  folderUid: string | null = null
+): {
   rows: ScanRow[]
   total: number
   committing: boolean
@@ -136,6 +139,10 @@ export function useScanSession(game: GameId = 'ygo'): {
   // Always the latest list, so back-to-back updates and the async commit never read stale state.
   const ref = useRef(allRows)
   const committingRef = useRef(false)
+  const folderRef = useRef(folderUid)
+  useEffect(() => {
+    folderRef.current = folderUid
+  }, [folderUid])
   const [committing, setCommitting] = useState(false)
   const listeners = useRef(new Set<(key: string, quantity: number) => void>())
   const onSaved = useCallback((listener: (key: string, quantity: number) => void) => {
@@ -359,7 +366,9 @@ export function useScanSession(game: GameId = 'ygo'): {
             // mid-Add), adding it again is answered without adding the copies twice. An edit
             // since (printing or quantity) changes the id. Same-printing rows add separately and
             // the collection combines them.
-            requestId: `${row.key}@${row.printingId}x${row.quantity}`
+            requestId: `${row.key}@${row.printingId}x${row.quantity}`,
+            // Filed in the add's own transaction; Unfiled sends nothing.
+            ...(folderRef.current ? { folderUid: folderRef.current } : {})
           })
           added++
           cards += row.quantity

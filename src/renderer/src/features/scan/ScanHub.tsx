@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { isGameId } from '@shared/games'
 import type { GameId } from '@shared/games/types'
 import { isLanguage } from '@shared/languages'
@@ -16,7 +17,7 @@ import {
   type ScanWindowSettings,
   type ScanWindowState
 } from '@shared/scanWindow'
-import { api } from '@/lib/api'
+import { api, queryKeys } from '@/lib/api'
 import { unpricedIntl, useRequestPrices } from '@/lib/priceRequests'
 import type { ScanDraft } from './resolve'
 import { useScanSession } from './session'
@@ -31,6 +32,8 @@ import { useAccountStatus } from '@/lib/account'
  * picked sets as a list; one saved before several could be picked is a lone set (parseSets).
  */
 const setKeyOf = (game: GameId): string => (game === 'ygo' ? 'scan.set' : `scan.set.${game}`)
+/** The folder new scans are filed into, per game; no key is Unfiled. */
+const folderKeyOf = (game: GameId): string => `scan.folder.${game}`
 const RARITY_KEY = 'scan.defaultRarity'
 const LANGUAGE_KEY = 'scan.pokemonLanguage'
 const HIT_PRICE_KEY = 'scan.hitPrice'
@@ -59,6 +62,9 @@ export interface ScanHub {
   openKnown: boolean
   /** Last state the open scan window reported; null while closed or before it reports. */
   state: ScanWindowState | null
+  /** The folder this game's scans are filed into: a folder uid, or null for Unfiled. */
+  folder: string | null
+  setFolder(uid: string | null): void
   settings: ScanWindowSettings
   setSettings(patch: Partial<ScanWindowSettings>): void
   /** Counts a pull onto the list and highlights its row; the one path for both scanners. */
@@ -223,7 +229,28 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
   useEffect(() => {
     if (traceTester) setScanTraceOn(true)
   }, [traceTester])
-  const listSession = useScanSession(game)
+  // Remembered per game; a stored folder the list shows gone reads as Unfiled.
+  const folders = useQuery({ queryKey: queryKeys.folders(game), queryFn: () => api.folders.list() })
+  const [folderRead, setFolderRead] = useState<{ game: GameId; uid: string | null }>(() => ({
+    game,
+    uid: read(folderKeyOf(game), (v) => v || null)
+  }))
+  const storedFolder =
+    folderRead.game === game ? folderRead.uid : read(folderKeyOf(game), (v) => v || null)
+  const folder =
+    storedFolder !== null &&
+    folders.data !== undefined &&
+    !folders.data.some((f) => f.uid === storedFolder)
+      ? null
+      : storedFolder
+  const setFolder = useCallback(
+    (uid: string | null): void => {
+      write(folderKeyOf(game), uid)
+      setFolderRead({ game, uid })
+    },
+    [game]
+  )
+  const listSession = useScanSession(game, folder)
   // A version changed on the list shows on stream at once, so viewers never keep the wrong one's
   // name and price. Main drops it while no scan window is open.
   const { setPrinting: setListPrinting, copiesOf: listCopiesOf } = listSession
@@ -452,6 +479,8 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
       open,
       openKnown,
       state,
+      folder,
+      setFolder,
       settings,
       setSettings,
       count,
@@ -473,6 +502,8 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
       open,
       openKnown,
       state,
+      folder,
+      setFolder,
       settings,
       setSettings,
       count,

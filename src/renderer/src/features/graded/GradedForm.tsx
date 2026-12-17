@@ -84,7 +84,8 @@ export function GradedForm({
   printingId,
   slab,
   onAdded,
-  initial
+  initial,
+  folderUid
 }: {
   open: boolean
   onClose: () => void
@@ -95,6 +96,8 @@ export function GradedForm({
   onAdded?: () => void
   /** A new slab's fields to start from: what a scanned label was read as. */
   initial?: SlabRead
+  /** A new slab is filed into this folder (the scanner's File into); an edit keeps its own. */
+  folderUid?: string
 }): React.JSX.Element {
   useBackHandler(open, onClose)
   return (
@@ -119,6 +122,7 @@ export function GradedForm({
             slab={slab}
             onAdded={onAdded}
             initial={slab ? undefined : initial}
+            folderUid={slab ? undefined : folderUid}
           />
         )}
       </DialogContent>
@@ -132,7 +136,8 @@ function Fields({
   printingId,
   slab,
   onAdded,
-  initial
+  initial,
+  folderUid
 }: {
   onClose: () => void
   printings: GradedPrinting[]
@@ -140,6 +145,7 @@ function Fields({
   slab?: GradedCopy
   onAdded?: () => void
   initial?: SlabRead
+  folderUid?: string
 }): React.JSX.Element {
   const qc = useQueryClient()
   // A slab's own printing is listed even when the card's list leaves it out (contributed).
@@ -213,6 +219,7 @@ function Fields({
     const chosen = Number(printing)
     save.mutate({
       ...(slab ? { uid: slab.uid } : {}),
+      ...(!slab && folderUid ? { folderUid } : {}),
       printingId: chosen,
       // An edit on the same printing keeps the slab's art; a new printing takes its own.
       ...(slab && chosen === slab.printing.id ? { imageId: slab.imageId } : {}),

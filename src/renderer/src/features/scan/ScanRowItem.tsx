@@ -146,7 +146,8 @@ export const ScanRowItem = memo(function ScanRowItem({
   scanned,
   highlighted = false,
   flashed = false,
-  disabled = false
+  disabled = false,
+  folderUid
 }: {
   row: ScanRow
   actions: ScanRowActions
@@ -159,6 +160,8 @@ export const ScanRowItem = memo(function ScanRowItem({
   flashed?: boolean
   /** While the list is being added to the collection, rows can't change under it. */
   disabled?: boolean
+  /** A slab added from this row is filed into this folder (the scan's File into). */
+  folderUid?: string
 }): React.JSX.Element {
   const choices = useMemo(() => choicesFor(row, language), [row, language])
   const price = priceOf(row)
@@ -253,6 +256,7 @@ export const ScanRowItem = memo(function ScanRowItem({
           <SlabRowActions
             row={row}
             disabled={disabled}
+            folderUid={folderUid}
             onAdded={() => actions.takeOne(row.key)}
             onNotSlab={() => actions.setSlab(row.key, false)}
           />

@@ -51,7 +51,8 @@ export function SlabRowActions({
   onAdded,
   onNotSlab,
   disabled = false,
-  className
+  className,
+  folderUid
 }: {
   row: ScanRow
   /** A graded copy was saved for one of the row's copies. */
@@ -59,6 +60,8 @@ export function SlabRowActions({
   onNotSlab: () => void
   disabled?: boolean
   className?: string
+  /** The slab is filed into this folder; none files it Unfiled. */
+  folderUid?: string
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const printings = useMemo(() => slabPrintings(row), [row])
@@ -95,6 +98,7 @@ export function SlabRowActions({
         printingId={printingId}
         onAdded={onAdded}
         initial={row.slabRead}
+        folderUid={folderUid}
       />
     </div>
   )

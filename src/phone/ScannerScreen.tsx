@@ -5,6 +5,7 @@ import {
   ArrowRightIcon,
   CopyIcon,
   HistoryIcon,
+  FolderIcon,
   LanguagesIcon,
   LayersIcon,
   RadioIcon,
@@ -428,6 +429,15 @@ export function ScannerScreen({
           picker={pickers.set}
           shown={(p) => (pickers.set.value === 'any' || !p ? 'Any set' : p.label)}
           searchPlaceholder="Search sets"
+        />
+        <Chip
+          label="File into"
+          name="File into"
+          title="File into"
+          icon={FolderIcon}
+          picker={pickers.folder}
+          shown={(p) => p?.label ?? 'Unfiled'}
+          searchPlaceholder="Search folders"
         />
         {game === 'mtg' && (
           <Chip

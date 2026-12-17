@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isLanguage, LANGUAGES, languageInfo, type Language } from '@shared/languages'
+import { UNFILED } from '@shared/folders'
 import { FINISH_LOCK_OPTIONS, isFinishLock } from '@shared/scan/finish'
 import { RARITY_TIERS } from '@shared/scan/rarity'
 import { englishSetName, setNameTooltip } from '@shared/setNames'
@@ -82,8 +83,10 @@ export function useScanPickers(): {
   rarity: PickerProps
   /** Magic's finish lock (FinishLock), for this session only. */
   finish: PickerProps
+  /** The folder new scans are filed into: Unfiled or one of the game's folders. */
+  folder: PickerProps
 } {
-  const { settings, setSettings } = useScanHub()
+  const { settings, setSettings, folder, setFolder } = useScanHub()
   const [shared, setLanguage] = useLanguageFilter()
   const { game } = useGame()
   const pokemon = game === 'pkm'
@@ -219,6 +222,19 @@ export function useScanPickers(): {
     [setSettings]
   )
 
+  const folders = useQuery({ queryKey: queryKeys.folders(game), queryFn: () => api.folders.list() })
+  const folderOptions = useMemo<PickerOption[]>(
+    () => [
+      { key: UNFILED, label: 'Unfiled' },
+      ...(folders.data ?? []).map((f) => ({ key: f.uid, label: f.name }))
+    ],
+    [folders.data]
+  )
+  const pickFolder = useCallback(
+    (value: string): void => setFolder(value === UNFILED ? null : value),
+    [setFolder]
+  )
+
   return {
     language: { value: language, options: languageOptions, onPick: pickLanguage },
     set: {
@@ -238,6 +254,7 @@ export function useScanPickers(): {
       value: settings.finishLock ?? 'auto',
       options: FINISH_LOCK_OPTIONS,
       onPick: pickFinish
-    }
+    },
+    folder: { value: folder ?? UNFILED, options: folderOptions, onPick: pickFolder }
   }
 }

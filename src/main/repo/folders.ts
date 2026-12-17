@@ -119,14 +119,25 @@ export function removeFolder(db: SqlDb, uid: string, now = new Date(), scope: Sc
       `UPDATE folders AS f SET deleted_at = ?, updated_at = ?, ${scope.folders.touch}
        WHERE f.uid = ? AND ${scope.where('f')}`
     ).run(ts, ts, uid)
-    db.prepare(
-      `UPDATE folder_items AS i SET deleted_at = ?, updated_at = ?, ${scope.folderItems.touch}
-       WHERE i.folder_uid = ? AND ${scope.where('i')}`
-    ).run(ts, ts, uid)
-    db.prepare(
-      `UPDATE graded_copies AS g SET folder_uid = NULL, updated_at = ?, ${scope.graded.touch}
-       WHERE g.folder_uid = ? AND ${scope.where('g')}`
-    ).run(ts, uid)
+    // One statement per row: the server's touch reads the next seq once per statement.
+    const items = db
+      .prepare(
+        `SELECT i.pkey, i.image_id FROM folder_items i WHERE i.folder_uid = ? AND ${scope.where('i')}`
+      )
+      .all(uid) as { pkey: string; image_id: number }[]
+    for (const i of items)
+      db.prepare(
+        `UPDATE folder_items AS i SET deleted_at = ?, updated_at = ?, ${scope.folderItems.touch}
+         WHERE i.folder_uid = ? AND i.pkey = ? AND i.image_id = ? AND ${scope.where('i')}`
+      ).run(ts, ts, uid, i.pkey, i.image_id)
+    const slabs = db
+      .prepare(`SELECT g.uid FROM graded_copies g WHERE g.folder_uid = ? AND ${scope.where('g')}`)
+      .all(uid) as { uid: string }[]
+    for (const g of slabs)
+      db.prepare(
+        `UPDATE graded_copies AS g SET folder_uid = NULL, updated_at = ?, ${scope.graded.touch}
+         WHERE g.uid = ? AND ${scope.where('g')}`
+      ).run(ts, g.uid)
   })()
 }
 

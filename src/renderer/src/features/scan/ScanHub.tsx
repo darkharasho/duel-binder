@@ -23,6 +23,8 @@ import type { ScanDraft } from './resolve'
 import { useScanSession } from './session'
 import type { SlabRead } from '@shared/scan/slabLabel'
 import { sessionSummary } from './window/summary'
+import { sessionBattle } from './window/battle'
+import type { Battle } from '@shared/battle'
 import { rememberedCamera } from './useCamera'
 import { setScanTraceOn } from './scanTrace'
 import { useAccountStatus } from '@/lib/account'
@@ -344,10 +346,12 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
   useEffect(() => () => clearTimeout(flashTimer.current), [])
 
   const summaryRef = useRef<ScanSummary | null>(null)
+  const battleRef = useRef<Battle | null>(null)
   const sendSettings = useCallback((): void => {
     window.api.scanWindow.send({ kind: 'settings', settings: settingsRef.current })
     if (summaryRef.current)
       window.api.scanWindow.send({ kind: 'summary', summary: summaryRef.current })
+    if (battleRef.current) window.api.scanWindow.send({ kind: 'battle', battle: battleRef.current })
   }, [])
 
   // Worked out here, from the list, so a corrected or removed row corrects the screen too.
@@ -358,6 +362,17 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
     summaryRef.current = next
     window.api.scanWindow.send({ kind: 'summary', summary: next })
   }, [summary])
+
+  // The rip battle, also from the list, so the scoreboard follows every correction.
+  const battle = JSON.stringify(
+    sessionBattle(session.rows, settings.sets, settings.battle, settings.hitPrice)
+  )
+  useEffect(() => {
+    const next = JSON.parse(battle) as Battle | null
+    if (next === null && battleRef.current === null) return
+    battleRef.current = next
+    window.api.scanWindow.send({ kind: 'battle', battle: next })
+  }, [battle])
 
   const setSettings = useCallback(
     (patch: Partial<ScanWindowSettings>): void => {

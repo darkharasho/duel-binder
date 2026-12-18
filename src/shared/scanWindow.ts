@@ -1,3 +1,4 @@
+import type { Battle, BattleMode } from './battle'
 import type { SlabRead } from './scan/slabLabel'
 import type { FinishLock } from './scan/finish'
 import type { Language } from './languages'
@@ -74,6 +75,11 @@ export interface ScanWindowSettings {
    * clear label, an odd case). Never saved: every session starts with it off.
    */
   assumeSlab?: boolean
+  /**
+   * Rip battle: the picked sets compete on a scoreboard, by their hits' price or rarity points.
+   * Left out when off. Never saved: every session starts with it off.
+   */
+  battle?: BattleMode
 }
 
 /** The frame rates the scanner offers, slowest first. */
@@ -178,6 +184,8 @@ export type ToScanWindow =
   | { kind: 'rarityAck'; id: string }
   /** Shows the summary screen with these numbers, or takes it away. */
   | { kind: 'summary'; summary: ScanSummary | null }
+  /** Shows the rip battle's scoreboard with these scores, or takes it away. */
+  | { kind: 'battle'; battle: Battle | null }
   /**
    * The user changed a row's version on the list: the row as it is now, and the copies of its
    * card on the list, for the window to show at once in place of what it showed.
@@ -215,6 +223,7 @@ const TO: readonly string[] = [
   'ack',
   'rarityAck',
   'summary',
+  'battle',
   'corrected',
   'byHand'
 ]

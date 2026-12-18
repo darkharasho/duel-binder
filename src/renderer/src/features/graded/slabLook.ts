@@ -63,10 +63,11 @@ const SGC_BADGE: Record<string, string> = {
 }
 
 const pristine = (label: string): boolean => /pristine/i.test(label)
-const blackLabel = (label: string): boolean => /black/i.test(label)
-/** A plate colour typed as the label ("Gold", "Silver plate"): a look flag, not a grade word. */
+/** A plate colour typed as the label ("Gold", "Silver plate", "Black plate"): a look flag, not a grade word. */
 const metalLabel = (label: string): boolean =>
-  /^(gold|silver)(\s+(label|plate|tag|metal))?$/i.test(label)
+  /^(gold|silver)(\s+(label|plate|tag|metal))?$|^black\s+(plate|tag|metal)$/i.test(label.trim())
+/** Beckett's Black Label (not PCG's black metal plate). */
+const blackLabel = (label: string): boolean => /black/i.test(label) && !metalLabel(label)
 
 /**
  * The grade's word on the label: a label the user typed that isn't a variant flag wins
@@ -102,12 +103,16 @@ export function bgsMetal(
 
 /**
  * PCG's engraved metal plate under the card, a premium option: drawn when the label names its
- * metal ("Gold", "Silver"). Every other PCG slab has the black label at the top.
+ * metal ("Gold", "Silver", "Black plate"). Every other PCG slab has the black label at the top.
  */
 export const pcgPlate = (s: Pick<GradedCopy, 'label'>): boolean => metalLabel(s.label.trim())
 
-/** PCG's metal plate comes in gold or silver at any grade; gold when the label says so. */
+/** PCG's metal plate comes in gold, silver or black at any grade; gold when the label says so. */
 export const pcgGold = (s: Pick<GradedCopy, 'label'>): boolean => /gold/i.test(s.label)
+
+/** PCG's black metal plate ("Black plate"); not the black paper label at the top. */
+export const pcgBlackPlate = (s: Pick<GradedCopy, 'label'>): boolean =>
+  /black/i.test(s.label) && metalLabel(s.label)
 
 /** PCG's black label is lettered in gold, with a gold grade box, from 9.5 up; silver below. */
 export const pcgTopGold = (s: Pick<GradedCopy, 'grade'>): boolean => Number(s.grade) >= 9.5
@@ -150,7 +155,8 @@ export function labelOptions(company: string): LabelOption[] {
       return [
         { value: '', text: 'Black label' },
         { value: 'Silver', text: 'Silver plate' },
-        { value: 'Gold', text: 'Gold plate' }
+        { value: 'Gold', text: 'Gold plate' },
+        { value: 'Black plate', text: 'Black plate' }
       ]
     default:
       return [{ value: '', text: 'Standard' }]

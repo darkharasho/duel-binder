@@ -94,4 +94,19 @@ describe('the PGS, ADA and PCG slabs', () => {
     const silver = render(<SlabArt slab={slab('PCG', '10', { label: 'Silver' })} thumb />)
     expect(silver.container.querySelector('.slab-pcg')).not.toHaveClass('slab-plate-gold')
   })
+
+  it('makes PCG’s plate black for Black plate, keeping the plate’s grade word', () => {
+    const { container, unmount } = render(
+      <SlabArt slab={slab('PCG', '10', { label: 'Black plate' })} />
+    )
+    const look = container.querySelector('.slab-pcg')!
+    expect(look).toHaveClass('slab-plate', 'slab-plate-black')
+    expect(look).not.toHaveClass('slab-plate-gold')
+    expect(look.lastElementChild).toHaveClass('slab-label')
+    expect(screen.getByText('2026 / GEM MT 10 / LOSP-JP017')).toBeInTheDocument()
+    unmount()
+    const thumb = render(<SlabArt slab={slab('PCG', '10', { label: 'Black plate' })} thumb />)
+    expect(thumb.container.querySelector('.slab-pcg')).toHaveClass('slab-plate-black')
+    expect(thumb.container.querySelector('.slab-pcg')!.lastElementChild).toHaveClass('slab-strip')
+  })
 })

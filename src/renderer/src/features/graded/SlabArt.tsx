@@ -7,6 +7,7 @@ import {
   agsGold,
   pcgGold,
   pcgPlate,
+  pcgBlackPlate,
   pcgTopGold,
   pcgTopWord,
   bgsMetal,
@@ -29,7 +30,7 @@ type Slab = Pick<
  * A slab drawn after its grader's real case and label: PSA's red frame, Beckett's crest and metal
  * label with subgrades, CGC's black header, SGC's tuxedo, TAG's print on clear plastic, ACE's art
  * label, AGS's gold or navy frame, PGS's gold foil with subgrades, ADA's smoked clear label, PCG's black
- * label lettered in gold or silver (or its engraved metal plate under the card); any other grader
+ * label lettered in gold or silver (or its engraved gold, silver or black metal plate under the card); any other grader
  * gets a plain one. CSS only, in container units, so it scales with its
  * width. `thumb` is for sizes too small to read: the grader's colours and the grade.
  */
@@ -65,6 +66,7 @@ export function SlabArt({
     kind === 'AGS' && !agsGold(slab) && 'slab-navy',
     plate && 'slab-plate',
     plate && pcgGold(slab) && 'slab-plate-gold',
+    plate && pcgBlackPlate(slab) && 'slab-plate-black',
     kind === 'PCG' && !plate && pcgTopGold(slab) && 'slab-tint-gold',
     thumb && 'slab-thumb'
   )

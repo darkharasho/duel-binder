@@ -28,6 +28,37 @@ interface PrintingInfo {
   variant: string | null
 }
 
+/** A printing as createOnlyVariantOfRarity reads it. */
+export interface RarityPrinting {
+  id: number
+  language: string
+  set_name: string
+  set_code: string
+  set_rarity: string
+  variant: string | null
+}
+
+/**
+ * Whether no plain printing of the same card shares a printing's code and rarity, so its rarity's
+ * unlabelled scan or product is of it (LOCH's all-overframe Prismatic Secret Rares, BLGG's
+ * all-chibi Starlight Rares, MAMS-EN001–018's overframe Starlight and Grand Master Rares).
+ */
+export function createOnlyVariantOfRarity(db: SqlDb): (p: RarityPrinting) => boolean {
+  const plainTwin = db.prepare(
+    `SELECT 1 FROM card_printings WHERE card_id = (SELECT card_id FROM card_printings WHERE id = ?)
+       AND language = ? AND set_name = ? AND set_code = ? AND set_rarity = ?
+       AND (variant IS NULL OR variant = '') LIMIT 1`
+  )
+  return (p) =>
+    plainTwin.get(
+      p.id,
+      p.language,
+      p.set_name,
+      p.set_code,
+      printingVariant({ rarity: p.set_rarity, variant: p.variant }).rarity
+    ) === undefined
+}
+
 /**
  * Finds each printing's own scan on its card's Yugipedia gallery page. Lookups arriving together
  * are batched (50 cards per request) and run one batch at a time; answers are stored in
@@ -67,23 +98,7 @@ export function createPrintingArtResolver(opts: {
     for (const [prefix, n] of counts) if (n > (counts.get(best) ?? 0)) best = prefix
     return best
   }
-  const plainTwin = db.prepare(
-    `SELECT 1 FROM card_printings WHERE card_id = (SELECT card_id FROM card_printings WHERE id = ?)
-       AND language = ? AND set_name = ? AND set_code = ? AND set_rarity = ?
-       AND (variant IS NULL OR variant = '') LIMIT 1`
-  )
-  /**
-   * Whether no plain printing shares this one's code and rarity, so its rarity's unsuffixed scan
-   * is of it (LOCH's all-overframe Prismatic Secret Rares, BLGG's all-chibi Starlight Rares).
-   */
-  const onlyVariantOfRarity = (p: PrintingInfo): boolean =>
-    plainTwin.get(
-      p.id,
-      p.language,
-      p.set_name,
-      p.set_code,
-      printingVariant({ rarity: p.set_rarity, variant: p.variant }).rarity
-    ) === undefined
+  const onlyVariantOfRarity = createOnlyVariantOfRarity(db)
   const save = db.prepare(
     `INSERT INTO printing_art (printing_id, url, checked_at) VALUES (?, ?, ?)
      ON CONFLICT(printing_id) DO UPDATE SET url = excluded.url, checked_at = excluded.checked_at`

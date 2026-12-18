@@ -1067,29 +1067,49 @@ describe('image route', () => {
             )
             .get(code, rarity, variant) as { id: number }
         ).id
+      let grandMaster: number
       let starlight: number
       let urOverframe: number
       let plainUr: number
-      const TWIN_URL = `${YUGIPEDIA_IMAGE_PREFIX}a/ab/Card-MAMS-EN-UR-1E-EA.png`
+      const TWIN_URL = `${YUGIPEDIA_IMAGE_PREFIX}a/ab/Card-MAMS-EN-StR-1E-EA.png`
+      const others = (id: number): string | null =>
+        id === grandMaster
+          ? `${YUGIPEDIA_IMAGE_PREFIX}a/ab/Card-MAMS-EN-GMR-1E.png`
+          : id === urOverframe
+            ? `${YUGIPEDIA_IMAGE_PREFIX}a/ab/Card-MAMS-EN-UR-1E-EA.png`
+            : null
       beforeEach(() => {
+        // As in the catalog: the Grand Master Rare has the lowest id, and it and the overframe
+        // Ultra Rare have photos while the Starlight Rare has none.
+        grandMaster = add('Grand Master Rare', 'Overframe')
         starlight = add('Starlight Rare', 'Overframe')
         urOverframe = add('Ultra Rare (Overframe)', null)
         plainUr = add('Ultra Rare', null)
-        printingArt.url.mockImplementation(async (id: number) =>
-          id === urOverframe ? TWIN_URL : null
-        )
+        printingArt.url.mockImplementation(async (id: number) => others(id))
       })
       afterEach(() => printingArt.url.mockImplementation(async () => printingUrl))
 
-      it("shows the same art's overframe photo, kept as the twin's and briefly", async () => {
+      it('never borrows the photo of another rarity with the same art', async () => {
+        expect((await get(`printing/${starlight}`)).status).toBe(404)
+        expect(upstream).not.toHaveBeenCalled()
+        expect(bucket.store.size).toBe(0)
+      })
+
+      it("shows a same-rarity twin's photo, kept as the twin's and briefly", async () => {
+        // The same printing listed again with its variant in its rarity.
+        const twin = add('Starlight Rare (Overframe)', null)
+        printingArt.url.mockImplementation(async (id: number) =>
+          id === twin ? TWIN_URL : others(id)
+        )
         const res = await get(`printing/${starlight}`)
         expect(res.status).toBe(200)
         expect(res.headers.get('x-photo-stand-in')).toBe('1')
         expect(res.headers.get('cache-control')).toBe('public, max-age=3600')
-        expect(upstream.mock.calls[0][0]).toContain('Card-MAMS-EN-UR-1E-EA.png')
+        expect(upstream).toHaveBeenCalledTimes(1)
+        expect(upstream.mock.calls[0][0]).toContain('Card-MAMS-EN-StR-1E-EA.png')
         // Its own key stays free for its own scan, once Yugipedia has it.
         expect(bucket.store.has(`printing/${starlight}-v38`)).toBe(false)
-        expect(bucket.store.has(`printing/${urOverframe}-v38`)).toBe(true)
+        expect(bucket.store.has(`printing/${twin}-v38`)).toBe(true)
         // Again: from R2, no second fetch.
         expect((await get(`printing/${starlight}`)).status).toBe(200)
         expect(upstream).toHaveBeenCalledTimes(1)

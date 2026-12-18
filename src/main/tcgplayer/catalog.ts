@@ -5,6 +5,7 @@ import { getMeta, setMeta } from '../db/meta'
 import { canonRarity, isJunkRarity } from '../ygo/rarity'
 import { createLimiter } from '../images/limiter'
 import { needsOwnScan, printingVariant } from '../yugipedia/printingArt'
+import { createOnlyVariantOfRarity } from '../yugipedia/artResolver'
 import { listVariantKey, listVariants } from '../sync/listVariants'
 
 /**
@@ -710,24 +711,43 @@ export function createTcgProductResolver(
 /**
  * The TCGplayer photo of an English printing (see createTcgProductResolver). An art variant
  * (needsOwnScan) with no product of its own takes only a product TCGplayer labels with its art,
- * never the plain card's photo; otherwise none, and its Yugipedia scan is looked for instead.
+ * or, when no plain printing of the card shares its code and rarity (MAMS-EN001–018's
+ * all-overframe Starlight and Grand Master Rares, which TCGplayer never labels "Extended Art"),
+ * its rarity's unlabelled product, as artResolver takes that rarity's unsuffixed scan. Never the
+ * plain card's photo otherwise: none, and its Yugipedia scan is looked for instead.
  */
 export function createTcgplayerLookup(db: SqlDb): (printingId: number) => string | null {
   const resolve = createTcgProductResolver(db)
   const printing = db.prepare(
-    'SELECT set_rarity AS rarity, variant, tcg_product_id FROM card_printings WHERE id = ?'
+    `SELECT id, language, set_name, set_code, set_rarity, variant, tcg_product_id
+     FROM card_printings WHERE id = ?`
   )
   const product = db.prepare('SELECT name, rarity FROM tcgplayer_products WHERE product_id = ?')
+  const onlyVariantOfRarity = createOnlyVariantOfRarity(db)
   const key = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '')
   return (printingId) => {
     const match = resolve(printingId)
     if (!match) return null
     const p = printing.get(printingId) as
-      { rarity: string; variant: string | null; tcg_product_id: number | null } | undefined
-    if (!p || p.tcg_product_id !== null || !needsOwnScan(p)) return match.image_url
-    const variant = printingVariant(p).variant ?? ''
+      | {
+          id: number
+          language: string
+          set_name: string
+          set_code: string
+          set_rarity: string
+          variant: string | null
+          tcg_product_id: number | null
+        }
+      | undefined
+    if (!p) return match.image_url
+    const keyed = { rarity: p.set_rarity, variant: p.variant }
+    if (p.tcg_product_id !== null || !needsOwnScan(keyed)) return match.image_url
+    const { rarity, variant } = printingVariant(keyed)
     const sold = product.get(match.product_id) as { name: string; rarity: string } | undefined
-    return sold && key(variantLabel(sold.name, sold.rarity)) === key(variant)
+    if (!sold) return null
+    const label = variantLabel(sold.name, sold.rarity)
+    if (key(label) === key(variant ?? '')) return match.image_url
+    return label === '' && rarityKey(sold.rarity) === rarityKey(rarity) && onlyVariantOfRarity(p)
       ? match.image_url
       : null
   }

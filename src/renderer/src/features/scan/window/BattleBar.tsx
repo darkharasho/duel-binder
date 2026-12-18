@@ -46,6 +46,10 @@ function useBattleEvents(battle: Battle | null): Shown | null {
   const streak = useRef<{ key: string | null; n: number }>({ key: null, n: 0 })
   const [shown, setShown] = useState<Shown | null>(null)
   const serial = useRef(0)
+  // Only a new celebration replaces the timer: the same scores sent again (with every settings
+  // change) must not cancel the one taking the last celebration down.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
     if (battle === null) {
       prev.current = null
@@ -57,8 +61,8 @@ function useBattleEvents(battle: Battle | null): Shown | null {
     if (e.gainer !== null) streak.current = { key: e.gainer, n: e.streak }
     if (e.gainer === null && !e.leadChange) return
     setShown({ ...e, n: ++serial.current })
-    const timer = setTimeout(() => setShown(null), BANNER_MS)
-    return () => clearTimeout(timer)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setShown(null), BANNER_MS)
   }, [battle])
   return shown
 }
@@ -177,15 +181,21 @@ function Shared({ battle, shown }: { battle: Battle; shown: Shown | null }): Rea
   const codes = battle.sides.length >= CODES_FROM
   return (
     <div>
-      <div className="mb-[0.3vw] flex">
-        {battle.sides.map((s) => (
+      {/* Labels share the width evenly, apart from the bar's slices, so a set with nothing yet
+          keeps its name on screen; a swatch ties each to its slice's colour. */}
+      <div className="mb-[0.3vw] flex gap-[0.8vw]">
+        {battle.sides.map((s, i) => (
           <div
             key={s.key}
             data-testid={`side-${s.key}`}
-            className={cn('relative min-w-0 overflow-hidden px-[0.4vw]', shake(shown, s.key))}
-            style={{ width: share(s) }}
+            className={cn('relative min-w-0 flex-1', shake(shown, s.key))}
           >
-            <span className="truncate">{codes && s.code ? s.code : s.setName}</span>
+            <span
+              aria-hidden
+              className="mr-[0.4vw] inline-block size-[0.8em] -skew-x-[18deg] align-middle"
+              style={{ backgroundImage: PALETTE[i % PALETTE.length] }}
+            />
+            <span>{codes && s.code ? s.code : s.setName}</span>
             {battle.leader === s.key && <span> 👑</span>}
             <span className="block text-[0.85em] tabular-nums">{scoreText(battle, s.score)}</span>
             <Float battle={battle} shown={shown} side={s.key} />

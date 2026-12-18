@@ -36,6 +36,8 @@ export interface BattleSide {
 
 export interface Battle {
   mode: BattleMode
+  /** The hit price scored with; a change re-scores without anyone pulling. */
+  hitPrice: number
   sides: BattleSide[]
   /** The side alone in front; null on a tie or before anything scores. */
   leader: string | null
@@ -135,5 +137,5 @@ export function battleScore(
   }
   const top = Math.max(0, ...sides.map((s) => s.score))
   const leaders = sides.filter((s) => s.score === top)
-  return { mode, sides, leader: top > 0 && leaders.length === 1 ? leaders[0].key : null }
+  return { mode, hitPrice, sides, leader: top > 0 && leaders.length === 1 ? leaders[0].key : null }
 }

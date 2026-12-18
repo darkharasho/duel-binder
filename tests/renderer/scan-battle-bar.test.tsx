@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import type { Battle, BattleSide } from '@shared/battle'
 import { BattleBar } from '@/features/scan/window/BattleBar'
 import { battleEvent } from '@/features/scan/window/battleEvents'
@@ -19,6 +19,7 @@ const battle = (
   mode: Battle['mode'] = 'price'
 ): Battle => ({
   mode,
+  hitPrice: 10,
   sides,
   leader
 })
@@ -55,6 +56,28 @@ describe('battleEvent', () => {
     const a = battle([side('A', 0, 0), side('B', 0, 0)], null, 'rarity')
     const b = battle([side('A', 0, 1), side('B', 0, 0)], null, 'rarity')
     expect(battleEvent(a, b, none)).toMatchObject({ gainer: 'A', gain: 0, streak: 1 })
+  })
+
+  it('takes a price that arrives later as no new hit', () => {
+    const a = battle([side('A', 0, 1), side('B', 5)], 'B')
+    const b = battle([side('A', 40, 1), side('B', 5)], 'A')
+    expect(battleEvent(a, b, { key: 'A', n: 1 })).toEqual({
+      gainer: null,
+      gain: 0,
+      streak: 1,
+      leadChange: false
+    })
+  })
+
+  it('stays quiet when the mode or the hit price changes', () => {
+    const a = battle([side('A', 10), side('B', 5)], 'A', 'price')
+    const b = battle([side('A', 5), side('B', 30)], 'B', 'rarity')
+    expect(battleEvent(a, b, { key: 'A', n: 1 })).toMatchObject({ gainer: null, leadChange: false })
+    const c = { ...battle([side('A', 10), side('B', 25, 2)], 'B'), hitPrice: 5 }
+    expect(battleEvent({ ...a, hitPrice: 10 }, c, { key: 'A', n: 1 })).toMatchObject({
+      gainer: null,
+      leadChange: false
+    })
   })
 
   it('never celebrates a removal, and a tie is no lead change', () => {
@@ -142,5 +165,35 @@ describe('BattleBar', () => {
     rerender(<BattleBar battle={c} />)
     expect(screen.getByText(/2 HIT/)).toBeInTheDocument()
     expect(screen.getByText(/STREAK/)).toBeInTheDocument()
+  })
+
+  it('takes the streak away on time even when the same scores are sent again', () => {
+    vi.useFakeTimers()
+    try {
+      const a = battle([side('A', 0, 0), side('B', 0, 0)], null)
+      const { rerender } = render(<BattleBar battle={a} />)
+      rerender(<BattleBar battle={battle([side('A', 5), side('B', 0, 0)], 'A')} />)
+      rerender(<BattleBar battle={battle([side('A', 10, 2), side('B', 0, 0)], 'A')} />)
+      expect(screen.getByText(/2 HIT/)).toBeInTheDocument()
+      // A settings change re-sends the same battle as a new object.
+      rerender(<BattleBar battle={battle([side('A', 10, 2), side('B', 0, 0)], 'A')} />)
+      act(() => vi.advanceTimersByTime(3000))
+      expect(screen.queryByText(/2 HIT/)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps every set named with three or more, and floats a hit there too', () => {
+    const a = battle([side('A', 0, 0), side('B', 0, 0), side('C', 0, 0)], null)
+    const { rerender } = render(<BattleBar battle={a} />)
+    rerender(<BattleBar battle={battle([side('A', 0, 0), side('B', 38), side('C', 0, 0)], 'B')} />)
+    expect(screen.getByText('+$38.00')).toBeInTheDocument()
+    for (const k of ['A', 'C']) {
+      const label = screen.getByTestId(`side-${k}`)
+      expect(label).toHaveTextContent(k)
+      expect(label.style.width).toBe('')
+      expect(label.className).not.toMatch(/overflow-hidden/)
+    }
   })
 })

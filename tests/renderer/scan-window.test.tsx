@@ -627,6 +627,7 @@ describe('Scan window', () => {
     })
     const battle = {
       mode: 'price' as const,
+      hitPrice: 10,
       sides: [side('Black Bolt', 4), side('White Flare', 9)],
       leader: 'White Flare'
     }

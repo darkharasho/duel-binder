@@ -194,6 +194,7 @@ describe('TCGplayer catalog', () => {
     // Ultra Rare (MAMS-EN001's before release).
     const alt = id('LOB-EN300', 'Secret Rare', 'Alternate Art')
     const over = id('LOB-EN301', 'Ultra Rare (Overframe)', null)
+    id('LOB-EN301', 'Ultra Rare', null, 0)
     // YGOPRODeck's overframe-only Starlight Rare, its one product labelled so (MAMO-EN013's).
     const starlight = id('LOB-EN302', 'Starlight Rare', null, 0)
     // A foil colour of the usual art takes the plain photo.
@@ -220,6 +221,72 @@ describe('TCGplayer catalog', () => {
     expect(lookup(over)).toBeNull()
     expect(lookup(starlight)).toContain('/3_')
     expect(lookup(blue)).toContain('/4_')
+  })
+
+  it("gives an all-overframe rarity its rarity's unlabelled product (MAMS-EN002)", async () => {
+    const db = await seededDb()
+    const insert = db.prepare(
+      `INSERT INTO card_printings (card_id, set_name, set_code, set_rarity, set_rarity_code, language,
+         variant, yugipedia, tcg_product_id)
+       VALUES (46986414, 'Magnificent Maestros', ?, ?, '', 'en', ?, 0, ?) RETURNING id`
+    )
+    const id = (
+      rarity: string,
+      variant: string | null,
+      product: number | null = null,
+      code = 'MAMS-EN002'
+    ): number => (insert.get(code, rarity, variant, product) as { id: number }).id
+    // As the catalog has them: overframe Grand Master and Starlight Rares with no product of their
+    // own, the plain Ultra Rare, and the overframe Ultra Rare TCGplayer labels "Extended Art".
+    const gmr = id('Grand Master Rare', 'Overframe')
+    const starlight = id('Starlight Rare', 'Overframe')
+    const plainUr = id('Ultra Rare', null)
+    const overUr = id('Ultra Rare (Overframe)', null, 4)
+    // A code with a plain Starlight Rare beside the overframe one: the plain photo is not its.
+    const mixed = id('Starlight Rare (Overframe)', null, null, 'MAMS-EN099')
+    id('Starlight Rare', null, null, 'MAMS-EN099')
+    const name = 'Dark Magician'
+    await refreshTcgCatalog(db, {
+      version: '1',
+      fetchFn: catalogFetch([{ groupId: 10, modifiedOn: 'a' }], {
+        10: [
+          product(1, 'MAMS-EN002', 'Ultra Rare', 1, name),
+          product(2, 'MAMS-EN002', 'Starlight Rare', 1, `${name} (Starlight Rare)`),
+          product(3, 'MAMS-EN002', 'Grand Master Rare', 1, `${name} (GMR)`),
+          product(4, 'MAMS-EN002', 'Ultra Rare', 1, `${name} (Extended Art)`),
+          product(5, 'MAMS-EN099', 'Starlight Rare', 1, `${name} (Starlight Rare)`)
+        ]
+      }) as unknown as typeof fetch
+    })
+    const lookup = createTcgplayerLookup(db)
+    expect(lookup(gmr)).toContain('/3_')
+    expect(lookup(starlight)).toContain('/2_')
+    expect(lookup(plainUr)).toContain('/1_')
+    expect(lookup(overUr)).toContain('/4_')
+    expect(lookup(mixed)).toBeNull()
+  })
+
+  it('never gives an art variant a product labelled with another art', async () => {
+    const db = await seededDb()
+    const starlight = (
+      db
+        .prepare(
+          `INSERT INTO card_printings (card_id, set_name, set_code, set_rarity, set_rarity_code,
+             language, variant, yugipedia)
+           VALUES (46986414, 'Magnificent Maestros', 'MAMS-EN098', 'Starlight Rare', '', 'en',
+             'Overframe', 1) RETURNING id`
+        )
+        .get() as { id: number }
+    ).id
+    // Stored as is: a refresh would label the printing with its lone product's art.
+    db.prepare(
+      `INSERT INTO tcgplayer_products (product_id, group_id, number, rarity, name, image_url)
+       VALUES (1, 10, 'MAMS-EN098', 'Starlight Rare', ?, ?)`
+    ).run(
+      'Dark Magician (Starlight Rare) (Alternate Art)',
+      'https://tcgplayer-cdn.tcgplayer.com/product/1_in_1000x1000.jpg'
+    )
+    expect(createTcgplayerLookup(db)(starlight)).toBeNull()
   })
 
   it('never takes a one-word rarity for the end of a longer one', async () => {

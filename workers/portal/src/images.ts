@@ -466,9 +466,11 @@ interface PhotoPrinting {
 }
 
 /**
- * A Yu-Gi-Oh! art-variant printing's twins: the same card's printings under the same code with the
- * same art variant in another rarity (MAMS-EN005's Ultra Rare (Overframe) for its overframe
- * Starlight Rare), whose photo shows its art. None for a plain printing or a foil-only variant.
+ * A Yu-Gi-Oh! art-variant printing's twins: the same card's other printings under the same code
+ * with the same art variant and the same rarity, whose photo shows its art and its foil. A twin of
+ * another rarity never stands in (MAMS-EN002's overframe Grand Master Rare showed for its
+ * Starlight Rare): a missing photo beats the wrong foil. None for a plain printing or a foil-only
+ * variant.
  */
 function artTwins(
   deps: AppDeps,
@@ -476,7 +478,9 @@ function artTwins(
   p: PhotoPrinting
 ): { id: number; rarity: string; variant: string | null }[] {
   if (p.game !== 'ygo' || p.set_code === '' || !needsOwnScan(p)) return []
-  const variant = printingVariant(p).variant?.trim().toLowerCase()
+  const own = printingVariant(p)
+  const variant = own.variant?.trim().toLowerCase()
+  const rarity = own.rarity.trim().toLowerCase()
   const rows = deps.db
     .prepare(
       `SELECT id, set_rarity AS rarity, variant FROM card_printings
@@ -488,7 +492,12 @@ function artTwins(
     rarity: string
     variant: string | null
   }[]
-  return rows.filter((r) => printingVariant(r).variant?.trim().toLowerCase() === variant)
+  return rows.filter((r) => {
+    const twin = printingVariant(r)
+    return (
+      twin.variant?.trim().toLowerCase() === variant && twin.rarity.trim().toLowerCase() === rarity
+    )
+  })
 }
 
 /** A Yugipedia file's art (a token's or a Rush card's): one stored original, fetched once, whatever the size. */

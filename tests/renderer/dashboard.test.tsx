@@ -315,7 +315,8 @@ describe('DashboardPage', () => {
     const { onNavigate } = setup(
       stats({
         recentEntries: [
-          entry(3, 'Kuriboh', { createdAt: new Date().toISOString() }),
+          // First added long ago, a copy added just now: labelled by the copy.
+          entry(3, 'Kuriboh', { updatedAt: new Date().toISOString() }),
           entry(4, 'Pot of Greed')
         ]
       })

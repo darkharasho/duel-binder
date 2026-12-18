@@ -159,7 +159,7 @@ function RecentlyAdded({
                   </span>
                 </span>
                 <span className="shrink-0 text-right text-[11px] text-muted-foreground">
-                  {formatRelative(e.createdAt)}
+                  {formatRelative(e.updatedAt)}
                 </span>
               </button>
             </li>

@@ -101,7 +101,15 @@ export function BattleBar({ battle }: { battle: Battle | null }): React.JSX.Elem
   )
 }
 
-function Float({ battle, shown, side }: { battle: Battle; shown: Shown | null; side: string }) {
+function Float({
+  battle,
+  shown,
+  side
+}: {
+  battle: Battle
+  shown: Shown | null
+  side: string
+}): React.JSX.Element | null {
   if (shown?.gainer !== side || shown.gain <= 0) return null
   return (
     <span

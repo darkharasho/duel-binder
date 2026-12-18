@@ -237,3 +237,64 @@ describe('SummaryOverlay', () => {
     expect(screen.queryByRole('status', { name: 'Summary' })).not.toBeInTheDocument()
   })
 })
+
+describe('the rip battle on the summary', () => {
+  const side = (key: string, score: number, hits: number, best: string | null) => ({
+    key,
+    setName: key,
+    code: null,
+    score,
+    hits,
+    best: best ? { name: best, value: score / 2 } : null
+  })
+  const show = (battle: Parameters<typeof SummaryScreen>[0]['battle']) => {
+    window.api = createMockApi() as typeof window.api
+    renderWithProviders(<SummaryScreen summary={sessionSummary([row(25)], 20)} battle={battle} />)
+    return screen.getByRole('region', { name: 'Rip battle result' })
+  }
+
+  it('crowns the winner, with each set’s score, hits and best pull', () => {
+    const r = show({
+      mode: 'price',
+      sides: [
+        side('Black Bolt', 198.1, 4, 'Zekrom ex'),
+        side('White Flare', 312.4, 6, 'Reshiram ex')
+      ],
+      leader: 'White Flare'
+    })
+    expect(r).toHaveTextContent('👑 WHITE FLARE WINS 👑')
+    expect(r).toHaveTextContent('$312.40 · 6 hits')
+    expect(r).toHaveTextContent('$198.10 · 4 hits')
+    expect(r).toHaveTextContent('Reshiram ex')
+    expect(r).toHaveTextContent('$156.20')
+  })
+
+  it('scores in points in rarity mode, and calls a tie a draw', () => {
+    const r = show({
+      mode: 'rarity',
+      sides: [side('A', 30, 1, 'X'), side('B', 30, 2, 'Y')],
+      leader: null
+    })
+    expect(r).toHaveTextContent('DRAW')
+    expect(r).toHaveTextContent('30 pts · 2 hits')
+    expect(r).toHaveTextContent('15 pts')
+  })
+
+  it('has no result before anything scores, or with no battle', () => {
+    window.api = createMockApi() as typeof window.api
+    const { unmount } = renderWithProviders(
+      <SummaryScreen
+        summary={sessionSummary([row(25)], 20)}
+        battle={{
+          mode: 'price',
+          sides: [side('A', 0, 0, null), side('B', 0, 0, null)],
+          leader: null
+        }}
+      />
+    )
+    expect(screen.queryByRole('region', { name: 'Rip battle result' })).toBeNull()
+    unmount()
+    renderWithProviders(<SummaryScreen summary={sessionSummary([row(25)], 20)} />)
+    expect(screen.queryByRole('region', { name: 'Rip battle result' })).toBeNull()
+  })
+})

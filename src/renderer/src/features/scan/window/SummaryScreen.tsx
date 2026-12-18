@@ -1,3 +1,4 @@
+import type { Battle } from '@shared/battle'
 import { useEffect, useState } from 'react'
 import type { ScanSummary, ScanSummaryCard } from '@shared/scanWindow'
 import { CardArt } from '@/components/CardArt'
@@ -169,11 +170,14 @@ function Row({ card }: { card: ScanSummaryCard }): React.JSX.Element {
 /** The session so far, over the camera blurred behind it: its top pulls, then every card and price. */
 export function SummaryScreen({
   summary,
+  battle = null,
   leaving = false,
   pageRows = PAGE_ROWS,
   className
 }: {
   summary: ScanSummary
+  /** The rip battle, when one is on: its result heads the screen. */
+  battle?: Battle | null
   leaving?: boolean
   /** Rows to a page, for a box with less room than the stream window (the phone's). */
   pageRows?: number
@@ -204,6 +208,7 @@ export function SummaryScreen({
       <p className="text-[clamp(0.8rem,1.4vw,1.3rem)] font-semibold tracking-[0.3em] text-amber-300 uppercase">
         Session summary
       </p>
+      {battle && <BattleResult battle={battle} />}
       {cards === 0 ? (
         <p className="mt-[2vw] text-[clamp(1.2rem,3vw,2.8rem)] text-white/60">No cards yet</p>
       ) : (
@@ -239,11 +244,47 @@ export function SummaryScreen({
   )
 }
 
+/** The rip battle's result: the winner crowned (or a draw), each set's score, hits and best pull. */
+function BattleResult({ battle }: { battle: Battle }): React.JSX.Element | null {
+  if (!battle.sides.some((s) => s.score > 0)) return null
+  const score = (n: number): string => (battle.mode === 'price' ? formatUsd(n) : `${n} pts`)
+  const winner = battle.sides.find((s) => s.key === battle.leader)
+  return (
+    <section
+      aria-label="Rip battle result"
+      className="mt-[1vh] animate-in fade-in zoom-in-95 duration-700 motion-reduce:animate-none"
+    >
+      <p className="text-[clamp(1.4rem,3.4vw,3.4rem)] leading-none font-black tracking-wide text-amber-300 italic">
+        {winner ? `👑 ${winner.setName.toUpperCase()} WINS 👑` : 'DRAW'}
+      </p>
+      <div className="mt-[0.8vh] flex flex-wrap items-baseline gap-x-[2.5vw] gap-y-[0.5vh] text-[clamp(0.8rem,1.4vw,1.3rem)]">
+        {battle.sides.map((s, i) => (
+          <p key={s.key} className={s.key === battle.leader ? 'text-white' : 'text-white/65'}>
+            {i > 0 && <span className="mr-[2.5vw] font-black text-rose-400 italic">VS</span>}
+            <span className="font-bold">{s.setName}</span>{' '}
+            <span className="tabular-nums">
+              {score(s.score)} · {s.hits === 1 ? '1 hit' : `${s.hits} hits`}
+            </span>
+            {s.best && (
+              <span className="text-white/60">
+                {' '}
+                — {s.best.name} {score(s.best.value)}
+              </span>
+            )}
+          </p>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 /** The screen, kept up while it animates out after the main window turns it off. */
 export function SummaryOverlay({
-  summary
+  summary,
+  battle = null
 }: {
   summary: ScanSummary | null
+  battle?: Battle | null
 }): React.JSX.Element | null {
   const [shown, setShown] = useState(summary)
   if (summary !== null && summary !== shown) setShown(summary)
@@ -255,5 +296,5 @@ export function SummaryOverlay({
   }, [summary])
 
   if (shown === null) return null
-  return <SummaryScreen summary={shown} leaving={summary === null} />
+  return <SummaryScreen summary={shown} battle={battle} leaving={summary === null} />
 }

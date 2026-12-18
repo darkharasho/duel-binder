@@ -296,7 +296,7 @@ export function ScanWindowApp({
         rereads={rereads}
         battle={battle}
       />
-      <SummaryOverlay summary={summary} />
+      <SummaryOverlay summary={summary} battle={battle} />
     </GameProvider>
   )
 }

@@ -9,6 +9,8 @@ const OTHER: ScanSet = { setName: 'Destined Rivals', language: 'en' }
 const option = (printingId: number, set: ScanSet, o: Record<string, unknown> = {}) => ({
   printingId,
   cardId: 1,
+  name: 'Zekrom ex',
+  frameType: 'pokemon',
   setName: set.setName,
   language: set.language,
   setCode: `${set.setName.slice(0, 3).toUpperCase()}-${printingId}`,

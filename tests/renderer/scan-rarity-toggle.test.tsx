@@ -54,6 +54,29 @@ describe('rarityTwin', () => {
     expect(rarityTwin(SUPER, [SUPER, SECRET, yg(3, 'Ultra Rare')])).toBeNull()
   })
 
+  it("looks past the top chase rarities to the code's usual two", () => {
+    const ultra = yg(3, 'Ultra Rare')
+    const starlight = yg(4, 'Starlight Rare')
+    const prismatic = yg(5, 'Prismatic Secret Rare')
+    const qcsr = yg(6, 'Quarter Century Secret Rare')
+    const all = [ultra, SECRET, starlight, prismatic, qcsr]
+    expect(rarityTwin(ultra, all)).toEqual({ twin: SECRET, higher: SECRET })
+    expect(rarityTwin(SECRET, all)).toEqual({ twin: ultra, higher: SECRET })
+    // On the chase itself there's no one other rarity to switch to: the printing list does it.
+    expect(rarityTwin(starlight, all)).toBeNull()
+    // Two plain rarities are still needed once the chases are set aside.
+    expect(rarityTwin(ultra, [ultra, starlight, qcsr])).toBeNull()
+    // Three plain rarities stay too many.
+    expect(rarityTwin(SUPER, [SUPER, SECRET, ultra, starlight])).toBeNull()
+  })
+
+  it("looks past Rush's top chases too", () => {
+    const c = rd(1, 'Common')
+    const sr = rd(2, 'Super Rare')
+    const orr = rd(3, 'Over Rush Rare')
+    expect(rarityTwin(c, [c, sr, orr])).toEqual({ twin: sr, higher: sr })
+  })
+
   it('needs the same card, code and language, and matches the variant', () => {
     expect(rarityTwin(SUPER, [SUPER, yg(5, 'Secret Rare', { cardId: 10 })])).toBeNull()
     expect(rarityTwin(SUPER, [SUPER, yg(5, 'Secret Rare', { setCode: 'MAMA-EN002' })])).toBeNull()

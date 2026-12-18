@@ -23,6 +23,8 @@ import { useScanLoop } from '../useScanLoop'
 import { createOutbox, type Outbox } from './outbox'
 import { pullOf } from './overlay'
 import { SmoothVideo } from '../SmoothVideo'
+import { BattleBar } from './BattleBar'
+import type { Battle } from '@shared/battle'
 import { PullOverlay } from './PullOverlay'
 import { SummaryOverlay } from './SummaryScreen'
 import { useOverlay } from './useOverlay'
@@ -77,13 +79,16 @@ function Scanner({
   engineFactory,
   tiltModels,
   outbox,
-  rereads
+  rereads,
+  battle
 }: {
   settings: ScanWindowSettings
   engineFactory: EngineFactory
   tiltModels: TiltModels
   outbox: Outbox
   rereads: Rereads
+  /** The rip battle's scores, drawn across the top; null with no battle on. */
+  battle: Battle | null
 }): React.JSX.Element {
   const videoRef = useRef<HTMLVideoElement>(null)
   const { game } = useGame()
@@ -222,7 +227,8 @@ function Scanner({
         className="size-full"
         style={settings.zoom > 1 ? { transform: `scale(${settings.zoom})` } : undefined}
       />
-      <PullOverlay pull={overlay} scanned={scanned} />
+      <BattleBar battle={battle} />
+      <PullOverlay pull={overlay} scanned={scanned} belowBattle={battle !== null} />
     </div>
   )
 }
@@ -251,6 +257,7 @@ export function ScanWindowApp({
 }): React.JSX.Element {
   const [settings, setSettings] = useState<ScanWindowSettings | null>(null)
   const [summary, setSummary] = useState<ScanSummary | null>(null)
+  const [battle, setBattle] = useState<Battle | null>(null)
   const [outbox] = useState(createOutbox)
   const [rereads] = useState<Rereads>(() => new Map())
 
@@ -261,6 +268,7 @@ export function ScanWindowApp({
       if (m.kind === 'ack') outbox.ack(m.id)
       else if (m.kind === 'rarityAck') rereads.delete(m.id)
       else if (m.kind === 'summary') setSummary(m.summary)
+      else if (m.kind === 'battle') setBattle(m.battle)
       else if (m.kind === 'settings') {
         setSettings(m.settings)
         // Settings mean the hub is listening: pulls left from before it (re)loaded, or from a
@@ -286,6 +294,7 @@ export function ScanWindowApp({
         tiltModels={tiltModels}
         outbox={outbox}
         rereads={rereads}
+        battle={battle}
       />
       <SummaryOverlay summary={summary} />
     </GameProvider>

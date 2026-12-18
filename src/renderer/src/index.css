@@ -253,3 +253,28 @@
   opacity: 0.22;
   mix-blend-mode: overlay;
 }
+
+/* Rip battle scoreboard (scan window BattleBar). */
+@keyframes battle-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes battle-shake {
+  0%, 100% { transform: translateX(0); filter: brightness(1); }
+  20% { transform: translateX(-0.4vw); filter: brightness(1.7); }
+  40% { transform: translateX(0.4vw); }
+  60% { transform: translateX(-0.25vw); filter: brightness(1.3); }
+  80% { transform: translateX(0.2vw); }
+}
+@keyframes battle-float {
+  0% { opacity: 0; transform: translateY(0.8vw); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-2.5vw); }
+}
+@keyframes battle-pop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  15% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  25% { transform: translateX(-50%) scale(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) scale(1); }
+}

@@ -143,11 +143,13 @@ function Bar({
 function Hit({
   pull,
   scanned,
-  phone = false
+  phone = false,
+  belowBattle = false
 }: {
   pull: Pull
   scanned?: number
   phone?: boolean
+  belowBattle?: boolean
 }): React.JSX.Element {
   return (
     <div
@@ -157,7 +159,7 @@ function Hit({
         phone
           ? // Below the clock and the Dynamic Island, and clear of the notch sideways.
             'absolute inset-x-0 top-0 flex flex-col items-center gap-1.5 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-16 text-center text-white landscape:pr-[calc(env(safe-area-inset-right)+1rem)] landscape:pl-[calc(env(safe-area-inset-left)+1rem)]'
-          : 'absolute inset-x-0 top-0 flex flex-col items-center gap-[0.6vw] px-[4vw] pt-[3vw] pb-[6vw] text-center text-white'
+          : `absolute inset-x-0 ${belowBattle ? 'top-[9vw]' : 'top-0'} flex flex-col items-center gap-[0.6vw] px-[4vw] pt-[3vw] pb-[6vw] text-center text-white`
       }
       style={{
         background:
@@ -216,13 +218,16 @@ function Hit({
 export function PullOverlay({
   pull,
   scanned = {},
-  phone = false
+  phone = false,
+  belowBattle = false
 }: {
   pull: Pull | null
   /** Copies on the list, by the id of the pull the main window acknowledged with it. */
   scanned?: Readonly<Record<string, number>>
   /** On a phone's screen: sizes for a narrow viewer, clear of the safe areas. */
   phone?: boolean
+  /** A rip battle's scoreboard is across the top: a hit shows under it. */
+  belowBattle?: boolean
 }): React.JSX.Element | null {
   const [shown, setShown] = useState<Pull | null>(pull)
   if (pull !== null && pull !== shown) setShown(pull)
@@ -244,7 +249,7 @@ export function PullOverlay({
     >
       {shown.hit && <Confetti />}
       {shown.hit ? (
-        <Hit pull={shown} scanned={count} phone={phone} />
+        <Hit pull={shown} scanned={count} phone={phone} belowBattle={belowBattle} />
       ) : (
         <Bar pull={shown} scanned={count} phone={phone} />
       )}

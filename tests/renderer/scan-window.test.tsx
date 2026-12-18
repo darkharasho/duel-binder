@@ -614,6 +614,29 @@ describe('Scan window', () => {
     )
   })
 
+  it('shows the rip battle scoreboard over the camera, and takes it away', async () => {
+    stubCamera()
+    await renderWindow(fakeEngine())
+    const side = (key: string, score: number) => ({
+      key,
+      setName: key,
+      code: null,
+      score,
+      hits: 1,
+      best: null
+    })
+    const battle = {
+      mode: 'price' as const,
+      sides: [side('Black Bolt', 4), side('White Flare', 9)],
+      leader: 'White Flare'
+    }
+    act(() => bridge.emit({ kind: 'battle', battle }))
+    expect(screen.getByRole('status', { name: 'Rip battle' })).toHaveTextContent('White Flare')
+    expect(document.querySelector('video')).toBeInTheDocument()
+    act(() => bridge.emit({ kind: 'battle', battle: null }))
+    expect(screen.queryByRole('status', { name: 'Rip battle' })).not.toBeInTheDocument()
+  })
+
   it('a counted pull shows the bar, then fades out', async () => {
     stubCamera()
     const engine = fakeEngine(() => codeFrame('LOB-EN005'))

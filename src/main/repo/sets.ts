@@ -131,7 +131,7 @@ const coversSql = (scope: Scope, game = '+p.game'): string => `
   WITH per_card AS (
     SELECT p.language, p.set_name, p.card_id, MIN(p.set_code) AS code,
       MAX(CASE WHEN ${isMarketOnly} THEN ${MARKET_ONLY_PRICE}
-        ELSE COALESCE(p.market_price, p.set_price, ip.price) END) AS price,
+        ELSE COALESCE(p.market_price, ip.price, p.set_price) END) AS price,
       MIN(CASE WHEN p.game = 'pkm' AND pc.image_url IS NULL AND pc.art_twin_id IS NULL
         AND pc.traditional_twin_id IS NULL
         THEN 1 ELSE 0 END) AS no_art,
@@ -359,7 +359,11 @@ export const setNamesRollupKey = (game: GameId): string => `setNames:${SETS_ROLL
  * set name in the Collection and Browse filters, a small part of the Sets list (Yu-Gi-Oh!'s is
  * 2 MB). `known` is the catalog's Sets list when the caller already has it.
  */
-export function listSetNames(db: SqlDb, scope: Scope = LOCAL, known?: SetSummary[]): SetNameEntry[] {
+export function listSetNames(
+  db: SqlDb,
+  scope: Scope = LOCAL,
+  known?: SetSummary[]
+): SetNameEntry[] {
   const game = scopeGame(db, scope)
   return catalogRollup(db, setNamesRollupKey(game), game, () =>
     (known ?? catalogRollup(db, setsRollupKey(game), game, () => catalogSets(db, scope))).map(
@@ -413,13 +417,14 @@ function latest(entries: EntryDbRow[]): number | null {
 }
 
 /**
- * A checklist printing's own price. English: TCGplayer market, then YGOPRODeck's set price. Other
+ * A checklist printing's own price. English: TCGplayer market, then eBay, then YGOPRODeck's set price
+ * (stale on thin markets, so last, as in entryPrice). Other
  * European languages: their eBay price (intl_prices), else the English twin's market price as an estimate.
  * Asian languages: only their eBay price, never the English card's TCGplayer price, which is a different
  * product (an OCG Prismatic Secret is not a $0.16 TCG common); unpriced stays null.
  */
 export const printingPrice = (scope: Scope): string =>
-  `CASE WHEN ${isMarketOnly} THEN ${MARKET_ONLY_PRICE} WHEN p.language = 'en' THEN COALESCE(p.market_price, p.set_price) ELSE COALESCE(ip.price, ${twinPrice(scope)}) END`
+  `CASE WHEN ${isMarketOnly} THEN ${MARKET_ONLY_PRICE} WHEN p.language = 'en' THEN COALESCE(p.market_price, ip.price, p.set_price) ELSE COALESCE(ip.price, ${twinPrice(scope)}) END`
 
 /** The dearest printing price among the rows; null when none has one. */
 function maxPrice(rows: PrintingDbRow[]): number | null {
@@ -645,8 +650,7 @@ export function adjustPrinting(
            ORDER BY image_id = ? DESC, updated_at DESC, id DESC LIMIT 1`
         )
         .get(printingId, image?.image_id ?? null) as
-        | { id: number; quantity: number; imageId: number }
-        | undefined
+        { id: number; quantity: number; imageId: number } | undefined
       if (entry && entry.quantity > 1) {
         db.prepare(
           `UPDATE collection_entries SET quantity = quantity - 1, updated_at = ?, ${scope.touch} WHERE id = ?`

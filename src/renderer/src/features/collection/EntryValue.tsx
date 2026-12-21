@@ -116,14 +116,37 @@ export function EbayPriceLine({ entry }: { entry: EntryView }): React.JSX.Elemen
   return <p className="text-xs text-muted-foreground">{ebayPriceDetail(entry)}</p>
 }
 
-export function StaleBadge({ entry }: { entry: EntryView }): React.JSX.Element | null {
+const STALE_TEXT = 'No longer in database — price may be stale'
+
+/**
+ * Marks a copy whose printing left the card database. The full sentence suits wide rows (table,
+ * editor); `compact` is a small inline "Stale" tag for narrow card tiles, where the sentence wraps
+ * into a block taller than the price above it.
+ */
+export function StaleBadge({
+  entry,
+  compact = false
+}: {
+  entry: EntryView
+  compact?: boolean
+}): React.JSX.Element | null {
   if (!entry.printing.missingFromApi) return null
+  if (compact)
+    return (
+      <span
+        title={STALE_TEXT}
+        aria-label={STALE_TEXT}
+        className="shrink-0 font-sans text-[10px] font-medium uppercase tracking-wide text-amber-400"
+      >
+        Stale
+      </span>
+    )
   return (
     <Badge
       variant="outline"
       className="w-auto whitespace-normal rounded-full border-transparent bg-popover text-left text-amber-400"
     >
-      No longer in database — price may be stale
+      {STALE_TEXT}
     </Badge>
   )
 }

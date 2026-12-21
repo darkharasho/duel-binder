@@ -350,10 +350,10 @@ function EntryTile({
             {e.printing.setCode}
             {e.quantity > 1 && ` ×${e.quantity}`}
           </span>
-          <span className="block font-mono text-[11px]">
+          <span className="flex items-baseline gap-1.5 font-mono text-[11px]">
             <EntryValue entry={e} amount={amount} />
+            <StaleBadge entry={e} compact />
           </span>
-          <StaleBadge entry={e} />
         </span>
       </button>
     </li>

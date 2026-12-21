@@ -108,11 +108,11 @@ const GridTile = memo(
                 </span>
                 <LanguageTag language={e.printing.language} />
               </span>
-              <span className="shrink-0">
+              <span className="flex shrink-0 items-baseline gap-1.5">
+                <StaleBadge entry={e} compact />
                 <EntryValue entry={e} amount={displayTotal(e)} />
               </span>
             </div>
-            <StaleBadge entry={e} />
           </div>
         </button>
         {favourites && (

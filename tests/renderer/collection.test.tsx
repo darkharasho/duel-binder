@@ -319,9 +319,9 @@ describe('CollectionPage', () => {
 
   it('missing printing shows stale badge', async () => {
     setup([entry(1, 'Dark Magician', { printing: printing(1, 101, { missingFromApi: true }) })])
-    expect(
-      await screen.findByText('No longer in database — price may be stale')
-    ).toBeInTheDocument()
+    // Grid tiles show a small "Stale" tag; the full sentence is its label and hover title.
+    const tag = await screen.findByLabelText('No longer in database — price may be stale')
+    expect(tag).toHaveTextContent('Stale')
   })
 
   it('offers no artwork picker, even for a card with several artworks', async () => {

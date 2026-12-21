@@ -105,10 +105,30 @@ describe('TCGplayer market prices', () => {
     expect(pickMarketPrice([])).toBeNull()
   })
 
+  it('falls back to the mid listing price when no edition has a market price', () => {
+    // RP01-EN091: no recent sales, so no market price; listings mid $184.
+    expect(
+      pickMarketPrice([
+        { subTypeName: 'Unlimited', marketPrice: null, midPrice: 150 },
+        { subTypeName: '1st Edition', marketPrice: null, midPrice: 184.34 }
+      ])
+    ).toBe(184.34)
+    // Any market price beats a mid price, whatever the edition.
+    expect(
+      pickMarketPrice([
+        { subTypeName: '1st Edition', marketPrice: null, midPrice: 184.34 },
+        { subTypeName: 'Unlimited', marketPrice: 20, midPrice: 25 }
+      ])
+    ).toBe(20)
+    expect(
+      pickMarketPrice([{ subTypeName: '1st Edition', marketPrice: null, midPrice: 0 }])
+    ).toBeNull()
+  })
+
   it('fetches every set in "all" scope and resolves each English printing to its product price', async () => {
     const { db, fetchFn } = await withCatalog({
       10: [price(1, '1st Edition', 71.73), price(1, 'Unlimited', 20), price(3, 'Unlimited', 0.5)],
-      20: [price(2, 'Unlimited', null)]
+      20: [{ productId: 2, subTypeName: 'Unlimited', marketPrice: null, midPrice: null }]
     })
     const r = await refreshTcgPrices(db, {
       version: '1',

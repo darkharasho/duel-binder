@@ -14,6 +14,7 @@ interface PriceRow {
   productId?: number
   subTypeName?: string
   marketPrice?: number | null
+  midPrice?: number | null
 }
 
 export interface TcgPricesResult {
@@ -39,19 +40,22 @@ export function movedEnough(old: number | null, next: number | null): boolean {
   return move >= MIN_MOVE_USD && move >= old * MIN_MOVE_SHARE
 }
 
-/** One product's price across its editions (see EDITIONS); null when none has a market price. */
+/**
+ * One product's price across its editions (see EDITIONS): a market price, else, for a product with no
+ * recent sales (so no market price), its mid listing price, which tracks what it sells for far better
+ * than YGOPRODeck's set price (RP01-EN091: no market, mid $184, YGOPRODeck $1,826). Null when neither.
+ */
 export function pickMarketPrice(rows: PriceRow[]): number | null {
   const rank = (r: PriceRow): number => {
     const i = EDITIONS.indexOf(r.subTypeName ?? '')
     return i === -1 ? EDITIONS.length : i
   }
-  const priced = rows
-    .filter(
-      (r) =>
-        typeof r.marketPrice === 'number' && Number.isFinite(r.marketPrice) && r.marketPrice > 0
-    )
-    .sort((a, b) => rank(a) - rank(b))
-  return priced.length > 0 ? (priced[0].marketPrice as number) : null
+  const valid = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
+  const sorted = [...rows].sort((a, b) => rank(a) - rank(b))
+  const market = sorted.find((r) => valid(r.marketPrice))
+  if (market) return market.marketPrice as number
+  const mid = sorted.find((r) => valid(r.midPrice))
+  return mid ? (mid.midPrice as number) : null
 }
 
 /** Sets holding an owned English Yu-Gi-Oh! printing (any owner, tombstones excluded). */

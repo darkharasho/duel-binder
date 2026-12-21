@@ -11,11 +11,6 @@ export interface GameState {
   def: GameDef
   /** The games this account may switch between; the switch shows only with more than one. */
   available: GameId[]
-  /**
-   * The game being switched to, until its pages have loaded: the switches show it at once, with
-   * a spinner, so a slow switch doesn't look like a missed tap.
-   */
-  switchingTo: GameId | null
   setGame(g: GameId): Promise<void>
 }
 
@@ -52,11 +47,18 @@ export const switchingGame = (): boolean => switching
 const GameContext = createContext<GameState>({
   ...YGO_ONLY,
   def: GAMES.ygo,
-  switchingTo: null,
   setGame: async () => {}
 })
 
 export const useGame = (): GameState => useContext(GameContext)
+
+/**
+ * The game being switched to, until its pages have loaded: the switches show it at once, with a
+ * spinner, so a slow switch doesn't look like a missed tap. Its own context, so the spinner coming
+ * and going re-renders only the switches, not every page and card that reads the game.
+ */
+const SwitchingContext = createContext<GameId | null>(null)
+export const useSwitchingTo = (): GameId | null => useContext(SwitchingContext)
 
 /**
  * The aspect of a card's art frame: the card's own game's, read from its id (a Pokémon id is in its
@@ -100,8 +102,12 @@ export function GameProvider({
   const reads = useRef(0)
   const fellBack = useRef(false)
   const [switchingTo, setSwitchingTo] = useState<GameId | null>(null)
-  // Only the latest switch clears the spinner.
+  // Only the latest switch clears the spinner or shows its game.
   const switches = useRef(0)
+  // The game the latest switch is going to, until it lands.
+  const target = useRef<GameId | null>(null)
+  // The app is told about switches one at a time, in the order picked, so it ends on the last pick.
+  const told = useRef<Promise<void>>(Promise.resolve())
   /**
    * Each game's rows as a switch away from it left them, shown at once when switching back (and
    * refetched behind them), so a switch back isn't a blank page. Dropped on any account change.
@@ -140,7 +146,12 @@ export function GameProvider({
 
   useEffect(() => {
     void read()
-    const offData = api.app.onDataChanged(() => void read())
+    // A switch's own data change is skipped: the switch shows the game itself and reads after.
+    // Read now, it could land first and take the switch for an outside change, dropping the rows
+    // kept for a switch back.
+    const offData = api.app.onDataChanged(() => {
+      if (!switching) void read()
+    })
     const offAccount = api.account.onChange(() => {
       saved.current.clear()
       void read()
@@ -153,21 +164,34 @@ export function GameProvider({
 
   const setGame = useCallback(
     async (g: GameId): Promise<void> => {
-      if (shown.current === g) return
+      // A pick while another switch is on its way counts against that switch's game: picking the
+      // game still shown goes back to it, rather than being dropped as already shown.
+      if ((target.current ?? shown.current) === g) return
       const n = ++switches.current
+      target.current = g
       const done = (): void => {
-        if (n === switches.current) setSwitchingTo(null)
+        if (n !== switches.current) return
+        target.current = null
+        setSwitchingTo(null)
       }
       setSwitchingTo(g)
-      switching = true
+      const tell = told.current.then(async () => {
+        switching = true
+        try {
+          await api.games.setActive(g)
+        } finally {
+          switching = false
+        }
+      })
+      told.current = tell.catch(() => {})
       try {
-        await api.games.setActive(g)
+        await tell
       } catch (e) {
         done()
         throw e
-      } finally {
-        switching = false
       }
+      // A later pick takes over; it shows its own game once the app has it.
+      if (n !== switches.current) return
       // Read after the wait: a quicker switch may have landed meanwhile, and these rows are its.
       const from = shown.current
       if (from === g) {
@@ -202,9 +226,13 @@ export function GameProvider({
 
   const value = useMemo<GameState>(() => {
     const { game, available } = known ?? YGO_ONLY
-    return { game, available, def: GAMES[game], switchingTo, setGame }
-  }, [known, switchingTo, setGame])
+    return { game, available, def: GAMES[game], setGame }
+  }, [known, setGame])
 
   if (!known && fallback !== undefined) return <>{fallback}</>
-  return <GameContext.Provider value={value}>{children}</GameContext.Provider>
+  return (
+    <GameContext.Provider value={value}>
+      <SwitchingContext.Provider value={switchingTo}>{children}</SwitchingContext.Provider>
+    </GameContext.Provider>
+  )
 }

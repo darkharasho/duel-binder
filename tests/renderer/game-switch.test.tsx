@@ -761,13 +761,13 @@ describe('phone game switch', () => {
     expect(within(sheet).queryByRole('radiogroup', { name: 'Game' })).not.toBeInTheDocument()
   })
 
-  it('puts the game chip in the page header and a switch in More', async () => {
+  it('keeps the game switch in More only, not in the page header', async () => {
     const store = phoneStore({ available: ['ygo', 'pkm'], active: 'ygo' })
     renderPhone(store)
     const nav = await tabs()
     await userEvent.click(within(nav).getByRole('button', { name: 'Collection' }))
     await screen.findByRole('heading', { name: 'Collection' })
-    expect(screen.getByRole('button', { name: /switch game/i })).toHaveTextContent('Yu-Gi-Oh!')
+    expect(screen.queryByRole('button', { name: /switch game/i })).not.toBeInTheDocument()
     await userEvent.click(within(nav).getByRole('button', { name: 'More' }))
     const sheet = await screen.findByRole('dialog', { name: 'More' })
     expect(within(nav).getByRole('button', { name: 'Scan', hidden: true })).toBeInTheDocument()
@@ -789,7 +789,7 @@ describe('phone game switch', () => {
     expect(within(nav).getAllByRole('button', { hidden: true })).toHaveLength(5)
   })
 
-  it('the chip shows the game being switched to, with a spinner, until the switch lands', async () => {
+  it('the switch shows the game being switched to, with a spinner, until the switch lands', async () => {
     const store = phoneStore({ available: ['ygo', 'pkm'], active: 'ygo' })
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
@@ -800,15 +800,54 @@ describe('phone game switch', () => {
     }) as typeof store.invoke
     renderPhone(store)
     const nav = await tabs()
-    await userEvent.click(within(nav).getByRole('button', { name: 'Collection' }))
-    await screen.findByRole('heading', { name: 'Collection' })
-    await userEvent.click(screen.getByRole('button', { name: 'Switch game, showing Yu-Gi-Oh!' }))
-    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Pokémon/ }))
-    const busy = await screen.findByRole('button', { name: 'Switching game to Pokémon' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'More' }))
+    const group = within(await screen.findByRole('dialog', { name: 'More' })).getByRole(
+      'radiogroup',
+      { name: 'Game' }
+    )
+    await userEvent.click(within(group).getByRole('radio', { name: /Pokémon/ }))
+    const busy = within(group).getByRole('radio', { name: /Pokémon/ })
+    expect(busy).toHaveAttribute('aria-checked', 'true')
     expect(busy).toHaveAttribute('aria-busy', 'true')
     release()
-    const done = await screen.findByRole('button', { name: 'Switch game, showing Pokémon' })
-    expect(done).not.toHaveAttribute('aria-busy')
+    await waitFor(() => expect(busy).not.toHaveAttribute('aria-busy'))
+    expect(busy).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('picking the game shown again while a switch is on its way goes back to it', async () => {
+    const store = phoneStore({ available: ['ygo', 'pkm'], active: 'ygo' })
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const answer = store.invoke
+    let held = false
+    store.invoke = vi.fn(async (channel: DataChannel, args: unknown[]) => {
+      // Only the first switch is slow; the pick back follows it.
+      if (channel === 'games:setActive' && !held) {
+        held = true
+        await gate
+      }
+      return answer(channel, args)
+    }) as typeof store.invoke
+    renderPhone(store)
+    const nav = await tabs()
+    await userEvent.click(within(nav).getByRole('button', { name: 'More' }))
+    const group = within(await screen.findByRole('dialog', { name: 'More' })).getByRole(
+      'radiogroup',
+      { name: 'Game' }
+    )
+    await userEvent.click(within(group).getByRole('radio', { name: /Pokémon/ }))
+    await userEvent.click(within(group).getByRole('radio', { name: /Yu-Gi-Oh!/ }))
+    release()
+    const switches = (): unknown[] =>
+      vi
+        .mocked(store.invoke)
+        .mock.calls.filter((c) => c[0] === 'games:setActive')
+        .map((c) => c[1])
+    await waitFor(() => expect(switches()).toEqual([['pkm'], ['ygo']]))
+    const ygo = within(group).getByRole('radio', { name: /Yu-Gi-Oh!/ })
+    await waitFor(() => expect(ygo).not.toHaveAttribute('aria-busy'))
+    expect(ygo).toHaveAttribute('aria-checked', 'true')
+    expect(await store.invoke('games:active', [])).toBe('ygo')
   })
 
   it('closing Contribute photos goes back to the game shown before', async () => {

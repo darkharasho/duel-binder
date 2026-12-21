@@ -51,6 +51,32 @@ describe('browseCards', () => {
     expect(page.cards[1].defaultPrintingId).toBeNull()
   })
 
+  it('a set-code search makes the tile that printing, owned or not', async () => {
+    const db = await seededDb()
+    const dm = cardId(db, 'Dark Magician')
+    const printingOf = (code: string): number =>
+      (db.prepare('SELECT id FROM card_printings WHERE set_code = ?').get(code) as { id: number })
+        .id
+    const image = (
+      db.prepare('SELECT image_id FROM card_images WHERE card_id = ?').get(dm) as {
+        image_id: number
+      }
+    ).image_id
+    // Owning LOB-EN005 must not make an SDY-006 search open that copy.
+    addEntry(db, { printingId: printingOf('LOB-EN005'), imageId: image, quantity: 1 })
+    const [tile] = browseCards(db, { q: 'sdy-006', sort: 'name', dir: 'asc' }).cards
+    expect(tile).toMatchObject({
+      name: 'Dark Magician',
+      focusPrintingId: printingOf('SDY-006'),
+      defaultPrintingId: printingOf('SDY-006'),
+      focusLabel: 'SDY-006'
+    })
+    // A name search keeps the plain tile.
+    expect(
+      browseCards(db, { q: 'dark magician', sort: 'name', dir: 'asc' }).cards[0]
+    ).not.toHaveProperty('focusPrintingId')
+  })
+
   it('searches names and set codes, and filters by type and set', async () => {
     const db = await seededDb()
     expect(names(browseCards(db, { q: 'pot', sort: 'name', dir: 'asc' }))).toEqual(['Pot of Greed'])

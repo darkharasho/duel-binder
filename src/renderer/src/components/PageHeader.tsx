@@ -1,8 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { useGame } from '@/lib/game'
 import { isPhone } from '@/lib/platform'
 import { cn } from '@/lib/utils'
-import { GameChip } from './GameSwitch'
 import { PAGE_TITLE, PinnedContext } from './pageHeaderContext'
 
 /** Gap between the top of the page and the pinned row, in px. */
@@ -69,8 +67,7 @@ export interface PageStat {
  * window, see `.pin-fade` in index.css) sits behind it so cards scrolling under stay out of the way.
  * On the phone it all scrolls away. `title` is the big condensed heading (96 px, 56 px under
  * 1100 px); `stats` sit right-aligned beside it, a mono value over a mono label. Pages that draw
- * their own heading pass it as children. On the phone it carries the game chip at its right when the
- * account has more than one game.
+ * their own heading pass it as children. The phone's game switch is in its More sheet.
  */
 export function PageHeader({
   className,
@@ -83,8 +80,6 @@ export function PageHeader({
   stats?: PageStat[]
   children?: React.ReactNode
 }): React.JSX.Element {
-  const { available } = useGame()
-  const chip = isPhone() && available.length > 1
   const phone = isPhone()
   const ref = useRef<HTMLDivElement>(null)
   const { top, pinned } = usePin(ref, !phone)
@@ -155,16 +150,7 @@ export function PageHeader({
           style={{ top: -top }}
         />
       )}
-      <PinnedContext.Provider value={pinned}>
-        {chip ? (
-          <div className="flex items-start gap-3">
-            <div className="min-w-0 flex-1 space-y-3">{body}</div>
-            <GameChip />
-          </div>
-        ) : (
-          body
-        )}
-      </PinnedContext.Provider>
+      <PinnedContext.Provider value={pinned}>{body}</PinnedContext.Provider>
     </div>
   )
 }

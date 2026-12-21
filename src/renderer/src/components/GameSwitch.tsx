@@ -9,7 +9,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { useGame } from '@/lib/game'
+import { useGame, useSwitchingTo } from '@/lib/game'
 import { cn } from '@/lib/utils'
 
 /** The game's colour dot. */
@@ -40,15 +40,15 @@ function GameMark({ game, loading }: { game: GameId; loading: boolean }): React.
 
 /** The game the switches show: the one being switched to, else the one shown. */
 function useShownGame(): { game: GameId; loading: boolean } {
-  const { game, switchingTo } = useGame()
+  const { game } = useGame()
+  const switchingTo = useSwitchingTo()
   return { game: switchingTo ?? game, loading: switchingTo !== null }
 }
 
 /** Switches the game, saying so when the switch fails. */
 function useSwitch(): (g: string) => void {
-  const { game, switchingTo, setGame } = useGame()
+  const { setGame } = useGame()
   return (g) => {
-    if (g === (switchingTo ?? game)) return
     setGame(g as GameId).catch((e: unknown) =>
       toast.error(e instanceof Error ? e.message : "Couldn't switch the game")
     )
@@ -112,36 +112,6 @@ export function SidebarGameSwitch(): React.JSX.Element {
         </button>
       </DropdownMenuTrigger>
       <GameMenu align="start" />
-    </DropdownMenu>
-  )
-}
-
-/** The phone's game chip for page headers: the game shown, opening the menu of games. */
-export function GameChip({ className }: { className?: string }): React.JSX.Element {
-  const { game, loading } = useShownGame()
-  const def = GAMES[game]
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={
-            loading ? `Switching game to ${def.name}` : `Switch game, showing ${def.name}`
-          }
-          aria-busy={loading || undefined}
-          // The chip is small to look at; its invisible ::after pad makes the tap target about
-          // 44 pt, reaching into the header's padding, so a thumb near it still lands.
-          className={cn(
-            "relative inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-chip px-3 text-[13px] font-semibold transition-colors after:absolute after:-inset-x-3 after:-inset-y-2 after:content-[''] active:bg-chip-on active:text-chip-on-ink data-[state=open]:bg-chip-on data-[state=open]:text-chip-on-ink",
-            className
-          )}
-        >
-          <GameMark game={def.id} loading={loading} />
-          {def.name}
-          <ChevronDownIcon aria-hidden className="-mr-0.5 size-3.5" />
-        </button>
-      </DropdownMenuTrigger>
-      <GameMenu align="end" roomy />
     </DropdownMenu>
   )
 }

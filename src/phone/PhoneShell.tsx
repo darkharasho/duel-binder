@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  startTransition,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   AwardIcon,
@@ -6,6 +14,7 @@ import {
   CircleDotIcon,
   EllipsisIcon,
   HeartIcon,
+  HistoryIcon,
   HouseIcon,
   LayersIcon,
   LayoutGridIcon,
@@ -58,6 +67,7 @@ const TABS: { page: Page; label: string; icon: LucideIcon }[] = [
 const MORE: { page: Page; label: string; icon: LucideIcon }[] = [
   { page: 'binders', label: 'Binders', icon: BookOpenIcon },
   { page: 'decks', label: 'Decks', icon: LayersIcon },
+  { page: 'sessions', label: 'Sessions', icon: HistoryIcon },
   { page: 'graded', label: 'Graded', icon: AwardIcon },
   { page: 'pokedex', label: 'Pokédex', icon: CircleDotIcon },
   { page: 'wishlist', label: 'Wishlist', icon: HeartIcon },
@@ -177,6 +187,12 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   const go = (next: Page): void => {
     setMoreOpen(false)
     onNavigate(next)
+  }
+  // From the More sheet: the sheet closes at once and the page (which can take a while to mount)
+  // renders behind it as a transition, so the tap answers straight away.
+  const goFromMore = (next: Page): void => {
+    setMoreOpen(false)
+    startTransition(() => onNavigate(next))
   }
   // Android's back from any other page (the scanner included) goes Home; from Home it leaves.
   useBackHandler(page !== 'dashboard', () => go('dashboard'))
@@ -301,9 +317,12 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
       </nav>
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+        {/* No backdrop blur and a short slide: fading a full-screen blur over the art wash made
+            iPhones drop frames for the whole open and close, and taps waited on it. */}
         <SheetContent
           side="bottom"
-          className="rounded-t-3xl border-0 bg-popover pb-[max(1rem,env(safe-area-inset-bottom))]"
+          overlayClassName="bg-black/55 backdrop-blur-none"
+          className="rounded-t-3xl border-0 bg-popover pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=closed]:duration-150 data-[state=open]:duration-200"
         >
           <SheetHeader>
             <SheetTitle>More</SheetTitle>
@@ -321,7 +340,7 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
                 type="button"
                 aria-label={p === 'friends' && requests > 0 ? undefined : label}
                 aria-current={page === p ? 'page' : undefined}
-                onClick={() => go(p)}
+                onClick={() => goFromMore(p)}
                 className="flex h-14 w-full items-center gap-4 text-left text-base active:bg-chip"
               >
                 <Icon aria-hidden className="size-5" />

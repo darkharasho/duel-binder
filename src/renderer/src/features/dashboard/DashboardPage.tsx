@@ -6,7 +6,6 @@ import type { NavigateFn } from '@/components/AppShell'
 import { useArtWash } from '@/components/artWashContext'
 import { CardArt } from '@/components/CardArt'
 import { CardSheet } from '@/components/CardSheet'
-import { GameChip } from '@/components/GameSwitch'
 import { TiltCard } from '@/components/TiltCard'
 import { scanFor } from '@/components/scanFor'
 import { Skeleton } from '@/components/ui/loading'
@@ -20,7 +19,6 @@ import { SlabPrice } from '@/features/graded/GradedCopies'
 import { SlabArt } from '@/features/graded/SlabArt'
 import { api, queryKeys } from '@/lib/api'
 import { formatRelative, formatUsd } from '@/lib/format'
-import { isPhone } from '@/lib/platform'
 import { useGame } from '@/lib/game'
 import { rarityColors } from '@/lib/rarityColors'
 import { cn } from '@/lib/utils'
@@ -523,8 +521,6 @@ function DashboardSkeleton(): React.JSX.Element {
 export function DashboardPage({ onNavigate, onAddCard, onSearch }: Props): React.JSX.Element {
   const stats = useQuery({ queryKey: queryKeys.stats, queryFn: () => api.stats.get() })
   const data = stats.data
-  const { available } = useGame()
-  const phoneChip = isPhone() && available.length > 1
   const washCards = useMemo(
     () => data?.topEntries.map((e) => ({ imageId: e.imageId, frameType: e.card.frameType })),
     [data]
@@ -535,13 +531,6 @@ export function DashboardPage({ onNavigate, onAddCard, onSearch }: Props): React
     <TooltipProvider>
       <div className="max-w-[1800px] space-y-10 px-8 pb-10 pt-3 max-md:space-y-8 max-md:px-4">
         <h1 className="sr-only">Dashboard</h1>
-        {/* Home has no page header, so the phone's game chip sits at its top right. The stats
-            below are pulled up under it, so it's raised above them or they take its taps. */}
-        {phoneChip && (
-          <div className="relative z-10 -mb-6 flex justify-end">
-            <GameChip />
-          </div>
-        )}
         {data && data.totalCards === 0 ? (
           <StartHere
             onNavigate={onNavigate}

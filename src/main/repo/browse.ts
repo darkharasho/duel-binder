@@ -406,6 +406,9 @@ export function browseCards(db: SqlDb, f: BrowseFilters, scope: Scope = LOCAL): 
   // A Rush printing has art of its own (an Over Rush Rare's is another picture): the tile shows its
   // default printing's, when the card has it, so the tile and the panel it opens agree.
   const rushArt = game === 'rush' ? printingArt(db, [...rows, ...focusCards.values()]) : null
+  // A set-code search ("BPT-009") finds the card by one of its printings: its tile is that printing's
+  // version tile, so it opens on the printing searched for, not the card's first copy or printing.
+  const byCode = codeLike(text) ? codePrintings(db, scope, text!, language, rows) : null
   const toCard = (r: BrowseRow): BrowseCard => ({
     id: r.id,
     name: r.name,
@@ -424,6 +427,18 @@ export function browseCards(db: SqlDb, f: BrowseFilters, scope: Scope = LOCAL): 
     defaultPrintingId: r.default_printing_id,
     ...magic?.get(r.id)
   })
+  const toTile = (r: BrowseRow): BrowseCard => {
+    const card = toCard(r)
+    const p = byCode?.get(r.id)
+    if (!p) return card
+    return {
+      ...card,
+      imageId: printingArtImageId(p) ?? card.imageId,
+      defaultPrintingId: p.id,
+      focusPrintingId: p.id,
+      focusLabel: p.set_code.replace(/:\S*/, '')
+    }
+  }
   const focusTiles = focusPage.flatMap((p): BrowseCard[] => {
     const r = focusCards.get(p.card_id)
     if (!r) return []
@@ -437,7 +452,39 @@ export function browseCards(db: SqlDb, f: BrowseFilters, scope: Scope = LOCAL): 
       }
     ]
   })
-  return { total: focus.length + n, cards: [...focusTiles, ...rows.map(toCard)] }
+  return { total: focus.length + n, cards: [...focusTiles, ...rows.map(toTile)] }
+}
+
+/** Search text shaped like a set code ("BPT-009", "lob-en"): letters or digits, a dash, then more. */
+const codeLike = (text: string | undefined): boolean =>
+  !!text && /^[a-z0-9]+-[a-z0-9]*$/i.test(text) && !text.endsWith('-')
+
+/**
+ * For each row whose card has a printing whose code starts with `text` (the card search's own set
+ * code match), that printing: one the card panel lists, in the language, an exact code first, then
+ * English, then by code.
+ */
+function codePrintings(
+  db: SqlDb,
+  scope: Scope,
+  text: string,
+  language: Language | undefined,
+  rows: BrowseRow[]
+): Map<number, FocusRow> {
+  const out = new Map<number, FocusRow>()
+  if (rows.length === 0) return out
+  const found = db
+    .prepare(
+      `SELECT p.id, p.card_id, p.language, p.set_code, p.set_rarity_code, p.contributed
+       FROM card_printings p
+       WHERE p.card_id IN (SELECT value FROM json_each(?)) AND +p.game = ${scope.game}
+         AND p.contributed = 0${inLanguage(language)} AND ${shownPrinting(scope)}
+         AND p.set_code LIKE ? ESCAPE '\\'
+       ORDER BY p.set_code <> ? COLLATE NOCASE, p.language <> 'en', p.set_code, p.id`
+    )
+    .all(JSON.stringify(rows.map((r) => r.id)), `${escapeLike(text)}%`, text) as FocusRow[]
+  for (const p of found) if (!out.has(p.card_id)) out.set(p.card_id, p)
+  return out
 }
 
 /** Each row's default printing's own art, by card id, where the card has that image. */

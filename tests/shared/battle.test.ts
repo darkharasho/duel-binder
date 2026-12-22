@@ -60,6 +60,17 @@ describe('battlePoints', () => {
     )
   })
 
+  it('scores every Classic Collection card', () => {
+    expect(battlePoints(pkm('Classic Collection'))).toBe(5)
+    expect(battlePoints({ ...pkm(null), setKey: 'en|30th Classic Collection' })).toBe(5)
+    expect(
+      battlePoints({
+        ...pkm(null, '30th Anniversary Holofoil'),
+        setKey: 'en|30th Classic Collection'
+      })
+    ).toBe(5)
+  })
+
   it('falls back to the card name with no printed rarity', () => {
     expect(battlePoints(pkm(null, 'Holofoil', 'Pikachu ex'))).toBe(5)
     expect(battlePoints(pkm(null, 'Holofoil', 'Pikachu'))).toBe(0)

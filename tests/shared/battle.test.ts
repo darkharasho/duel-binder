@@ -38,6 +38,28 @@ describe('battlePoints', () => {
     expect(battlePoints(pkm('Double Rare', 'Master Ball Pattern'))).toBe(20)
   })
 
+  it("doesn't score 30th Celebration's every-pack Pikachu", () => {
+    expect(battlePoints(pkm('Pikachu Rare', '30th Anniversary Holofoil'))).toBe(0)
+    expect(battlePoints(pkm('Pikachu Rare', 'Holofoil'))).toBe(0)
+  })
+
+  it("doesn't score Ascended Heroes' every-pack patterns, but does other sets'", () => {
+    const asc = (rarity: string, printed = 'Common') => ({
+      ...pkm(printed, rarity),
+      setKey: 'en|Ascended Heroes'
+    })
+    expect(battlePoints(asc('Poke Ball Pattern'))).toBe(0)
+    expect(battlePoints(asc('Dusk Ball Pattern'))).toBe(0)
+    expect(battlePoints(asc('Energy Symbol Pattern'))).toBe(0)
+    expect(battlePoints(asc('Holofoil', 'Illustration Rare'))).toBe(12)
+    expect(
+      battlePoints({ ...pkm('Common', 'Poke Ball Pattern'), setKey: 'en|Prismatic Evolutions' })
+    ).toBe(5)
+    expect(battlePoints({ ...pkm('Common', 'Master Ball Pattern'), setKey: 'en|Black Bolt' })).toBe(
+      15
+    )
+  })
+
   it('falls back to the card name with no printed rarity', () => {
     expect(battlePoints(pkm(null, 'Holofoil', 'Pikachu ex'))).toBe(5)
     expect(battlePoints(pkm(null, 'Holofoil', 'Pikachu'))).toBe(0)

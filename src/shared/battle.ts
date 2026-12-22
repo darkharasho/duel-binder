@@ -43,7 +43,17 @@ export interface Battle {
   leader: string | null
 }
 
-const PKM_PLAIN = new Set(['', 'common', 'uncommon', 'rare', 'holo rare', 'promo', 'none'])
+/** Plain rarities, plus 30th Celebration's Pikachu Rare: a Pikachu comes in every pack. */
+const PKM_PLAIN = new Set([
+  '',
+  'common',
+  'uncommon',
+  'rare',
+  'holo rare',
+  'promo',
+  'none',
+  'pikachu rare'
+])
 const PKM_POINTS: Record<string, number> = {
   'double rare': 5,
   'ace spec rare': 6,
@@ -61,8 +71,13 @@ const PKM_POINTS: Record<string, number> = {
 /** Any other printed rarity above the plain ones. */
 const PKM_OTHER = 5
 
+/** Sets with a pattern reverse in every pack, so their patterns never score. */
+const PATTERN_EVERY_PACK = new Set(['Ascended Heroes'])
+
 /** A Pokémon version's pattern points: Master Ball 15, any other ball or Energy Symbol 5. */
-function patternPoints(version: string): number {
+function patternPoints(version: string, setKey: string | null | undefined): number {
+  const setName = setKey?.slice(setKey.indexOf('|') + 1)
+  if (setName && PATTERN_EVERY_PACK.has(setName)) return 0
   if (/master ball pattern/i.test(version)) return 15
   return /\b(ball|energy symbol) pattern/i.test(version) ? 5 : 0
 }
@@ -75,12 +90,13 @@ const tierPoints = (tier: number, one: number, two: number): number =>
 
 /** A pull's rarity points; 0 for the plain rarities, which never score. */
 export function battlePoints(
-  row: Pick<BattleRow, 'game' | 'name' | 'rarity' | 'printedRarity'>
+  row: Pick<BattleRow, 'game' | 'name' | 'rarity' | 'printedRarity'> &
+    Partial<Pick<BattleRow, 'setKey'>>
 ): number {
   const rarity = (row.rarity ?? '').trim()
   switch (row.game) {
     case 'pkm': {
-      const pattern = patternPoints(rarity)
+      const pattern = patternPoints(rarity, row.setKey)
       if (row.printedRarity === null)
         // The version says nothing of the card's rarity ("Holofoil"), so only the name can.
         return tierPoints(chaseTier('pkm', '', row.name), 5, 20) + pattern

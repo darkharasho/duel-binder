@@ -21,6 +21,7 @@ import {
   searchCards,
   traditionalArt
 } from '../../../src/main/repo/cards'
+import { clearCollection, collectionSize } from '../../../src/main/repo/clearCollection'
 import { browseCards, browseFacetsFast } from '../../../src/main/repo/browse'
 import { pokedexSpecies, pokedexSummary } from '../../../src/main/repo/pokedex'
 import { POKEDEX_SIZE } from '../../../src/shared/pokedex'
@@ -247,6 +248,12 @@ const HANDLERS: { [C in Exclude<PortalChannel, AccountLinkChannel>]: Handler<C> 
   'collection:remove': ({ db, now }, scope, id) => {
     removeEntry(db, checkId(id, 'id'), now(), scope)
     recordSnapshot(db, now(), scope)
+  },
+  'collection:size': ({ db }, scope, game) => collectionSize(db, game, scope),
+  'collection:clear': ({ db, now }, scope, game) => {
+    const removed = clearCollection(db, game, now(), scope)
+    recordSnapshot(db, now(), scope)
+    return removed
   },
   'friends:overview': ({ db, userId, game }) => friendsOverview(db, userId, game),
   'friends:request': ({ db, userId, now }, _s, username) =>

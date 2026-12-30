@@ -83,6 +83,7 @@ const EDITS: readonly DataChannel[] = [
   'collection:add',
   'collection:update',
   'collection:remove',
+  'collection:clear',
   'sets:adjust',
   'wishlist:set',
   'wishlist:remove',

@@ -13,6 +13,7 @@ import { GAMES } from '@shared/games'
 import { isWeb } from '@/lib/platform'
 import { PhoneBetaSection } from './PhoneBeta'
 import { AccountSection } from './AccountSection'
+import { ClearCollection } from './ClearCollection'
 import { DexImportButton } from './DexImportDialog'
 import { EbayPricesToggle } from './EbayPricesToggle'
 import { ScanPingToggle } from './ScanPingToggle'
@@ -284,6 +285,7 @@ function DesktopSettings(): React.JSX.Element {
           </Button>
           {available.includes('pkm') && !isWeb() && <DexImportButton />}
         </div>
+        <ClearCollection onBackup={() => backup.mutate()} />
       </Section>
 
       <Section title="Prices">
@@ -323,6 +325,9 @@ function WebSettings(): React.JSX.Element {
       </Section>
       <Section title="Phone app">
         <PhoneBetaSection />
+      </Section>
+      <Section title="Data">
+        <ClearCollection />
       </Section>
       <Section title="Privacy">
         <WishlistToggle />

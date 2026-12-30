@@ -850,3 +850,9 @@ export interface PokedexSpecies {
   owned: PokedexCard[]
   missing: PokedexCard[]
 }
+
+/** A game's collection by size: copies of cards, and graded slabs (counted apart). */
+export interface CollectionSize {
+  cards: number
+  slabs: number
+}

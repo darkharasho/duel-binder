@@ -60,6 +60,8 @@ export function createMockApi(overrides: DeepPartial<Api> = {}): Api {
         throw new Error('collection.update not mocked')
       }),
       remove: vi.fn(async () => undefined),
+      size: vi.fn(async () => ({ cards: 0, slabs: 0 })),
+      clear: vi.fn(async () => ({ cards: 0, slabs: 0 })),
       facets: vi.fn(async () => ({
         cardTypes: [],
         attributes: [],

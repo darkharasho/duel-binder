@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { HitPriceInput } from '@/features/scan/HitPriceInput'
 import { useScanHub } from '@/features/scan/ScanHub'
+import { ClearCollection } from '@/features/settings/ClearCollection'
 import { DeleteAccount } from '@/features/settings/AccountSection'
 import { SupporterSection } from '@/features/settings/SupporterSection'
 import { openAdminSheet } from './nativeSignIn'
@@ -389,6 +390,10 @@ export function Settings({
             <p>{SCRYFALL_CREDIT}</p>
           </div>
         )}
+      </section>
+
+      <section aria-label="Clear collection" className="flex justify-center pt-2 text-center">
+        <ClearCollection />
       </section>
 
       <section aria-label="Delete account" className="flex justify-center pt-2">

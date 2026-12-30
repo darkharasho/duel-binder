@@ -222,6 +222,7 @@ const READ_CHANNELS: ReadonlySet<DataChannel> = new Set<DataChannel>([
   'collection:list',
   'collection:forCard',
   'collection:facets',
+  'collection:size',
   'scan:printingsByCode',
   'scan:printingsByNumber',
   'scan:printingsForSet',

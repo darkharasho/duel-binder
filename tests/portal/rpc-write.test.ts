@@ -186,6 +186,29 @@ describe('write RPC', () => {
     expect(after.result.totalCards).toBe(0)
   })
 
+  it('collection:clear empties only the caller, with its own change number per row', async () => {
+    const theirs = await bobsEntry()
+    const cookie = await sessionFor(alice, 'ta')
+    const others = db
+      .prepare(
+        `SELECT p.id, (SELECT image_id FROM card_images i WHERE i.card_id = p.card_id LIMIT 1) AS image_id
+         FROM card_printings p WHERE image_id IS NOT NULL AND p.game = 'ygo' ORDER BY p.id LIMIT 3`
+      )
+      .all() as { id: number; image_id: number }[]
+    for (const o of others)
+      await rpc('collection:add', [{ printingId: o.id, imageId: o.image_id, quantity: 2 }], cookie)
+    expect((await rpc('collection:clear', ['pkm'], cookie)).status).toBe(400)
+    expect((await rpc('collection:clear', [], cookie)).status).toBe(400)
+    expect(rows(alice).filter((r) => r.deleted_at === null)).toHaveLength(3)
+
+    const size = await (await rpc('collection:size', ['ygo'], cookie)).json()
+    expect(size).toEqual({ result: { cards: 6, slabs: 0 } })
+    const res = await rpc('collection:clear', ['ygo'], cookie)
+    expect(await res.json()).toEqual({ result: { cards: 6, slabs: 0 } })
+    expect(rows(alice).every((r) => r.deleted_at !== null)).toBe(true)
+    expect(rows(bob)).toEqual([theirs])
+  })
+
   it('bad argument types answer 400', async () => {
     const cookie = await sessionFor(alice, 'ta')
     const cases: [string, unknown[]][] = [

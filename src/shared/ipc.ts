@@ -42,6 +42,7 @@ import type {
   CardWish,
   ChecklistCard,
   CollectionFilters,
+  CollectionSize,
   CollectionStats,
   PokedexSpecies,
   PokedexSummary,
@@ -115,6 +116,10 @@ export interface Api {
     add(input: AddEntryInput): Promise<EntryView>
     update(id: number, patch: UpdateEntryInput): Promise<EntryView>
     remove(id: number): Promise<void>
+    /** What `clear` would remove. Rejects unless `game` is the game shown, as `clear` does. */
+    size(game: GameId): Promise<CollectionSize>
+    /** Removes every card and slab of the game shown; resolves what went. */
+    clear(game: GameId): Promise<CollectionSize>
     facets(): Promise<Facets>
   }
   /** Desktop only: imports a Dex CSV export into the Pokémon collection. */
@@ -591,6 +596,8 @@ export const INVOKE_CHANNELS = [
   'collection:add',
   'collection:update',
   'collection:remove',
+  'collection:size',
+  'collection:clear',
   'collection:facets',
   'dex:preview',
   'dex:apply',

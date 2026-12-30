@@ -208,6 +208,8 @@ export function createHttpApi(opts: HttpApiOptions = {}): Api {
       add: call('collection:add'),
       update: call('collection:update'),
       remove: call('collection:remove'),
+      size: call('collection:size'),
+      clear: call('collection:clear'),
       facets: call('collection:facets')
     },
     dex: { preview: unavailable, apply: unavailable, copy: unavailable },

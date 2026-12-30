@@ -13,6 +13,7 @@ import { listenForBack } from './backButton'
 import { LiveUpdateBoot } from './LiveUpdateBoot'
 import { createBrowserOcr } from './ocr'
 import { createPhoneRuntime, type WorkerLike } from './runtime'
+import { keepTapsUnderScrollLock } from './tapMoves'
 
 /** The data worker; in dev, `?demo` swaps in the sample-data store (stripped from production). */
 async function dataWorker(): Promise<WorkerLike> {
@@ -32,6 +33,7 @@ async function start(): Promise<void> {
   window.api = runtime.api
   installErrorReports()
   trackOpen()
+  keepTapsUnderScrollLock()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App store={runtime.store} onFatal={runtime.onFatal} />

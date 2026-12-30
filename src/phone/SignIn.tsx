@@ -6,7 +6,14 @@ import { SeatsFull } from '@/features/account/SeatsFull'
 import { EmailClaim } from '@/features/account/EmailClaim'
 import { EmailSignIn } from '@/features/account/EmailSignIn'
 import { claimEmailClient, emailSignInEnabled, phoneEmailClient } from './emailAuth'
-import { NATIVE_SIGN_IN_COPY, SIGN_IN_COPY, SIGN_IN_FAILED, SIGN_IN_URL } from './copy'
+import {
+  NATIVE_SIGN_IN_COPY,
+  PRIVACY_URL,
+  SIGN_IN_COPY,
+  SIGN_IN_FAILED,
+  SIGN_IN_URL,
+  TERMS_URL
+} from './copy'
 import { appleSignIn, nativeSignIn, SignInCancelled, type SignInResult } from './nativeSignIn'
 import type { PhoneStore } from './data/store'
 import { PhoneScreen } from './PhoneScreen'
@@ -37,6 +44,25 @@ function AppleLogo(): React.JSX.Element {
     <svg aria-hidden="true" viewBox="0 0 17 20" className="h-5 w-[17px] fill-current">
       <path d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1ZM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5Z" />
     </svg>
+  )
+}
+
+/** What signing in agrees to; the App Store wants it shown wherever an account can be made. */
+function TermsNote(): React.JSX.Element {
+  const link =
+    'relative text-foreground underline underline-offset-2 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3'
+  return (
+    <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+      By continuing you agree to the{' '}
+      <a href={TERMS_URL} target="_blank" rel="noreferrer" className={link}>
+        Terms
+      </a>
+      , which don&apos;t allow offensive content or abuse, and the{' '}
+      <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className={link}>
+        Privacy policy
+      </a>
+      .
+    </p>
   )
 }
 
@@ -216,6 +242,7 @@ export function SignIn({
           )}
         </div>
       )}
+      {!checking && <TermsNote />}
     </PhoneScreen>
   )
 }

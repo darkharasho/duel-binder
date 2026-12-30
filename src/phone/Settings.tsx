@@ -32,8 +32,8 @@ import { useGame } from '@/lib/game'
 import { contributeGame } from '@/features/training/contributeContext'
 import { APP_PLATFORM, isNativeApp } from '@/lib/portal'
 import type { GameId } from '@shared/games'
-import { MAGIC_FAN_CONTENT, SCRYFALL_CREDIT } from '@shared/legal'
-import { PRIVACY_URL, SIGN_OUT_FAILED, cardDataAge, signOutWarning } from './copy'
+import { MAGIC_FAN_CONTENT, NOT_AFFILIATED, SCRYFALL_CREDIT } from '@shared/legal'
+import { PRIVACY_URL, SIGN_OUT_FAILED, TERMS_URL, cardDataAge, signOutWarning } from './copy'
 import { CATALOG_KEY, SYNC_STATE_KEY, displayName, usePhone } from './context'
 import { SYNC_FIRST, linkableProviders, linkSignIn, syncedFirst } from './linking'
 import { forgetSavedScans } from './savedScans'
@@ -342,6 +342,9 @@ export function Settings({
           <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className={rowButton}>
             Privacy
           </a>
+          <a href={TERMS_URL} target="_blank" rel="noreferrer" className={rowButton}>
+            Terms
+          </a>
           {/* The home-screen web app only: in the store apps they already have it. */}
           {!isNativeApp() && (
             <a href={PHONE_BETA_URL} target="_blank" rel="noreferrer" className={rowButton}>
@@ -384,12 +387,15 @@ export function Settings({
           </Row>
         </Group>
         <ScreenDetails />
-        {available.includes('mtg') && (
-          <div className="space-y-1 px-1 text-xs text-muted-foreground">
-            <p>{MAGIC_FAN_CONTENT}</p>
-            <p>{SCRYFALL_CREDIT}</p>
-          </div>
-        )}
+        <div className="space-y-1 px-1 text-xs text-muted-foreground">
+          <p>{NOT_AFFILIATED}</p>
+          {available.includes('mtg') && (
+            <>
+              <p>{MAGIC_FAN_CONTENT}</p>
+              <p>{SCRYFALL_CREDIT}</p>
+            </>
+          )}
+        </div>
       </section>
 
       <section aria-label="Clear collection" className="flex justify-center pt-2 text-center">

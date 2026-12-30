@@ -36,6 +36,11 @@ const isFatal = (v: View): boolean => v.kind === 'unsupported' || v.kind === 'op
 const TOAST_BOTTOM = 'calc(var(--toast-lift, 5.5rem) + env(safe-area-inset-bottom))'
 /** On a wide window toasts sit at the right, so they also clear a strip down that side. */
 const TOAST_OFFSET = { bottom: TOAST_BOTTOM, right: 'calc(1.5rem + env(safe-area-inset-right))' }
+/** On a narrow one they span the page, and stop short of the strip (see phone.css). */
+const TOAST_MOBILE_OFFSET = {
+  bottom: TOAST_BOTTOM,
+  right: 'calc(1rem + env(safe-area-inset-right))'
+}
 
 /**
  * The phone app: loading, then a fatal screen (the data worker can't run here, or another tab has
@@ -196,7 +201,7 @@ export function App({
     <QueryClientProvider client={client}>
       {screen}
       {/* Above the bottom navigation and its raised Scan button, so a toast never covers a tab. */}
-      <Toaster offset={TOAST_OFFSET} mobileOffset={{ bottom: TOAST_BOTTOM }} />
+      <Toaster offset={TOAST_OFFSET} mobileOffset={TOAST_MOBILE_OFFSET} />
     </QueryClientProvider>
   )
 }

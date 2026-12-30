@@ -153,8 +153,10 @@ describe('folding', () => {
     await userEvent.type(quantity, '7')
 
     // The very same elements, not only the same words: a remount would make new ones.
+    main.scrollTop = 240
     const kept = (): void => {
-      expect(main).toBeInTheDocument()
+      expect(screen.getByRole('main', { hidden: true })).toBe(main)
+      expect(main.scrollTop).toBe(240)
       expect(search).toBeInTheDocument()
       expect(search).toHaveValue('Dark')
       expect(screen.getByRole('dialog')).toBe(dialog)
@@ -165,7 +167,14 @@ describe('folding', () => {
     }
     setPhoneFrame('rail')
     expect(dialog).toHaveAttribute('data-layout', 'full-screen')
+    // Clear of the strip, and over the rail.
+    expect(dialog).toHaveClass('z-50', 'pr-[env(safe-area-inset-right)]')
     kept()
+    const nav = (): HTMLElement => screen.getByRole('navigation', { name: 'Main', hidden: true })
+    expect(within(nav()).getByRole('button', { name: 'Collection', hidden: true })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
     setPhoneFrame('sidebar')
     expect(dialog).toHaveAttribute('data-layout', 'side-panel')
     kept()
@@ -253,13 +262,13 @@ describe('folding', () => {
     expect(inside.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
   })
 
-  it('unfolding closes the More sheet, and folding again leaves it closed', async () => {
-    renderApp('rail')
+  it('a wider window closes the More sheet, and a narrow one again leaves it closed', async () => {
+    renderApp('tabs')
     await userEvent.click(await screen.findByRole('button', { name: 'More' }))
     expect(await screen.findByRole('dialog', { name: 'More' })).toBeInTheDocument()
     setPhoneFrame('sidebar')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    setPhoneFrame('rail')
+    setPhoneFrame('tabs')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(row('More')).toBeInTheDocument()
   })
@@ -275,8 +284,8 @@ describe('the sidebar frame', () => {
     expect(screen.queryByText('Ctrl K')).not.toBeInTheDocument()
   })
 
-  it.each(['rail', 'tabs'] as const)('the %s frame keeps the tab bar', async (frame) => {
-    renderApp(frame)
+  it('the tabs frame keeps the tab bar', async () => {
+    renderApp('tabs')
     expect(await screen.findByRole('navigation', { name: 'Tabs' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
   })
@@ -395,6 +404,8 @@ describe('the sidebar frame', () => {
     await sidebar()
     expect(lift()).toBe('1rem')
     setPhoneFrame('rail')
+    expect(lift()).toBe('1rem')
+    setPhoneFrame('tabs')
     expect(lift()).toBe('')
   })
 
@@ -405,6 +416,9 @@ describe('the sidebar frame', () => {
     const notices = line.closest('[data-notices]')
     expect(notices).toHaveClass('not-empty:pb-[env(safe-area-inset-bottom)]')
     setPhoneFrame('rail')
+    expect(line).toBeInTheDocument()
+    expect(notices).toHaveClass('not-empty:pb-[env(safe-area-inset-bottom)]')
+    setPhoneFrame('tabs')
     expect(line).toBeInTheDocument()
     // The tab bar under it clears the home indicator there.
     expect(notices).not.toHaveClass('not-empty:pb-[env(safe-area-inset-bottom)]')

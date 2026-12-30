@@ -95,7 +95,13 @@ function GameMenu({
  * The sidebar's game switch, a mono pill under the D mark showing the game, opening a menu of
  * games. Only for accounts with more than one game. `touch` makes the pill and its menu finger-sized.
  */
-export function SidebarGameSwitch({ touch = false }: { touch?: boolean }): React.JSX.Element {
+export function SidebarGameSwitch({
+  touch = false,
+  className
+}: {
+  touch?: boolean
+  className?: string
+}): React.JSX.Element {
   const { game, loading } = useShownGame()
   const def = GAMES[game]
   return (
@@ -106,7 +112,8 @@ export function SidebarGameSwitch({ touch = false }: { touch?: boolean }): React
           aria-label={`Switch game, showing ${def.name}`}
           className={cn(
             'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-chip px-3 font-mono text-xs font-medium text-foreground transition-colors duration-150 hover:bg-chip/70 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-chip/70',
-            touch ? 'h-[34px]' : 'h-7'
+            touch ? 'h-[34px]' : 'h-7',
+            className
           )}
         >
           <GameMark game={def.id} loading={loading} />
@@ -117,6 +124,12 @@ export function SidebarGameSwitch({ touch = false }: { touch?: boolean }): React
       <GameMenu align="start" roomy={touch} />
     </DropdownMenu>
   )
+}
+
+/** The game switch under a page's title, where there's no sidebar. Nothing with one game. */
+export function GamePill(): React.JSX.Element | null {
+  const { available } = useGame()
+  return available.length > 1 ? <SidebarGameSwitch touch className="touch-target" /> : null
 }
 
 /** The phone's More sheet switch: one segment per game, the one shown raised. */

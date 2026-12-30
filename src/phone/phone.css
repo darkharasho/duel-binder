@@ -3,6 +3,17 @@
 @import '../renderer/src/index.css';
 @source "../renderer/src";
 
+/* On a narrow window sonner's toasts are as wide as the window whatever their right offset, which
+   would put them over a closed folding iPhone's rail. They fit between the offsets instead. */
+@media (max-width: 600px) {
+  .toaster[data-sonner-toaster] {
+    width: auto;
+  }
+  .toaster[data-sonner-toaster] [data-sonner-toast] {
+    width: 100%;
+  }
+}
+
 /* Contribute photos: the shutter's flash, the shot flying down to the tray, and its landing. */
 @keyframes shot-flash {
   0% {

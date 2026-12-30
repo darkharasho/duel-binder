@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { printingReverseLook } from '@shared/reverseHolo'
 import { useQuery } from '@tanstack/react-query'
 import type { CollectionStats, EntryView } from '@shared/types'
 import type { NavigateFn } from '@/components/AppShell'
+import { GamePill } from '@/components/GameSwitch'
 import { useArtWash } from '@/components/artWashContext'
 import { CardArt } from '@/components/CardArt'
 import { CardSheet } from '@/components/CardSheet'
@@ -20,6 +21,7 @@ import { SlabArt } from '@/features/graded/SlabArt'
 import { api, queryKeys } from '@/lib/api'
 import { formatRelative, formatUsd } from '@/lib/format'
 import { useGame } from '@/lib/game'
+import { PhoneFrameContext } from '@/lib/phoneFrame'
 import { rarityColors } from '@/lib/rarityColors'
 import { cn } from '@/lib/utils'
 import { StartHere } from './StartHere'
@@ -526,11 +528,18 @@ export function DashboardPage({ onNavigate, onAddCard, onSearch }: Props): React
     [data]
   )
   useArtWash(washCards ?? null)
+  const rail = useContext(PhoneFrameContext) === 'rail'
 
   return (
     <TooltipProvider>
       <div className="max-w-[1800px] space-y-10 px-8 pb-10 pt-3 page-sm:space-y-8 page-sm:px-4">
         <h1 className="sr-only">Dashboard</h1>
+        {/* No title to see here, so the pill starts the page. */}
+        {rail && (
+          <div className="mb-4 empty:hidden">
+            <GamePill />
+          </div>
+        )}
         {data && data.totalCards === 0 ? (
           <StartHere
             onNavigate={onNavigate}

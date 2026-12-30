@@ -60,6 +60,7 @@ import { ContributeScreen } from './training/ContributeScreen'
 import { trainingOutbox } from './training/outbox'
 import { UpdateBanner } from './UpdateBanner'
 import { useHomeIdleSwitch } from './liveUpdateSwitch'
+import { Rail } from './nav/Rail'
 import { useKeepPlace } from './useKeepPlace'
 import { usePhoneFrame } from './usePhoneFrame'
 
@@ -145,8 +146,9 @@ function useReadyChecks(): void {
 
 /**
  * The phone app once signed in and set up: the desktop's pages (the same page switch as the
- * desktop shell) beside the desktop's sidebar where there's room, else above a bottom tab bar. It
- * opens on Home, once the game shown is known. `engineFactory` is for tests.
+ * desktop shell) beside the desktop's sidebar where there's room, beside a rail of icons where a
+ * strip runs down the right side, else above a bottom tab bar. It opens on Home, once the game
+ * shown is known. `engineFactory` is for tests.
  */
 export function PhoneShell({
   engineFactory
@@ -165,9 +167,10 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   const { page, onNavigate } = pages
   const frame = usePhoneFrame()
   const sidebar = frame === 'sidebar'
+  const tabbed = frame === 'tabs'
   const [moreOpen, setMoreOpen] = useState(false)
-  // Unfolding takes the tab bar away, and its sheet with it.
-  if (sidebar && moreOpen) setMoreOpen(false)
+  // Another frame takes the tab bar away, and its sheet with it.
+  if (!tabbed && moreOpen) setMoreOpen(false)
   const requests = useFriendsOverview().data?.incoming.length ?? 0
   const { game, def, available, setGame } = useGame()
   // Scan only for a game that has it; on Pokémon the raised Scan tab goes.
@@ -202,7 +205,7 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
 
   const scan = page === 'scan'
   // The scanner is full screen in every frame.
-  const beside = sidebar && !scan
+  const beside = !tabbed && !scan
   // On the root, as the toasts are outside the shell.
   useLayoutEffect(() => {
     if (!beside) return
@@ -255,11 +258,11 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
           // A closed folding iPhone keeps its clock and battery in a strip down the right side, where
           // the system takes the taps. The scanner and Stream pad for it themselves.
           !scan && 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]',
-          beside && 'pl-[calc(200px+env(safe-area-inset-left))]'
+          beside && sidebar && 'pl-[calc(200px+env(safe-area-inset-left))]'
         )}
       >
         <ShellWash store={washStore} enabled={!scan} />
-        {beside && (
+        {beside && sidebar && (
           <div className="absolute inset-y-0 left-[env(safe-area-inset-left)] flex pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
             <Sidebar page={page} onNavigate={go} onAddCard={() => pages.openAdd()} touch />
           </div>
@@ -277,7 +280,10 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
                 ? 'overflow-hidden'
                 : 'mt-[env(safe-area-inset-top)] overflow-auto overscroll-contain',
               // Pages run to the bottom edge, and their last row scrolls clear of the home indicator.
-              beside && 'pb-[env(safe-area-inset-bottom)]'
+              beside &&
+                (sidebar
+                  ? 'pb-[env(safe-area-inset-bottom)]'
+                  : 'pb-[calc(env(safe-area-inset-bottom)+16px)]')
             )}
           >
             <ArtWashContext.Provider value={washStore.set}>
@@ -321,12 +327,14 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
 
           {/* Only there while something waits or fails; pb-7 keeps it clear of the raised Scan button. */}
           {!scan && (
-            <StatusLine className={cn('relative z-30 shrink-0', sidebar ? 'px-8' : 'pb-7')} />
+            <StatusLine
+              className={cn('relative z-30 shrink-0', sidebar && 'px-8', tabbed && 'pb-7')}
+            />
           )}
         </div>
 
         {/* The scanner is full screen; its × goes back to Home. */}
-        {!sidebar && (
+        {tabbed && (
           <nav
             aria-label="Tabs"
             className={cn(
@@ -376,6 +384,9 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
             </div>
           </nav>
         )}
+
+        {/* In the strip under the clock, clear of the page. */}
+        {beside && !sidebar && <Rail page={page} onNavigate={go} requests={requests} />}
 
         <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
           {/* No backdrop blur and a short slide: fading a full-screen blur over the art wash made

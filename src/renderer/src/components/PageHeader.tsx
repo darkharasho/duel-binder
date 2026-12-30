@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { useCompactLayout } from '@/lib/phoneFrame'
+import { Children, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { PhoneFrameContext, useCompactLayout } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
 import { cn } from '@/lib/utils'
+import { GamePill } from './GameSwitch'
 import { PAGE_TITLE, PinnedContext } from './pageHeaderContext'
 
 /** Gap between the top of the page and the pinned row, in px. */
@@ -70,8 +71,9 @@ export interface PageStat {
  * out of the way; the phone's sidebar frame has frosted glass there instead (`.pin-glass`). In the
  * phone's compact layout it all scrolls away. `title` is the big condensed heading (96 px,
  * 56 px in a page area under 900 px); `stats` sit right-aligned beside it, a mono value over a
- * mono label. Pages that draw their own heading pass it as children. The game switch is
- * never here: it's in the sidebar, or the phone's More sheet where there's no sidebar.
+ * mono label. Pages that draw their own heading pass it as the first child. In the phone's rail
+ * frame the game switch is a pill under the title, before the stats; elsewhere it's never here:
+ * it's in the sidebar, or the phone's More sheet.
  */
 export function PageHeader({
   className,
@@ -85,22 +87,33 @@ export function PageHeader({
   children?: React.ReactNode
 }): React.JSX.Element {
   const compact = useCompactLayout()
+  const rail = useContext(PhoneFrameContext) === 'rail'
   const ref = useRef<HTMLDivElement>(null)
   const { top, pinned } = usePin(ref, !compact)
   const heading =
     title || stats?.length ? (
       <div
         className={cn(
-          compact
-            ? 'flex flex-col items-start gap-y-3'
-            : 'flex flex-wrap items-end justify-between gap-x-8 gap-y-3'
+          rail
+            ? 'flex flex-wrap items-center gap-x-5 gap-y-3'
+            : compact
+              ? 'flex flex-col items-start gap-y-3'
+              : 'flex flex-wrap items-end justify-between gap-x-8 gap-y-3'
         )}
       >
         {title && (
-          <h1 className={cn(PAGE_TITLE, 'min-w-0 break-words', compact && 'text-[44px]')}>
+          <h1
+            className={cn(
+              PAGE_TITLE,
+              'min-w-0 break-words',
+              compact && 'text-[44px]',
+              rail && 'basis-full'
+            )}
+          >
             {title}
           </h1>
         )}
+        {rail && <GamePill />}
         {stats && stats.length > 0 && (
           <dl
             className={cn(
@@ -125,10 +138,13 @@ export function PageHeader({
         )}
       </div>
     ) : null
+  // One keyed list in every frame, so neither a fold nor a child that comes or goes remounts others.
+  const parts = Children.toArray(children)
+  if (rail && !heading) parts.splice(1, 0, <GamePill key="game" />)
   const body = (
     <>
       {heading}
-      {children}
+      {parts}
     </>
   )
   return (

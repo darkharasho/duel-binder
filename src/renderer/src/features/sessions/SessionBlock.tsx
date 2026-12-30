@@ -158,7 +158,7 @@ export function SessionBlock({
         {owner && !session.friendsVisible && (
           <span className="rounded-full bg-popover px-2 py-0.5 text-[11px]">hidden</span>
         )}
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ml-auto flex min-w-0 items-center gap-2">
           {/* Replays are the owner's to make; a friend only looks. */}
           {owner && <MakeReplay source={source} variant={variant} />}
           {owner && (

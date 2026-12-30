@@ -100,7 +100,7 @@ function Breakdown({ title, segments }: { title: string; segments: Segment[] }):
           </div>
           <ul
             aria-label={title}
-            className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-6 gap-y-1.5 text-[13px]"
+            className="grid grid-cols-[repeat(auto-fill,minmax(min(15rem,100%),1fr))] gap-x-6 gap-y-1.5 text-[13px]"
           >
             {sorted.map((s) => (
               <li key={s.label} className="flex items-center gap-2">

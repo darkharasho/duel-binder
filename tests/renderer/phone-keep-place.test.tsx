@@ -370,6 +370,20 @@ describe('folding in a long list', () => {
     expect(screen.getByRole('main').scrollTop).toBe(at)
   })
 
+  it('notes new places again once the card held has been hidden', () => {
+    const view = render(<List items={range(300)} />)
+    scrollTo(4000)
+    fold(FOLDED)
+    act(() => view.rerender(<List items={range(300)} hides={(i) => i === 100} />))
+    frames()
+    scrollTo(5200)
+    const card = screen.getByText(parseInt(topCard())).closest('li')!
+    fold(OPEN)
+    frames()
+    // The card scrolled to, not the hidden one.
+    expect(card.getBoundingClientRect().top).toBe(0)
+  })
+
   it('stays at the top of a page', () => {
     render(<List items={range(300)} />)
     scrollTo(400)

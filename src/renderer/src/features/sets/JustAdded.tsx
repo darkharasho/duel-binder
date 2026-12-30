@@ -2,6 +2,7 @@ import { Undo2 } from 'lucide-react'
 import { reverseLook } from '@shared/reverseHolo'
 import { CardArt } from '@/components/CardArt'
 import { Button } from '@/components/ui/button'
+import { isPhone } from '@/lib/platform'
 
 export interface AddedItem {
   id: number
@@ -50,6 +51,7 @@ export function JustAdded({
           <Button
             variant="ghost"
             size="icon-sm"
+            className={isPhone() ? 'touch-target' : undefined}
             aria-label={`Undo ${item.name} ${item.rarity}`}
             title="Undo"
             onClick={() => onUndo(item.id)}

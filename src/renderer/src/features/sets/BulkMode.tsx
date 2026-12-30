@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { ChecklistCard } from '@shared/types'
 import { SearchInput } from '@/components/SearchInput'
+import { isPhone } from '@/lib/platform'
+import { cn } from '@/lib/utils'
 import { BulkTile } from './BulkTile'
 import { JustAdded, type AddedItem } from './JustAdded'
 import { bulkTiles, filterBulkCards, type BulkTileData } from './setsView'
@@ -215,12 +217,28 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
     }
   }
 
+  // An open iPhone Duo's page is too narrow for tiles beside the search, so in the phone app the
+  // column waits for a wider one.
+  const phone = isPhone()
   return (
-    <div className="flex flex-col gap-4 not-page-sm:flex-row not-page-sm:items-start">
+    <div
+      className={cn(
+        'flex flex-col gap-4',
+        phone
+          ? 'page-lg:flex-row page-lg:items-start'
+          : 'not-page-sm:flex-row not-page-sm:items-start'
+      )}
+    >
       {/* It stays put beside the tiles, so the phone keeps a tile's place through a fold, not its. */}
       <div
         data-keep-place="off"
-        className="space-y-3 not-page-sm:sticky not-page-sm:top-4 not-page-sm:w-72 not-page-sm:shrink-0"
+        className={cn(
+          'space-y-3',
+          phone
+            ? // Below the pinned header row and its fade.
+              'page-lg:sticky page-lg:top-28 page-lg:w-72 page-lg:shrink-0'
+            : 'not-page-sm:sticky not-page-sm:top-4 not-page-sm:w-72 not-page-sm:shrink-0'
+        )}
       >
         <SearchInput
           label="Type a card number or name"
@@ -240,7 +258,16 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
             No cards in this set match &ldquo;{query.trim()}&rdquo;
           </p>
         )}
-        <ul ref={grid} className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+        <ul
+          ref={grid}
+          className={cn(
+            'grid gap-3',
+            // In px, so large text doesn't drop a folded Duo to one a row.
+            phone
+              ? 'grid-cols-[repeat(auto-fill,minmax(130px,1fr))]'
+              : 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]'
+          )}
+        >
           {allTiles.map((tile) => (
             <BulkSlot
               key={tile.key}

@@ -87,7 +87,9 @@ export function useKeepPlace(ref: React.RefObject<HTMLElement | null>, page: str
       if (frame || main.clientWidth !== width) return
       // Where a fold left it: keep the same item, or each fold would drift to the start of its row.
       if (place?.item.isConnected && main.scrollTop > 0) {
-        if (Math.abs(place.item.getBoundingClientRect().top - place.seen) < 2) return
+        const r = place.item.getBoundingClientRect()
+        // Hidden since, it always seems to be where it was.
+        if (r.height > 0 && Math.abs(r.top - place.seen) < 2) return
       }
       place = placeOf(main)
     }

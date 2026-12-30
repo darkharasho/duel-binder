@@ -57,7 +57,8 @@ function createAdjust(): {
 
 function setup(
   language: Language = 'en',
-  onBack: () => void = () => {}
+  onBack: () => void = () => {},
+  platform: string = 'linux'
 ): ReturnType<typeof createAdjust> & {
   checklist: ReturnType<typeof vi.fn>
   invalidate: ReturnType<typeof vi.spyOn>
@@ -66,6 +67,7 @@ function setup(
   const adj = createAdjust()
   const checklist = vi.fn(async () => metalRaidersChecklist)
   const api = createMockApi({
+    window: { platform },
     sets: { checklist, adjust: adj.adjust },
     cards: { get: async (id: number) => detailOf(id) }
   })
@@ -94,6 +96,40 @@ const bulkBox = (): HTMLElement =>
   screen.getByRole('searchbox', { name: 'Type a card number or name' })
 
 describe('SetChecklist bulk mode', () => {
+  it('in the phone app small tiles sit under the search, with finger-sized steppers', async () => {
+    setup('en', undefined, 'phone')
+    await userEvent.click(await screen.findByRole('button', { name: 'More tools' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk add' }))
+    const tile = row('Gamma Trap Rare')
+    const grid = tile.closest('ul')!
+    // Two across a folded Duo or a 393 px phone, whatever the text size.
+    expect(grid).toHaveClass('grid-cols-[repeat(auto-fill,minmax(130px,1fr))]')
+    for (const name of ['Add one Gamma Trap Rare', 'Remove one Gamma Trap Rare'])
+      expect(within(tile).getByRole('button', { name })).toHaveClass('touch-target')
+    // The side column waits for a page wide enough for it, and stays below the pinned header.
+    const column = bulkBox().closest('[data-keep-place="off"]')!
+    expect(column).toHaveClass('page-lg:sticky', 'page-lg:top-28', 'page-lg:w-72')
+    expect(column.className).not.toContain('not-page-sm')
+    expect(column.parentElement!.className).not.toContain('not-page-sm')
+    await userEvent.click(within(tile).getByRole('button', { name: 'Add one Gamma Trap Rare' }))
+    expect(screen.getByRole('button', { name: 'Undo Gamma Trap Rare' })).toHaveClass('touch-target')
+  })
+
+  it('on the desktop big tiles sit beside the search', async () => {
+    setup()
+    await enterBulk()
+    const tile = row('Gamma Trap Rare')
+    expect(tile.closest('ul')).toHaveClass('grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]')
+    expect(within(tile).getByRole('button', { name: 'Add one Gamma Trap Rare' })).not.toHaveClass(
+      'touch-target'
+    )
+    expect(bulkBox().closest('[data-keep-place="off"]')).toHaveClass(
+      'not-page-sm:sticky',
+      'not-page-sm:top-4',
+      'not-page-sm:w-72'
+    )
+  })
+
   it('Bulk add shows a stepper per rarity with the default code selected', async () => {
     setup()
     await enterBulk()

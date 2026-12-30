@@ -1,6 +1,6 @@
 # Phone app redesign
 
-Status: draft, waiting for the owner's approval. Mockup: `assets/2026-12-30-phone-redesign.png`
+Status: approved by the owner 2026-12-30. Mockup: `assets/2026-12-30-phone-redesign.png`
 (stand-in prices; layout and spacing are what it decides).
 
 ## Why

@@ -92,10 +92,15 @@ export function usePages(initial: Page = 'dashboard'): Pages {
  */
 export function PageSwitch({
   pages,
+  account,
+  onOpenSessions,
   scan,
   settings
 }: {
   pages: Pages
+  /** The Dashboard's account button and its way to Sessions, on the phone. */
+  account?: React.ReactNode
+  onOpenSessions?: () => void
   scan: React.ReactNode
   settings: React.ReactNode
 }): React.JSX.Element {
@@ -111,6 +116,8 @@ export function PageSwitch({
           onNavigate={onNavigate}
           onAddCard={() => openAdd()}
           onSearch={(query) => openAdd({ query })}
+          account={account}
+          onOpenSessions={onOpenSessions}
         />
       )}
       {page === 'collection' && (

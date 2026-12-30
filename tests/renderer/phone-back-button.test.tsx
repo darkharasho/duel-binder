@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, within } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../../src/phone/App'
 import { handleBack, listenForBack, useBackHandler } from '../../src/phone/backButton'
@@ -112,13 +112,15 @@ describe('back in the phone app', () => {
     render(<App store={store} onFatal={() => () => {}} engineFactory={() => fakeEngine()} />)
     await screen.findByRole('navigation', { name: 'Tabs' })
 
-    await user.click(tab('Collection'))
+    await user.click(tab('My cards'))
     expect(await screen.findByRole('heading', { name: 'Collection' })).toBeInTheDocument()
-    await user.click(tab('More'))
-    await screen.findByRole('dialog', { name: 'More' })
+    await user.click(await screen.findByRole('button', { name: 'Filters' }))
+    await screen.findByRole('dialog', { name: 'Filters' })
 
     act(() => void handleBack())
-    expect(screen.queryByRole('dialog', { name: 'More' })).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument()
+    )
     expect(screen.getByRole('heading', { name: 'Collection' })).toBeInTheDocument()
 
     act(() => void handleBack())

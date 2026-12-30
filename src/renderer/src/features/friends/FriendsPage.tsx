@@ -3,8 +3,7 @@ import { useState } from 'react'
 import { BookOpen, Heart, Users } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { EmptyHero, EmptySteps } from '@/components/EmptyHero'
-import { PageHeader } from '@/components/PageHeader'
-import { PAGE_TITLE } from '@/components/pageHeaderContext'
+import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { RowsSkeleton } from '@/components/ui/loading'
 import { useAccountUser } from '@/lib/accountUser'
@@ -112,7 +111,7 @@ export function FriendsPage(): React.JSX.Element {
 
   const header = (
     <PageHeader>
-      <h1 className={PAGE_TITLE}>Friends</h1>
+      <PageTitle title="Friends" />
     </PageHeader>
   )
 

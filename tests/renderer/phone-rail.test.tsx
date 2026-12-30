@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 import { GAMES, type GameId } from '@shared/games'
 import { GamePill } from '@/components/GameSwitch'
 import type { Page } from '@/components/AppShell'
-import { PageHeader } from '@/components/PageHeader'
+import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { GameProvider } from '@/lib/game'
 import { PhoneFrameContext, type PhoneFrame } from '@/lib/phoneFrame'
 import type { DataChannel } from '../../src/main/ipc/dataHandlers'
@@ -344,8 +344,24 @@ describe('the game pill', () => {
   )
 
   it.each([
+    ['title given', <PageHeader key="a" title="Browse" stats={[{ label: 'Entries', value: 3 }]} />],
+    [
+      'title drawn by the page',
+      <PageHeader key="b">
+        <PageTitle title="Browse">
+          <button>New</button>
+        </PageTitle>
+      </PageHeader>
+    ]
+  ])('sits beside the title in the tabs frame: %s', async (_name, header) => {
+    await renderHeader(header, 'tabs')
+    await waitFor(() => expect(pill()).toBeInTheDocument())
+    expect(screen.getByRole('heading').nextElementSibling).toBe(pill())
+    expect(screen.getByRole('heading')).toHaveClass('text-[44px]')
+  })
+
+  it.each([
     ['sidebar', 'phone'],
-    ['tabs', 'phone'],
     [null, 'linux']
   ] as const)('is not in the header in the %s frame on %s', async (frame, platform) => {
     await renderHeader(<PageHeader title="Browse" />, frame, ['ygo', 'pkm'], platform)

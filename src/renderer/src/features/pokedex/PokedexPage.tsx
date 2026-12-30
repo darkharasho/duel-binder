@@ -4,8 +4,7 @@ import { GENERATIONS, POKEDEX_SIZE } from '@shared/pokedex'
 import { useArtWash } from '@/components/artWashContext'
 import { CardSheet } from '@/components/CardSheet'
 import { FilterOptionChip } from '@/components/FilterChip'
-import { PageHeader } from '@/components/PageHeader'
-import { PAGE_TITLE } from '@/components/pageHeaderContext'
+import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { SearchInput } from '@/components/SearchInput'
 import { CardPanel } from '@/features/card/CardPanel'
 import { api, queryKeys } from '@/lib/api'
@@ -58,7 +57,7 @@ export function PokedexPage(): React.JSX.Element {
       <PageHeader>
         <div className="space-y-2">
           <div>
-            <h1 className={PAGE_TITLE}>Pokédex</h1>
+            <PageTitle title="Pokédex" />
             <p className="mt-0.5 text-[13px] tabular-nums">
               {summary.isSuccess
                 ? `${total.caught} / ${POKEDEX_SIZE} caught · ${percentText(total)}%`

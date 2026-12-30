@@ -261,17 +261,6 @@ describe('folding', () => {
     expect(inside.getByPlaceholderText(/^Search cards by name/)).toHaveValue('Dark')
     expect(inside.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
   })
-
-  it('a wider window closes the More sheet, and a narrow one again leaves it closed', async () => {
-    renderApp('tabs')
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }))
-    expect(await screen.findByRole('dialog', { name: 'More' })).toBeInTheDocument()
-    setPhoneFrame('sidebar')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    setPhoneFrame('tabs')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(row('More')).toBeInTheDocument()
-  })
 })
 
 describe('the sidebar frame', () => {

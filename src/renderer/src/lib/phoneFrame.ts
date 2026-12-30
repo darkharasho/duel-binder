@@ -20,6 +20,12 @@ export const PhoneFrameContext = createContext<PhoneFrame | null>(null)
 /** True in the rail frame, where the game switch goes under a page's title. */
 export const useRailFrame = (): boolean => useContext(PhoneFrameContext) === 'rail'
 
+/** True in the tabs frame, where the game switch goes beside a page's title. */
+export const useTabsFrame = (): boolean => useContext(PhoneFrameContext) === 'tabs'
+
+/** The tabs of the group the page is in, for under its title. Null outside the tabs frame. */
+export const GroupTabsContext = createContext<React.ReactNode>(null)
+
 /** True where a page takes its phone layout: the phone app in any frame but the sidebar. */
 export function useCompactLayout(): boolean {
   const frame = useContext(PhoneFrameContext)

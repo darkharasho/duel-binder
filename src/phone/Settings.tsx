@@ -30,7 +30,7 @@ import type { CardChoice, MergePreview, SignInProvider } from '@shared/account'
 import { MergeDialog } from '@/features/account/MergeDialog'
 import { api } from '@/lib/api'
 import { useGame } from '@/lib/game'
-import { useRailFrame } from '@/lib/phoneFrame'
+import { useRailFrame, useTabsFrame } from '@/lib/phoneFrame'
 import { contributeGame } from '@/features/training/contributeContext'
 import { APP_PLATFORM, isNativeApp } from '@/lib/portal'
 import type { GameId } from '@shared/games'
@@ -219,12 +219,16 @@ export function Settings({
   }
 
   const rail = useRailFrame()
+  const tabs = useTabsFrame()
   const problems = sync.data?.problems ?? 0
   const age = cardDataAge(catalog.data?.lastSyncAt ?? null)
 
   return (
     <div className="mx-auto max-w-lg space-y-6 px-4 pb-8 pt-2">
-      <h1 className="px-1 font-display text-[44px] leading-none">Settings</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
+        <h1 className="px-1 font-display text-[44px] leading-none">Settings</h1>
+        {tabs && <GamePill />}
+      </div>
       {rail && <GamePill />}
 
       <section aria-label="Account" className="space-y-2">

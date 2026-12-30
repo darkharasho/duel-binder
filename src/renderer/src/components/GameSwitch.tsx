@@ -1,6 +1,5 @@
 import { CheckIcon, ChevronDownIcon, LoaderCircleIcon } from 'lucide-react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
-import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { GAMES, type GameId } from '@shared/games'
 import {
@@ -68,7 +67,12 @@ function GameMenu({
   const { game } = useShownGame()
   const choose = useSwitch()
   return (
-    <DropdownMenuContent align={align} className="min-w-44 border-0 bg-popover shadow-lg">
+    <DropdownMenuContent
+      align={align}
+      // Under a pill at the right of a phone's page, it stops at the page's margin.
+      collisionPadding={roomy ? 16 : 0}
+      className="min-w-44 border-0 bg-popover shadow-lg"
+    >
       <DropdownMenuRadioGroup value={game} onValueChange={choose}>
         {available.map((g) => (
           <DropdownMenuPrimitive.RadioItem
@@ -126,60 +130,8 @@ export function SidebarGameSwitch({
   )
 }
 
-/** The game switch under a page's title, where there's no sidebar. Nothing with one game. */
+/** The game switch by a page's title, where there's no sidebar. Nothing with one game. */
 export function GamePill(): React.JSX.Element | null {
   const { available } = useGame()
   return available.length > 1 ? <SidebarGameSwitch touch className="touch-target" /> : null
-}
-
-/** The phone's More sheet switch: one segment per game, the one shown raised. */
-export function GameSegments(): React.JSX.Element {
-  const { available } = useGame()
-  const { game, loading } = useShownGame()
-  const choose = useSwitch()
-  // Four or more names stack the dot over the name; they no longer all fit a 320 px phone, so the
-  // row scrolls sideways rather than cut a name. Fewer keep the single row.
-  const stacked = available.length > 3
-  const row = useRef<HTMLDivElement>(null)
-  // Bring the shown game's segment into view along the row; 'nearest' on both axes never moves
-  // the page when it is already visible.
-  useEffect(() => {
-    if (!stacked) return
-    row.current
-      ?.querySelector<HTMLElement>('[aria-checked="true"]')
-      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
-  }, [stacked, game])
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Game"
-      ref={row}
-      className={
-        stacked
-          ? 'flex gap-1 overflow-x-auto [scrollbar-width:none]'
-          : 'grid auto-cols-fr grid-flow-col gap-1'
-      }
-    >
-      {available.map((g) => (
-        <button
-          key={g}
-          type="button"
-          role="radio"
-          aria-checked={g === game}
-          aria-busy={(loading && g === game) || undefined}
-          onClick={() => choose(g)}
-          className={cn(
-            stacked
-              ? // Dot over name; the row scrolls, so a name is never cut or wrapped.
-                'flex h-12 flex-1 shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-semibold transition-colors'
-              : 'flex h-10 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors',
-            g === game ? 'bg-chip-on text-chip-on-ink' : 'bg-chip'
-          )}
-        >
-          <GameMark game={g} loading={loading && g === game} />
-          {GAMES[g].name}
-        </button>
-      ))}
-    </div>
-  )
 }

@@ -5,8 +5,7 @@ import type { DeckEntry, DeckList } from '@shared/decks/types'
 import type { NavigateFn } from '@/components/AppShell'
 import { useArtWash } from '@/components/artWashContext'
 import { EmptyHero } from '@/components/EmptyHero'
-import { PageHeader } from '@/components/PageHeader'
-import { PAGE_TITLE } from '@/components/pageHeaderContext'
+import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { CardGridSkeleton } from '@/components/ui/loading'
 import { api, queryKeys } from '@/lib/api'
@@ -82,8 +81,7 @@ export function DecksPage({
     <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>
         {friendHeader}
-        <div className="flex items-center justify-between gap-3">
-          {!friendHeader && <h1 className={PAGE_TITLE}>Decks</h1>}
+        <PageTitle title={friendHeader ? undefined : 'Decks'}>
           {!readOnly && list.isSuccess && !empty && (
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setImporting(true)}>
@@ -92,7 +90,7 @@ export function DecksPage({
               <Button onClick={() => setCreating(true)}>New deck</Button>
             </div>
           )}
-        </div>
+        </PageTitle>
       </PageHeader>
       {empty ? (
         readOnly ? (

@@ -9,7 +9,7 @@ import { SetsPage } from '@/features/sets/SetsPage'
 import { createHttpApi, GAME_KEY } from '@/web/httpApi'
 import { App as PhoneApp } from '../../src/phone/App'
 import type { DataChannel } from '../../src/main/ipc/dataHandlers'
-import { GameSegments } from '@/components/GameSwitch'
+import { GamePill } from '@/components/GameSwitch'
 import { GAMES, type GameId } from '@shared/games'
 import type { Api } from '@shared/ipc'
 import type { AccountStatus, CardRow } from '@shared/types'
@@ -112,28 +112,32 @@ describe('desktop game switch', () => {
     expect(api.games.setActive).toHaveBeenCalledWith('op')
   })
 
-  it('three phone segments, only the active one checked', async () => {
-    renderWithProviders(
-      <GameProvider>
-        <GameSegments />
-      </GameProvider>,
-      { api: desktopApi(['ygo', 'pkm', 'op'], 'op') }
-    )
-    const group = await screen.findByRole('radiogroup', { name: 'Game' })
-    const radios = within(group).getAllByRole('radio')
-    expect(radios).toHaveLength(3)
-    await waitFor(() =>
-      expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
-    )
-    expect(radios[2]).toHaveTextContent('One Piece')
-    // Three games keep the single-row layout, exactly as before Magic.
-    for (const r of radios) {
-      expect(r).toHaveClass('h-10')
-      expect(r).not.toHaveClass('h-12')
-      expect(r).not.toHaveClass('flex-col')
-      expect(r.querySelector('.truncate')).toBeNull()
+  it.each([
+    [['ygo', 'pkm', 'op'], 'op', 'One Piece'],
+    [['ygo', 'pkm', 'op', 'mtg'], 'mtg', 'Magic'],
+    [['ygo', 'pkm', 'op', 'mtg', 'rush'], 'rush', 'Rush Duel']
+  ] as [GameId[], GameId, string][])(
+    'the phone pill lists %j, only the active one checked',
+    async (games, active, name) => {
+      renderWithProviders(
+        <GameProvider>
+          <GamePill />
+        </GameProvider>,
+        { api: desktopApi(games, active) }
+      )
+      const pill = await screen.findByRole('button', { name: `Switch game, showing ${name}` })
+      // The name is never cut or wrapped.
+      expect(pill).toHaveTextContent(name)
+      expect(pill).toHaveClass('whitespace-nowrap')
+      expect(pill.querySelector('.truncate')).toBeNull()
+      await userEvent.click(pill)
+      const rows = within(await screen.findByRole('menu')).getAllByRole('menuitemradio')
+      expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(
+        games.map((g) => String(g === active))
+      )
+      expect(rows.at(-1)).toHaveTextContent(name)
     }
-  })
+  )
 
   it('four games in the sidebar menu, Magic among them', async () => {
     const api = desktopApi(['ygo', 'pkm', 'op', 'mtg'])
@@ -145,31 +149,6 @@ describe('desktop game switch', () => {
     expect(api.games.setActive).toHaveBeenCalledWith('mtg')
   })
 
-  it('four phone segments, only the active one checked, names kept whole', async () => {
-    renderWithProviders(
-      <GameProvider>
-        <GameSegments />
-      </GameProvider>,
-      { api: desktopApi(['ygo', 'pkm', 'op', 'mtg'], 'mtg') }
-    )
-    const group = await screen.findByRole('radiogroup', { name: 'Game' })
-    const radios = within(group).getAllByRole('radio')
-    expect(radios).toHaveLength(4)
-    await waitFor(() =>
-      expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual([
-        'false',
-        'false',
-        'false',
-        'true'
-      ])
-    )
-    expect(radios[3]).toHaveTextContent('Magic')
-    for (const r of radios) {
-      expect(r).toHaveClass('h-12', 'flex-col', 'shrink-0', 'whitespace-nowrap')
-      expect(r.querySelector('.truncate')).toBeNull()
-    }
-  })
-
   it('five games in the sidebar menu, Rush Duel among them', async () => {
     const api = desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'])
     await renderDesktop(api)
@@ -178,56 +157,6 @@ describe('desktop game switch', () => {
     expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(5)
     await userEvent.click(within(menu).getByRole('menuitemradio', { name: /Rush Duel/ }))
     expect(api.games.setActive).toHaveBeenCalledWith('rush')
-  })
-
-  it('five phone segments, only the active one checked, names kept whole', async () => {
-    renderWithProviders(
-      <GameProvider>
-        <GameSegments />
-      </GameProvider>,
-      { api: desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'], 'rush') }
-    )
-    const group = await screen.findByRole('radiogroup', { name: 'Game' })
-    const radios = within(group).getAllByRole('radio')
-    expect(radios).toHaveLength(5)
-    await waitFor(() =>
-      expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual([
-        'false',
-        'false',
-        'false',
-        'false',
-        'true'
-      ])
-    )
-    expect(radios[4]).toHaveTextContent('Rush Duel')
-    for (const r of radios) {
-      expect(r).toHaveClass('h-12', 'flex-col', 'shrink-0', 'whitespace-nowrap')
-      expect(r.querySelector('.truncate')).toBeNull()
-    }
-  })
-
-  it('scrolls the checked segment into view along the row when Rush is active', async () => {
-    const original = Element.prototype.scrollIntoView
-    const scroll = vi.fn()
-    Element.prototype.scrollIntoView = scroll
-    try {
-      renderWithProviders(
-        <GameProvider>
-          <GameSegments />
-        </GameProvider>,
-        { api: desktopApi(['ygo', 'pkm', 'op', 'mtg', 'rush'], 'rush') }
-      )
-      const group = await screen.findByRole('radiogroup', { name: 'Game' })
-      await waitFor(() =>
-        expect(within(group).getByRole('radio', { name: /Rush Duel/ })).toBeChecked()
-      )
-      await waitFor(() =>
-        expect(scroll).toHaveBeenLastCalledWith({ inline: 'nearest', block: 'nearest' })
-      )
-      expect(scroll.mock.contexts.at(-1)).toBe(within(group).getByRole('radio', { name: /Rush/ }))
-    } finally {
-      Element.prototype.scrollIntoView = original
-    }
   })
 
   it('Rush Duel shows Scan and hides the Pokédex', async () => {
@@ -753,43 +682,41 @@ describe('phone game switch', () => {
   }
   const tabs = async (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Tabs' })
 
+  const pill = (): HTMLElement =>
+    within(screen.getByRole('main')).getByRole('button', { name: /^Switch game/ })
+  const pick = async (name: string): Promise<void> => {
+    await userEvent.click(pill())
+    await userEvent.click(await screen.findByRole('menuitemradio', { name }))
+  }
+
   it('shows no chip and no switch with only Yu-Gi-Oh!', async () => {
     renderPhone(phoneStore({ available: ['ygo'], active: 'ygo' }))
     const nav = await tabs()
-    await userEvent.click(within(nav).getByRole('button', { name: 'Collection' }))
+    expect(screen.queryByRole('button', { name: /switch game/i })).not.toBeInTheDocument()
+    await userEvent.click(within(nav).getByRole('button', { name: 'My cards' }))
     await screen.findByRole('heading', { name: 'Collection' })
     expect(screen.queryByRole('button', { name: /switch game/i })).not.toBeInTheDocument()
-    await userEvent.click(within(nav).getByRole('button', { name: 'More' }))
-    const sheet = await screen.findByRole('dialog', { name: 'More' })
-    expect(within(sheet).queryByRole('radiogroup', { name: 'Game' })).not.toBeInTheDocument()
   })
 
-  it('keeps the game switch in More only, not in the page header', async () => {
+  it('switches from the pill beside the title, and Scan stays', async () => {
     const store = phoneStore({ available: ['ygo', 'pkm'], active: 'ygo' })
     renderPhone(store)
     const nav = await tabs()
-    await userEvent.click(within(nav).getByRole('button', { name: 'Collection' }))
-    await screen.findByRole('heading', { name: 'Collection' })
-    expect(screen.queryByRole('button', { name: /switch game/i })).not.toBeInTheDocument()
-    await userEvent.click(within(nav).getByRole('button', { name: 'More' }))
-    const sheet = await screen.findByRole('dialog', { name: 'More' })
-    expect(within(nav).getByRole('button', { name: 'Scan', hidden: true })).toBeInTheDocument()
-    const group = within(sheet).getByRole('radiogroup', { name: 'Game' })
-    expect(within(group).getByRole('radio', { name: /Yu-Gi-Oh!/ })).toHaveAttribute(
+    await userEvent.click(within(nav).getByRole('button', { name: 'My cards' }))
+    const title = await screen.findByRole('heading', { name: 'Collection' })
+    expect(title.nextElementSibling).toBe(pill())
+    expect(within(nav).getByRole('button', { name: 'Scan' })).toBeInTheDocument()
+    await userEvent.click(pill())
+    expect(await screen.findByRole('menuitemradio', { name: 'Yu-Gi-Oh!' })).toHaveAttribute(
       'aria-checked',
       'true'
     )
-    await userEvent.click(within(group).getByRole('radio', { name: /Pokémon/ }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Pokémon' }))
     expect(store.invoke).toHaveBeenCalledWith('games:setActive', ['pkm'])
-    // On Pokémon (the owner's) the raised Scan tab stays (the open sheet hides the tabs).
-    await waitFor(() =>
-      expect(within(group).getByRole('radio', { name: /Pokémon/ })).toHaveAttribute(
-        'aria-checked',
-        'true'
-      )
-    )
-    expect(within(nav).getByRole('button', { name: 'Scan', hidden: true })).toBeInTheDocument()
-    expect(within(nav).getAllByRole('button', { hidden: true })).toHaveLength(5)
+    await waitFor(() => expect(pill()).toHaveTextContent('Pokémon'))
+    // On Pokémon (the owner's) the raised Scan tab stays.
+    expect(within(nav).getByRole('button', { name: 'Scan' })).toBeInTheDocument()
+    expect(within(nav).getAllByRole('button')).toHaveLength(5)
   })
 
   it('the switch shows the game being switched to, with a spinner, until the switch lands', async () => {
@@ -802,19 +729,13 @@ describe('phone game switch', () => {
       return answer(channel, args)
     }) as typeof store.invoke
     renderPhone(store)
-    const nav = await tabs()
-    await userEvent.click(within(nav).getByRole('button', { name: 'More' }))
-    const group = within(await screen.findByRole('dialog', { name: 'More' })).getByRole(
-      'radiogroup',
-      { name: 'Game' }
-    )
-    await userEvent.click(within(group).getByRole('radio', { name: /Pokémon/ }))
-    const busy = within(group).getByRole('radio', { name: /Pokémon/ })
-    expect(busy).toHaveAttribute('aria-checked', 'true')
-    expect(busy).toHaveAttribute('aria-busy', 'true')
+    await tabs()
+    await pick('Pokémon')
+    expect(pill()).toHaveTextContent('Pokémon')
+    expect(pill().querySelector('.animate-spin')).toBeInTheDocument()
     release()
-    await waitFor(() => expect(busy).not.toHaveAttribute('aria-busy'))
-    expect(busy).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(pill().querySelector('.animate-spin')).toBeNull())
+    expect(pill()).toHaveTextContent('Pokémon')
   })
 
   it('picking the game shown again while a switch is on its way goes back to it', async () => {
@@ -832,14 +753,9 @@ describe('phone game switch', () => {
       return answer(channel, args)
     }) as typeof store.invoke
     renderPhone(store)
-    const nav = await tabs()
-    await userEvent.click(within(nav).getByRole('button', { name: 'More' }))
-    const group = within(await screen.findByRole('dialog', { name: 'More' })).getByRole(
-      'radiogroup',
-      { name: 'Game' }
-    )
-    await userEvent.click(within(group).getByRole('radio', { name: /Pokémon/ }))
-    await userEvent.click(within(group).getByRole('radio', { name: /Yu-Gi-Oh!/ }))
+    await tabs()
+    await pick('Pokémon')
+    await pick('Yu-Gi-Oh!')
     release()
     const switches = (): unknown[] =>
       vi
@@ -847,19 +763,16 @@ describe('phone game switch', () => {
         .mock.calls.filter((c) => c[0] === 'games:setActive')
         .map((c) => c[1])
     await waitFor(() => expect(switches()).toEqual([['pkm'], ['ygo']]))
-    const ygo = within(group).getByRole('radio', { name: /Yu-Gi-Oh!/ })
-    await waitFor(() => expect(ygo).not.toHaveAttribute('aria-busy'))
-    expect(ygo).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(pill().querySelector('.animate-spin')).toBeNull())
+    expect(pill()).toHaveTextContent('Yu-Gi-Oh!')
     expect(await store.invoke('games:active', [])).toBe('ygo')
   })
 
   it('closing Contribute photos goes back to the game shown before', async () => {
     const store = phoneStore({ available: ['ygo', 'op'], active: 'ygo' })
     renderPhone(store)
-    const nav = await tabs()
-    await userEvent.click(within(nav).getByRole('button', { name: 'More' }))
-    const sheet = await screen.findByRole('dialog', { name: 'More' })
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Settings' }))
+    await tabs()
+    await userEvent.click(screen.getByRole('button', { name: 'Account and settings' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Contribute photos' }))
     expect(store.invoke).toHaveBeenCalledWith('games:setActive', ['op'])
     await userEvent.click(await screen.findByRole('button', { name: 'Close' }))

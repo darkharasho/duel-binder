@@ -1,51 +1,18 @@
-import {
-  startTransition,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore
-} from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  AwardIcon,
-  BookOpenIcon,
-  CircleDotIcon,
-  EllipsisIcon,
-  HeartIcon,
-  HistoryIcon,
-  HouseIcon,
-  LayersIcon,
-  LayoutGridIcon,
-  LibraryIcon,
-  ScanLineIcon,
-  SearchIcon,
-  SettingsIcon,
-  UsersIcon,
-  type LucideIcon
-} from 'lucide-react'
 import { ArtWash } from '@/components/ArtWash'
 import { ArtWashContext, createWashStore, type WashStore } from '@/components/artWashContext'
 import type { Page } from '@/components/AppShell'
 import { MainScrollContext, type MainScroll } from '@/components/mainScroll'
 import { PageSwitch, PagesAddCard, usePages } from '@/components/pageSwitch'
 import { Sidebar } from '@/components/Sidebar'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle
-} from '@/components/ui/sheet'
 import { AccountNotices } from '@/features/account/AccountNotices'
 import type { EngineFactory } from '@/features/scan/engine'
-import { GameSegments } from '@/components/GameSwitch'
 import { api, mutationInvalidationKeys } from '@/lib/api'
 import { useFriendsOverview } from '@/lib/friends'
 import { GameProvider, pageInGame, useGame } from '@/lib/game'
 import type { GameId } from '@shared/games'
-import { PhoneFrameContext } from '@/lib/phoneFrame'
+import { GroupTabsContext, PhoneFrameContext } from '@/lib/phoneFrame'
 import { PageAreaContext } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
 import { useBackHandler } from './backButton'
@@ -60,35 +27,19 @@ import { ContributeScreen } from './training/ContributeScreen'
 import { trainingOutbox } from './training/outbox'
 import { UpdateBanner } from './UpdateBanner'
 import { useHomeIdleSwitch } from './liveUpdateSwitch'
+import { AccountButton } from './nav/AccountButton'
+import { BottomTabs } from './nav/BottomTabs'
+import { groupOf, type TabGroup } from './nav/groups'
+import { GroupTabs } from './nav/GroupTabs'
 import { Rail } from './nav/Rail'
 import { useKeepPlace } from './useKeepPlace'
 import { usePhoneFrame } from './usePhoneFrame'
 
-const TABS: { page: Page; label: string; icon: LucideIcon }[] = [
-  { page: 'dashboard', label: 'Home', icon: HouseIcon },
-  { page: 'collection', label: 'Collection', icon: LibraryIcon },
-  { page: 'scan', label: 'Scan', icon: ScanLineIcon },
-  { page: 'sets', label: 'Sets', icon: LayoutGridIcon }
-]
-const MORE: { page: Page; label: string; icon: LucideIcon }[] = [
-  { page: 'binders', label: 'Binders', icon: BookOpenIcon },
-  { page: 'decks', label: 'Decks', icon: LayersIcon },
-  { page: 'sessions', label: 'Sessions', icon: HistoryIcon },
-  { page: 'graded', label: 'Graded', icon: AwardIcon },
-  { page: 'pokedex', label: 'Pokédex', icon: CircleDotIcon },
-  { page: 'wishlist', label: 'Wishlist', icon: HeartIcon },
-  { page: 'browse', label: 'Browse', icon: SearchIcon },
-  { page: 'friends', label: 'Friends', icon: UsersIcon },
-  { page: 'settings', label: 'Settings', icon: SettingsIcon }
-]
-/** The tab bar's grid by column count: the tabs plus More (5 with Scan, 4 without). */
-const GRID_COLS: Record<number, string> = { 4: 'grid-cols-4', 5: 'grid-cols-5' }
 /**
  * How big the page's cards are beside the sidebar: on an open Duo (a 667 px page) five fit across
  * the Collection and six across a set.
  */
 const SIDEBAR_CARD_SCALE = 0.71
-const IN_MORE = new Set<Page>(MORE.map((m) => m.page))
 
 /** Sends any training photos (and deletes) waiting from earlier; never throws. */
 function drainTraining(store: PhoneStore, userId: number): void {
@@ -168,14 +119,13 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   const frame = usePhoneFrame()
   const sidebar = frame === 'sidebar'
   const tabbed = frame === 'tabs'
-  const [moreOpen, setMoreOpen] = useState(false)
-  // Another frame takes the tab bar away, and its sheet with it.
-  if (!tabbed && moreOpen) setMoreOpen(false)
+  // Noted in every frame, so a phone unfolded and folded again still has it.
+  const [last, setLast] = useState<Partial<Record<TabGroup, Page>>>({})
+  const group = groupOf(page)
+  if (group && last[group] !== page) setLast({ ...last, [group]: page })
+  const { user } = usePhone()
   const requests = useFriendsOverview().data?.incoming.length ?? 0
-  const { game, def, available, setGame } = useGame()
-  // Scan only for a game that has it; on Pokémon the raised Scan tab goes.
-  const tabs = TABS.filter((t) => pageInGame(t.page, def))
-  const more = MORE.filter((m) => pageInGame(m.page, def))
+  const { game, def, setGame } = useGame()
   useReadyChecks()
   useHomeIdleSwitch(page)
   // A switch to a game without this page (Scan) goes Home.
@@ -213,18 +163,13 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
     root.style.setProperty('--toast-lift', '1rem')
     return () => void root.style.removeProperty('--toast-lift')
   }, [beside])
-  const go = (next: Page): void => {
-    setMoreOpen(false)
-    onNavigate(next)
-  }
-  // From the More sheet: the sheet closes at once and the page (which can take a while to mount)
-  // renders behind it as a transition, so the tap answers straight away.
-  const goFromMore = (next: Page): void => {
-    setMoreOpen(false)
-    startTransition(() => onNavigate(next))
-  }
+  const groupTabs = useMemo(
+    () =>
+      tabbed && group ? <GroupTabs group={group} page={page} onNavigate={onNavigate} /> : null,
+    [tabbed, group, page, onNavigate]
+  )
   // Android's back from any other page (the scanner included) goes Home; from Home it leaves.
-  useBackHandler(page !== 'dashboard', () => go('dashboard'))
+  useBackHandler(page !== 'dashboard', () => onNavigate('dashboard'))
 
   // Training photos for a tester game. Held here, outside the page switch's per-game remount, so
   // the switch to that game doesn't drop it.
@@ -264,7 +209,7 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
         <ShellWash store={washStore} enabled={!scan} />
         {beside && sidebar && (
           <div className="absolute inset-y-0 left-[env(safe-area-inset-left)] flex pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
-            <Sidebar page={page} onNavigate={go} onAddCard={() => pages.openAdd()} touch />
+            <Sidebar page={page} onNavigate={onNavigate} onAddCard={() => pages.openAdd()} touch />
           </div>
         )}
         <div ref={setArea} className="@container/page flex min-h-0 flex-1 flex-col">
@@ -289,17 +234,30 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
             <ArtWashContext.Provider value={washStore.set}>
               <MainScrollContext.Provider value={scroll}>
                 <PageAreaContext.Provider value={area}>
-                  <PageSwitch
-                    pages={pages}
-                    scan={
-                      <ScannerScreen
-                        engineFactory={engineFactory}
-                        onClose={() => go('dashboard')}
-                        onOpenSettings={() => go('settings')}
-                      />
-                    }
-                    settings={<Settings onContribute={(g) => void openContribute(g)} />}
-                  />
+                  <GroupTabsContext.Provider value={groupTabs}>
+                    <PageSwitch
+                      pages={pages}
+                      // Only what the frame's own navigation leaves out.
+                      account={
+                        tabbed && (
+                          <AccountButton user={user} onOpen={() => onNavigate('settings')} />
+                        )
+                      }
+                      onOpenSessions={
+                        !sidebar && pageInGame('sessions', def)
+                          ? () => onNavigate('sessions')
+                          : undefined
+                      }
+                      scan={
+                        <ScannerScreen
+                          engineFactory={engineFactory}
+                          onClose={() => onNavigate('dashboard')}
+                          onOpenSettings={() => onNavigate('settings')}
+                        />
+                      }
+                      settings={<Settings onContribute={(g) => void openContribute(g)} />}
+                    />
+                  </GroupTabsContext.Provider>
                 </PageAreaContext.Provider>
               </MainScrollContext.Provider>
             </ArtWashContext.Provider>
@@ -333,102 +291,13 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
           )}
         </div>
 
-        {/* The scanner is full screen; its × goes back to Home. */}
+        {/* There while the scanner is open too, but hidden. */}
         {tabbed && (
-          <nav
-            aria-label="Tabs"
-            className={cn(
-              'relative z-40 shrink-0 pb-[env(safe-area-inset-bottom)]',
-              scan && 'hidden'
-            )}
-          >
-            <div className={cn('mx-auto grid h-16 max-w-lg items-end', GRID_COLS[tabs.length + 1])}>
-              {tabs.map(({ page: p, label, icon: Icon }) =>
-                p === 'scan' ? (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-label={label}
-                    aria-current={page === p ? 'page' : undefined}
-                    onClick={() => go(p)}
-                    className="flex h-full flex-col items-center justify-end gap-1 pb-2 text-[11px] font-medium"
-                  >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        '-mt-6 flex size-14 items-center justify-center rounded-full shadow-lg transition-colors',
-                        page === p ? 'bg-chip-on text-chip-on-ink' : 'bg-chip text-foreground'
-                      )}
-                    >
-                      <Icon className="size-6" />
-                    </span>
-                    <span className={page === p ? 'font-semibold' : undefined}>{label}</span>
-                  </button>
-                ) : (
-                  <TabButton
-                    key={p}
-                    label={label}
-                    icon={Icon}
-                    current={page === p}
-                    onClick={() => go(p)}
-                  />
-                )
-              )}
-              <TabButton
-                label="More"
-                icon={EllipsisIcon}
-                current={IN_MORE.has(page)}
-                badge={requests}
-                onClick={() => setMoreOpen(true)}
-              />
-            </div>
-          </nav>
+          <BottomTabs page={page} onNavigate={onNavigate} last={last} requests={requests} />
         )}
 
         {/* In the strip under the clock, clear of the page. */}
-        {beside && !sidebar && <Rail page={page} onNavigate={go} requests={requests} />}
-
-        <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-          {/* No backdrop blur and a short slide: fading a full-screen blur over the art wash made
-            iPhones drop frames for the whole open and close, and taps waited on it. */}
-          <SheetContent
-            side="bottom"
-            overlayClassName="bg-black/55 backdrop-blur-none"
-            className="rounded-t-3xl border-0 bg-popover pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=closed]:duration-150 data-[state=open]:duration-200"
-          >
-            <SheetHeader>
-              <SheetTitle>More</SheetTitle>
-              <SheetDescription className="sr-only">More pages</SheetDescription>
-            </SheetHeader>
-            {available.length > 1 && (
-              <div className="px-4 pb-2">
-                <GameSegments />
-              </div>
-            )}
-            <div className="px-4">
-              {more.map(({ page: p, label, icon: Icon }) => (
-                <button
-                  key={p}
-                  type="button"
-                  aria-label={p === 'friends' && requests > 0 ? undefined : label}
-                  aria-current={page === p ? 'page' : undefined}
-                  onClick={() => goFromMore(p)}
-                  className="flex h-14 w-full items-center gap-4 text-left text-base active:bg-chip"
-                >
-                  <Icon aria-hidden className="size-5" />
-                  {label}
-                  {p === 'friends' && requests > 0 && (
-                    <span className="ml-auto rounded-full bg-chip-on px-2 font-mono text-xs font-semibold leading-5 text-chip-on-ink">
-                      <span className="sr-only">, </span>
-                      {requests}
-                      <span className="sr-only"> {requests === 1 ? 'request' : 'requests'}</span>
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </SheetContent>
-        </Sheet>
+        {beside && !sidebar && <Rail page={page} onNavigate={onNavigate} requests={requests} />}
 
         <PagesAddCard pages={pages} />
       </div>
@@ -440,45 +309,4 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
 function ShellWash({ store, enabled }: { store: WashStore; enabled: boolean }): React.JSX.Element {
   const wash = useSyncExternalStore(store.subscribe, store.get)
   return <ArtWash wash={wash} enabled={enabled} />
-}
-
-function TabButton({
-  label,
-  icon: Icon,
-  current,
-  badge = 0,
-  onClick
-}: {
-  label: string
-  icon: LucideIcon
-  current: boolean
-  badge?: number
-  onClick: () => void
-}): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-current={current ? 'page' : undefined}
-      onClick={onClick}
-      className={cn(
-        'relative flex h-full flex-col items-center justify-end gap-1 pb-2 text-[11px] font-medium transition-colors',
-        current && 'font-semibold'
-      )}
-    >
-      <Icon aria-hidden className="size-6" />
-      {label}
-      {current && (
-        <span aria-hidden className="absolute bottom-0.5 h-1 w-5 rounded-full bg-foreground" />
-      )}
-      {badge > 0 && (
-        <span
-          aria-hidden
-          className="absolute left-1/2 top-2 ml-2 rounded-full bg-chip-on px-1.5 font-mono text-[10px] font-semibold leading-4 text-chip-on-ink"
-        >
-          {badge}
-        </span>
-      )}
-    </button>
-  )
 }

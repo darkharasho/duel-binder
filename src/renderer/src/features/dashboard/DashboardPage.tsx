@@ -21,7 +21,7 @@ import { SlabArt } from '@/features/graded/SlabArt'
 import { api, queryKeys } from '@/lib/api'
 import { formatRelative, formatUsd } from '@/lib/format'
 import { useGame } from '@/lib/game'
-import { useRailFrame } from '@/lib/phoneFrame'
+import { useRailFrame, useTabsFrame } from '@/lib/phoneFrame'
 import { rarityColors } from '@/lib/rarityColors'
 import { cn } from '@/lib/utils'
 import { StartHere } from './StartHere'
@@ -32,6 +32,10 @@ interface Props {
   onAddCard?: () => void
   /** Opens Add card with this text typed. */
   onSearch?: (query: string) => void
+  /** The phone's account button, where nothing else leads to Settings. */
+  account?: React.ReactNode
+  /** Opens Sessions, on the phone where nothing else leads there. */
+  onOpenSessions?: () => void
 }
 
 // Card types keep colours a collector would expect (rarities live in lib/rarityColors); anything else falls back in order.
@@ -520,7 +524,13 @@ function DashboardSkeleton(): React.JSX.Element {
   )
 }
 
-export function DashboardPage({ onNavigate, onAddCard, onSearch }: Props): React.JSX.Element {
+export function DashboardPage({
+  onNavigate,
+  onAddCard,
+  onSearch,
+  account,
+  onOpenSessions
+}: Props): React.JSX.Element {
   const stats = useQuery({ queryKey: queryKeys.stats, queryFn: () => api.stats.get() })
   const data = stats.data
   const washCards = useMemo(
@@ -529,15 +539,30 @@ export function DashboardPage({ onNavigate, onAddCard, onSearch }: Props): React
   )
   useArtWash(washCards ?? null)
   const rail = useRailFrame()
+  const tabs = useTabsFrame()
 
   return (
     <TooltipProvider>
       <div className="max-w-[1800px] space-y-10 px-8 pb-10 pt-3 page-sm:space-y-8 page-sm:px-4">
         <h1 className="sr-only">Dashboard</h1>
         {/* No title to see here, so the pill starts the page. */}
-        {rail && (
-          <div className="mb-4 empty:hidden">
+        {(rail || tabs) && (
+          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 empty:hidden">
             <GamePill />
+            {(account || onOpenSessions) && (
+              <div className="ml-auto flex items-center gap-4">
+                {onOpenSessions && (
+                  <button
+                    type="button"
+                    onClick={onOpenSessions}
+                    className="touch-target whitespace-nowrap text-[13px] focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    Scan sessions
+                  </button>
+                )}
+                {account}
+              </div>
+            )}
           </div>
         )}
         {data && data.totalCards === 0 ? (

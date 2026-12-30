@@ -1,10 +1,12 @@
-import { Children, useLayoutEffect, useRef, useState } from 'react'
-import { useCompactLayout, useRailFrame } from '@/lib/phoneFrame'
+import { Children, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { GroupTabsContext, useCompactLayout, useRailFrame, useTabsFrame } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { GamePill } from './GameSwitch'
 import { PAGE_TITLE, PinnedContext } from './pageHeaderContext'
 
+/** The title's size in the phone's tabs frame. The leading again, as a size drops the one before it. */
+const TABS_TITLE = 'text-[44px] leading-[.8]'
 /** Gap between the top of the page and the pinned row, in px. */
 const PIN_GAP = 12
 
@@ -58,6 +60,37 @@ function usePin(
   return { top: on ? top : null, pinned: held }
 }
 
+/**
+ * The title of a page that draws its own heading, with the page's buttons at the right. In the
+ * phone's tabs frame it's laid out as `PageHeader` does a `title`: the game pill beside it, the
+ * group's tabs under it, and the buttons below those. With no `title`, only the buttons.
+ */
+export function PageTitle({
+  title,
+  children
+}: {
+  title?: string
+  children?: React.ReactNode
+}): React.JSX.Element {
+  const tabs = useTabsFrame()
+  const groupTabs = useContext(GroupTabsContext)
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-between gap-3',
+        tabs && 'flex-wrap gap-x-2',
+        // The tabs reach a little below their box, so what a page puts next needs room.
+        tabs && groupTabs && !children && 'mb-3'
+      )}
+    >
+      {title && <h1 className={cn(PAGE_TITLE, tabs && TABS_TITLE)}>{title}</h1>}
+      {tabs && title && <GamePill />}
+      {tabs && title && groupTabs}
+      {children}
+    </div>
+  )
+}
+
 export interface PageStat {
   label: string
   value: React.ReactNode
@@ -72,9 +105,10 @@ export interface PageStat {
  * phone's compact layout it all scrolls away. `title` is the big condensed heading (96 px,
  * 56 px in a page area under 900 px); `stats` sit right-aligned beside it, a mono value over a
  * mono label. Pages that draw their own heading pass it as the first child. In the phone's rail
- * frame the game switch is a pill under the title, before the stats; elsewhere it's never here:
- * it's in the sidebar, or the phone's More sheet. A page that puts the pill in a row of its own
- * passes `pill={false}`.
+ * frame the game switch is a pill under the title, before the stats. In its tabs frame the pill is
+ * beside the title, with the group's tabs under both; a page that draws its own heading does that
+ * with `PageTitle`, and one opened from a page (a set, a binder) has neither. Elsewhere the switch is
+ * in the sidebar. A page that puts the pill in a row of its own passes `pill={false}`.
  */
 export function PageHeader({
   className,
@@ -91,6 +125,8 @@ export function PageHeader({
 }): React.JSX.Element {
   const compact = useCompactLayout()
   const rail = useRailFrame()
+  const tabs = useTabsFrame()
+  const groupTabs = useContext(GroupTabsContext)
   const ref = useRef<HTMLDivElement>(null)
   const { top, pinned } = usePin(ref, !compact)
   const heading =
@@ -99,9 +135,11 @@ export function PageHeader({
         className={cn(
           rail
             ? 'flex flex-wrap items-center gap-x-5 gap-y-3'
-            : compact
-              ? 'flex flex-col items-start gap-y-3'
-              : 'flex flex-wrap items-end justify-between gap-x-8 gap-y-3'
+            : tabs
+              ? 'flex flex-wrap items-center justify-between gap-x-2 gap-y-3'
+              : compact
+                ? 'flex flex-col items-start gap-y-3'
+                : 'flex flex-wrap items-end justify-between gap-x-8 gap-y-3'
         )}
       >
         {title && (
@@ -110,18 +148,21 @@ export function PageHeader({
               PAGE_TITLE,
               'min-w-0 break-words',
               compact && 'text-[44px]',
-              rail && 'basis-full'
+              rail && 'basis-full',
+              tabs && TABS_TITLE
             )}
           >
             {title}
           </h1>
         )}
-        {rail && pill && <GamePill />}
+        {(rail || tabs) && pill && <GamePill />}
+        {tabs && groupTabs}
         {stats && stats.length > 0 && (
           <dl
             className={cn(
               'flex gap-8',
-              compact ? 'justify-start gap-6 text-left' : 'ml-auto text-right'
+              compact ? 'justify-start gap-6 text-left' : 'ml-auto text-right',
+              tabs && 'basis-full'
             )}
           >
             {stats.map((s) => (

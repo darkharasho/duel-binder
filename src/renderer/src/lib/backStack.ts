@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 
 /**
- * What Android's back button (and back gesture) closes, newest first: an open dialog or sheet
- * (closed with Escape, which they all answer), then the screens and pages that registered with
+ * What Android's back button (and back gesture) closes, newest first: an open dialog, sheet
+ * or menu (closed with Escape, which they all answer), then the screens and pages that registered with
  * useBackHandler (a set or binder that's open, the scanner, Review, a page that isn't Home).
  * src/phone/backButton.ts takes the button; elsewhere nothing presses it.
  */
@@ -27,8 +27,9 @@ export function useBackHandler(active: boolean, onBack: () => void): void {
   }, [active])
 }
 
-/** The open dialogs (Radix dialogs and sheets, the picker) that close on Escape. */
-const OPEN_DIALOG = '[role="dialog"][data-state="open"], [role="dialog"][aria-modal="true"]'
+/** What's open and closes on Escape: Radix dialogs, sheets and menus, and the picker. */
+const OPEN_DIALOG =
+  '[role="dialog"][data-state="open"], [role="dialog"][aria-modal="true"], [role="menu"][data-state="open"]'
 
 /** Handles one press of back: true when something open took it, false when nothing is open. */
 export function handleBack(): boolean {

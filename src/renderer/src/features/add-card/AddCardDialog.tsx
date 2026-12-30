@@ -266,6 +266,8 @@ export function AddCardDialog({
   const downloading = sync?.cardCount === 0
   // Compact, the dialog fills the screen, so its lists can grow to the space left.
   const compact = useCompactLayout()
+  // The phone has its own row at the top, with a way back and a close button a finger can hit.
+  const phone = isPhone()
   const listClass = compact
     ? 'max-h-none flex-1'
     : 'max-h-[min(26rem,calc(100dvh-18dvh-9rem))] min-h-0'
@@ -297,31 +299,37 @@ export function AddCardDialog({
             : 'top-[18%] flex max-h-[calc(100dvh-18dvh-1.5rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border-0 bg-popover p-0 shadow-2xl sm:max-w-[720px]',
           // The same dialog inside the phone's safe area.
           !compact &&
-            isPhone() &&
+            phone &&
             'max-h-[calc(82dvh-1.5rem-env(safe-area-inset-bottom))] sm:max-w-[min(720px,calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)))]'
         )}
         overlayClassName={compact ? undefined : 'bg-black/60 backdrop-blur-sm'}
         data-layout={compact ? 'full-screen' : undefined}
-        showCloseButton={!compact}
+        showCloseButton={!phone}
         onKeyDown={onKeyDown}
       >
         <DialogHeader
-          className={compact ? 'flex-row items-center gap-1 border-b px-2 py-1' : 'sr-only'}
+          className={phone ? 'flex-row items-center gap-1 border-b px-2 py-1' : 'sr-only'}
         >
-          {compact && step !== 'search' && (
-            <Button variant="ghost" size="icon" aria-label="Back" onClick={goBack}>
+          {phone && step !== 'search' && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Back"
+              className="touch-target"
+              onClick={goBack}
+            >
               <ChevronLeft />
             </Button>
           )}
-          <DialogTitle className={compact ? 'flex-1 px-2 text-base' : undefined}>
+          <DialogTitle className={phone ? 'flex-1 px-2 text-base' : undefined}>
             Add card
           </DialogTitle>
-          <DialogDescription className={compact ? 'sr-only' : undefined}>
+          <DialogDescription className={phone ? 'sr-only' : undefined}>
             Search for a card, then choose its printing and quantity.
           </DialogDescription>
-          {compact && (
+          {phone && (
             <DialogClose asChild>
-              <Button variant="ghost" size="icon" aria-label="Close">
+              <Button variant="ghost" size="icon" aria-label="Close" className="touch-target">
                 <XIcon />
               </Button>
             </DialogClose>
@@ -329,7 +337,7 @@ export function AddCardDialog({
         </DialogHeader>
 
         {card && step !== 'search' && (
-          <div className={cn('flex items-center gap-4 border-b px-5 py-4', !compact && 'pr-12')}>
+          <div className={cn('flex items-center gap-4 border-b px-5 py-4', !phone && 'pr-12')}>
             <CardArt
               imageId={imageId(printing)}
               printingId={printing?.id}

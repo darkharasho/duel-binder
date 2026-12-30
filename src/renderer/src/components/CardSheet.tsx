@@ -189,7 +189,7 @@ export function CardSheet({
             data-scrolled={scrolled || undefined}
             className="sticky top-0 z-10 px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1 transition-[background-color,box-shadow,backdrop-filter] duration-200 data-[scrolled]:shadow-[0_1px_0_rgb(255_255_255/0.06)] data-[scrolled]:bg-background/60 data-[scrolled]:backdrop-blur-xl"
           >
-            <Button variant="ghost" onClick={onClose}>
+            <Button variant="ghost" className="touch-target" onClick={onClose}>
               <ChevronLeft />
               Back
             </Button>

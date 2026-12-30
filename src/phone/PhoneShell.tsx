@@ -60,6 +60,7 @@ import { ContributeScreen } from './training/ContributeScreen'
 import { trainingOutbox } from './training/outbox'
 import { UpdateBanner } from './UpdateBanner'
 import { useHomeIdleSwitch } from './liveUpdateSwitch'
+import { useKeepPlace } from './useKeepPlace'
 import { usePhoneFrame } from './usePhoneFrame'
 
 const TABS: { page: Page; label: string; icon: LucideIcon }[] = [
@@ -180,6 +181,7 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   }, [page, def, onNavigate])
 
   const mainRef = useRef<HTMLElement>(null)
+  useKeepPlace(mainRef)
   const scroll = useMemo<MainScroll>(
     () => ({
       get: () => mainRef.current?.scrollTop ?? 0,

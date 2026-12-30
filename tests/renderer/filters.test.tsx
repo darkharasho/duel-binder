@@ -5,6 +5,7 @@ import { YGO } from '@shared/games/ygo'
 import { PKM } from '@shared/games/pokemon'
 import { FilterBar } from '@/components/FilterBar'
 import { FilterPanel, FilterSection } from '@/components/FilterPanel'
+import { PinnedContext } from '@/components/pageHeaderContext'
 import { SearchInput } from '@/components/SearchInput'
 import { SortControl } from '@/components/SortControl'
 import {
@@ -18,6 +19,7 @@ import {
 import { rangeFilters } from '@/lib/rangeFilters'
 import { useFilterPanel } from '@/lib/useFilterPanel'
 import { stubWideWindow } from './filterTestHelpers'
+import { createMockApi } from './mockApi'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
@@ -130,6 +132,34 @@ describe('FilterBar', () => {
     expect(onClearAll).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Remove Rare filter' }))
     expect(chip.onRemove).toHaveBeenCalled()
+  })
+})
+
+describe("the phone's page toggle", () => {
+  const bar = (
+    pinned: boolean,
+    lead: React.ReactNode = <button>Back</button>
+  ): React.JSX.Element => (
+    <PinnedContext.Provider value={pinned}>
+      <FilterBar lead={lead} toggle={<button>Cards</button>} />
+    </PinnedContext.Provider>
+  )
+
+  it('is the same element pinned or not, and out of reach while there is no room for it', () => {
+    window.api = createMockApi({ window: { platform: 'phone' } })
+    const { rerender } = render(bar(false))
+    const toggle = screen.getByRole('button', { name: 'Cards' })
+    toggle.focus()
+    // `display: none`, so a hidden toggle can't be reached by keyboard either.
+    const hides = '@max-[43rem]:hidden'
+    expect(toggle.parentElement).not.toHaveClass(hides)
+    rerender(bar(true))
+    expect(toggle).toBeInTheDocument()
+    expect(toggle).toHaveFocus()
+    expect(toggle.parentElement).toHaveClass(hides)
+    rerender(bar(true, null))
+    expect(toggle.parentElement).not.toHaveClass(hides)
+    window.api = undefined as never
   })
 })
 

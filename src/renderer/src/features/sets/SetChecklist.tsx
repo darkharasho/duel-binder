@@ -63,7 +63,7 @@ import type { ActiveChip } from '@/lib/filters'
 import { byGame } from '@shared/games'
 import { useGame } from '@/lib/game'
 import { useCompactLayout } from '@/lib/phoneFrame'
-import { isWeb } from '@/lib/platform'
+import { isPhone, isWeb } from '@/lib/platform'
 import { createSerialQueue } from '@/lib/serialQueue'
 import { useFilterPanel } from '@/lib/useFilterPanel'
 import { formatUsd } from '@/lib/format'
@@ -211,6 +211,7 @@ export function SetChecklist({
   const [bulk, setBulk] = useState(false)
   // The phone's compact layout has the count mode and bulk add in a "⋯" menu, to fit the width.
   const compact = useCompactLayout()
+  const touch = isPhone() ? 'touch-target' : undefined
   // Card ids shown in bulk mode, frozen so saves never re-filter a card away mid-click.
   const [frozen, setFrozen] = useState<{
     filter: TileFilter
@@ -472,7 +473,12 @@ export function SetChecklist({
                   <span className="text-sm text-muted-foreground">Changes save as you click.</span>
                 )}
                 {(!compact || bulk) && !friend && (
-                  <Button variant={bulk ? 'default' : 'outline'} size="sm" onClick={toggleBulk}>
+                  <Button
+                    variant={bulk ? 'default' : 'outline'}
+                    size="sm"
+                    className={touch}
+                    onClick={toggleBulk}
+                  >
                     {bulk ? 'Done' : 'Bulk add'}
                   </Button>
                 )}
@@ -546,11 +552,11 @@ export function SetChecklist({
                     }}
                   >
                     {/* Short words when the side panel leaves the bar narrow. */}
-                    <ToggleGroupItem value="cards" aria-label="Each card once">
+                    <ToggleGroupItem value="cards" aria-label="Each card once" className={touch}>
                       <span className="@max-[50rem]:hidden">Each card once</span>
                       <span className="@[50rem]:hidden">Cards</span>
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="rarities" aria-label="Every rarity">
+                    <ToggleGroupItem value="rarities" aria-label="Every rarity" className={touch}>
                       <span className="@max-[50rem]:hidden">Every rarity</span>
                       <span className="@[50rem]:hidden">Rarities</span>
                     </ToggleGroupItem>

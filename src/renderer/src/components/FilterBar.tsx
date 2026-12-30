@@ -79,9 +79,9 @@ export function FilterBar({
         {sort}
         {sizable && <CardSizePicker />}
         {/* An open iPhone Duo's bar can't hold the toggle beside `lead`, so it waits at the top of
-            the page. */}
-        {pinned && lead && isPhone() ? (
-          <div className="shrink-0 @max-[43rem]:hidden">{toggle}</div>
+            the page. Always in the same box, so pinning doesn't remount it. */}
+        {toggle && isPhone() ? (
+          <div className={cn('shrink-0', pinned && lead && '@max-[43rem]:hidden')}>{toggle}</div>
         ) : (
           toggle
         )}

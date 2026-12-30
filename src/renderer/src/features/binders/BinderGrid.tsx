@@ -12,6 +12,7 @@ import { useArtPrefetch } from '@/lib/artPrefetch'
 import { useTileImage } from '@/lib/cardSize'
 import { formatUsd } from '@/lib/format'
 import { useCardAspect } from '@/lib/game'
+import { isPhone } from '@/lib/platform'
 import { usePageWide } from '@/lib/usePageWide'
 import { useSwipe } from '@/lib/useSwipe'
 import { useWishlist } from '@/lib/wishlist'
@@ -73,6 +74,8 @@ export const PER_PAGE = 9
 const MAX_MARKS = 24
 /** Two pages side by side from this window width (see usePageWide); one below it. */
 const WIDE = 768
+/** The same in the phone app, where the buttons on a pocket always show: a pocket needs room for them. */
+const PHONE_WIDE = 1180
 
 interface Props {
   /** The binder's uid, for its colour. */
@@ -249,10 +252,12 @@ export function BinderGrid({
     }
     return { printings: new Set((wishlist.data ?? []).map((w) => w.printing.id)), byCard }
   }, [readOnly, wishlist.data])
-  const wide = usePageWide(WIDE)
+  const phone = isPhone()
+  const wide = usePageWide(phone ? PHONE_WIDE : WIDE)
   const aspect = useCardAspect()
   const [el, setEl] = useState<HTMLDivElement | null>(null)
-  const fitWidth = useFitWidth(el, wide)
+  // Narrower than this, a single page takes the whole width.
+  const fitWidth = useFitWidth(el, usePageWide(WIDE))
   // The first page shown, and the first page before a turn while its page is still flipping over.
   const [state, setState] = useState<{
     page: number
@@ -392,7 +397,8 @@ export function BinderGrid({
               card={c}
               onOpen={onOpen}
               onRemove={readOnly ? undefined : onRemove}
-              wishes={wishes}
+              // A single page's pockets have no room for one beside the remove button.
+              wishes={phone && !wide ? undefined : wishes}
               tileImage={tileImage}
             />
           ))}

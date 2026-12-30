@@ -111,6 +111,19 @@ describe("a friend's binder", () => {
     expect(onBack).toHaveBeenCalled()
   })
 
+  it('on the phone scrolls its tabs where they outgrow the page, rather than the page', () => {
+    renderWithProviders(<FriendBinder friend={friend} onBack={() => {}} />, {
+      api: createMockApi({
+        window: { platform: 'phone' },
+        friends: { stats: vi.fn(async () => stats) }
+      })
+    })
+    expect(screen.getByRole('radiogroup', { name: 'Collection' })).toHaveClass(
+      'min-w-0',
+      'overflow-x-auto'
+    )
+  })
+
   it('opens a dashboard card over the dashboard, read-only', async () => {
     open()
     const [pick] = await screen.findAllByRole('button', { name: /Alpha Dragon/ })

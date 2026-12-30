@@ -8,10 +8,11 @@ import { PAGE_TITLE, PinnedContext } from './pageHeaderContext'
 const PIN_GAP = 12
 
 /**
- * Not in the phone's compact layout: once the title scrolls away, keeps the header's `[data-pin]` row (the search and
- * Filters bar, or a binder's Back line) at the top of the page. The whole header is sticky with a
- * negative top, so everything above the pin row scrolls off and the row stays. Returns the sticky
- * top (null when there is nothing to pin) and whether the row is currently held.
+ * Not in the phone's compact layout: once the title scrolls away, keeps the header's `[data-pin]`
+ * row (the search and Filters bar, or a binder's Back line) at the top of the page. The whole
+ * header is sticky with a negative top, so everything above the pin row scrolls off and the row
+ * stays. Returns the sticky top (null when there is nothing to pin) and whether the row is
+ * currently held.
  */
 function usePin(
   ref: React.RefObject<HTMLDivElement | null>,
@@ -69,8 +70,8 @@ export interface PageStat {
  * out of the way; the phone's sidebar frame has frosted glass there instead (`.pin-glass`). In the
  * phone's compact layout it all scrolls away. `title` is the big condensed heading (96 px,
  * 56 px in a page area under 900 px); `stats` sit right-aligned beside it, a mono value over a
- * mono label. Pages that draw their own heading pass it as children. The phone's game switch is in
- * its More sheet.
+ * mono label. Pages that draw their own heading pass it as children. The game switch is
+ * never here: it's in the sidebar, or the phone's More sheet where there's no sidebar.
  */
 export function PageHeader({
   className,

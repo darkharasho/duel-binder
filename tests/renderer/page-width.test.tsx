@@ -76,7 +76,7 @@ describe('usePageWide', () => {
     expect(wideAt({ area: 823, asked: 1024 })).toBe(false)
   })
 
-  it('an open Duo (667 px page) shows two binder pages but filters in a sheet', () => {
+  it('a 667 px page is wide for a 768 px rule but not a 1024 px one', () => {
     expect(wideAt({ area: 667, asked: 768 })).toBe(true)
     expect(wideAt({ area: 667, asked: 1024 })).toBe(false)
   })
@@ -149,6 +149,7 @@ describe('the widths pages ask for', () => {
       card: card as CardRow,
       imageId: i + 1,
       printing: null,
+      photoPrintingId: i + 1,
       printingScan: false,
       owned: 1,
       added: false,
@@ -169,6 +170,31 @@ describe('the widths pages ask for', () => {
     expect(screen.getByRole('list', { name: 'Binder cards' })).toHaveAttribute(
       'data-single',
       single
+    )
+  })
+
+  it.each([
+    [536, 'true'],
+    [667, 'true'],
+    [979, 'true'],
+    [980, 'false']
+  ])('a binder at %d px in the phone app shows a single page: %s', async (width, single) => {
+    const Area = inArea(width)
+    renderWithProviders(
+      <Area>
+        <BinderGrid uid="b1" cards={slots} onOpen={() => {}} onRemove={() => {}} />
+      </Area>,
+      { api: createMockApi({ window: { platform: 'phone' } }) }
+    )
+    expect(screen.getByRole('list', { name: 'Binder cards' })).toHaveAttribute(
+      'data-single',
+      single
+    )
+    // No room for a heart as well as the remove button on a single page's pockets.
+    const hearts = screen.queryAllByRole('button', { name: /^Want / })
+    expect(hearts).toHaveLength(single === 'true' ? 0 : 18)
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(
+      single === 'true' ? 9 : 18
     )
   })
 

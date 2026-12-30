@@ -1,0 +1,211 @@
+import { act, render, screen } from '@testing-library/react'
+import { useRef } from 'react'
+import { useKeepPlace } from '../../src/phone/useKeepPlace'
+
+/**
+ * A list laid out by arithmetic, as jsdom lays out nothing: `columns` and `rowHeight` are what a
+ * fold changes, and the page scrolls no further than the list's end.
+ */
+const VIEW = 600
+const layout = { width: 667, columns: 5, rowHeight: 200, pinned: 0 }
+let scrollTop = 0
+const observers = new Set<() => void>()
+
+const itemCount = (): number => document.querySelectorAll('main li').length
+const listHeight = (): number => Math.ceil(itemCount() / layout.columns) * layout.rowHeight
+const box = (top: number, height: number): DOMRect =>
+  ({ top, height, bottom: top + height }) as DOMRect
+
+/** Frames run by hand, on the fake clock. */
+const frames = (ms = 3000): void => act(() => void vi.advanceTimersByTime(ms))
+
+function scrollTo(top: number): void {
+  const main = screen.getByRole('main')
+  main.scrollTop = top
+  main.dispatchEvent(new Event('scroll'))
+  frames(200)
+}
+
+/** The window's new shape: the layout changes first, then the page is told. */
+function fold(to: Partial<typeof layout>): void {
+  Object.assign(layout, to)
+  act(() => observers.forEach((cb) => cb()))
+}
+
+/** The first card at least half in view, and how far its top is from the top of the page. */
+function topCard(): string {
+  const first = [...document.querySelectorAll('main li')].find((li) => {
+    const r = li.getBoundingClientRect()
+    return r.top + r.height / 2 > layout.pinned
+  })!
+  return `${first.textContent} at ${first.getBoundingClientRect().top - layout.pinned}`
+}
+
+function List({ items, keyed = true }: { items: number[]; keyed?: boolean }): React.JSX.Element {
+  const main = useRef<HTMLElement>(null)
+  useKeepPlace(main)
+  return (
+    <main ref={main}>
+      {layout.pinned > 0 && <div data-page-header data-pinned />}
+      <ul>
+        {items.map((i) => (
+          <li key={i}>{keyed ? <button data-nav-key={i}>{i}</button> : i}</li>
+        ))}
+      </ul>
+    </main>
+  )
+}
+const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  Object.assign(layout, { width: 667, columns: 5, rowHeight: 200, pinned: 0 })
+  scrollTop = 0
+  observers.clear()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private cb: () => void) {}
+      observe = (): void => void observers.add(this.cb)
+      disconnect = (): void => void observers.delete(this.cb)
+    }
+  )
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => layout.width)
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(listHeight)
+  vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(() =>
+    // Clamped as a browser does.
+    Math.max(0, Math.min(scrollTop, listHeight() - VIEW))
+  )
+  vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation((top) => {
+    scrollTop = Math.max(0, Math.min(top, listHeight() - VIEW))
+  })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    if (this.tagName === 'MAIN') return box(0, VIEW)
+    if (this.dataset.pinned !== undefined) return box(0, layout.pinned)
+    const i = [...document.querySelectorAll('main li')].indexOf(this)
+    if (i === -1) return box(0, 0)
+    const top = Math.floor(i / layout.columns) * layout.rowHeight
+    return box(top - document.querySelector('main')!.scrollTop, layout.rowHeight)
+  })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const FOLDED = { width: 382, columns: 3, rowHeight: 260 }
+const OPEN = { width: 667, columns: 5, rowHeight: 200 }
+
+describe('folding in a long list', () => {
+  it('keeps the first card in view at the top, there and back again', () => {
+    render(<List items={range(300)} />)
+    scrollTo(4000)
+    expect(topCard()).toBe('100 at 0')
+    fold(FOLDED)
+    // At once, before the page is painted: card 100 is in the 34th row of three (99 to 101).
+    expect(topCard()).toBe('99 at 0')
+    frames()
+    // Card 100 is still the one held, not the first of its new row, so no drift.
+    for (let i = 0; i < 4; i++) {
+      fold(OPEN)
+      frames()
+      expect(topCard()).toBe('100 at 0')
+      fold(FOLDED)
+      frames()
+    }
+  })
+
+  it('keeps how far down the card had scrolled, in proportion', () => {
+    render(<List items={range(300)} />)
+    scrollTo(4050)
+    fold({ ...FOLDED, columns: 5, rowHeight: 400 })
+    expect(topCard()).toBe('100 at -100')
+  })
+
+  it('works for rows with nothing to name them by', () => {
+    render(<List items={range(300)} keyed={false} />)
+    scrollTo(4000)
+    fold({ ...FOLDED, columns: 5 })
+    expect(topCard()).toBe('100 at 0')
+  })
+
+  it('puts the card under the pinned search row, not behind it', () => {
+    layout.pinned = 80
+    render(<List items={range(300)} />)
+    scrollTo(3920)
+    expect(topCard()).toBe('100 at 0')
+    fold(FOLDED)
+    expect(topCard()).toBe('99 at 0')
+  })
+
+  it('keeps the last cards in view at the end of the list', () => {
+    render(<List items={range(300)} />)
+    scrollTo(1e6)
+    expect(topCard()).toBe('285 at 0')
+    fold(FOLDED)
+    frames()
+    expect(topCard()).toBe('285 at 0')
+    fold(OPEN)
+    frames()
+    expect(topCard()).toBe('285 at 0')
+  })
+
+  it('waits for a card the list has not reached again', () => {
+    const view = render(<List items={range(300)} />)
+    scrollTo(4000)
+    act(() => view.rerender(<List items={range(45)} />))
+    fold(FOLDED)
+    frames(100)
+    // At the end meanwhile, which is what makes a chunked list grow.
+    expect(screen.getByRole('main').scrollTop).toBe(listHeight() - VIEW)
+    act(() => view.rerender(<List items={range(300)} />))
+    frames(100)
+    expect(topCard()).toBe('99 at 0')
+  })
+
+  it('goes back to the same offset when the card never comes', () => {
+    const view = render(<List items={range(300)} />)
+    scrollTo(1000)
+    act(() => view.rerender(<List items={range(300).map((i) => i + 1000)} />))
+    fold(FOLDED)
+    frames()
+    expect(screen.getByRole('main').scrollTop).toBe(1000)
+  })
+
+  it('holds what is in view after the list changes order, not where the old card went', async () => {
+    const view = render(<List items={range(300)} />)
+    scrollTo(4000)
+    await act(async () => view.rerender(<List items={range(300).reverse()} />))
+    frames(200)
+    expect(topCard()).toBe('199 at 0')
+    fold({ ...FOLDED, columns: 5 })
+    expect(topCard()).toBe('199 at 0')
+  })
+
+  it('stays at the top of a page', () => {
+    render(<List items={range(300)} />)
+    scrollTo(400)
+    scrollTo(0)
+    fold(FOLDED)
+    frames()
+    expect(screen.getByRole('main').scrollTop).toBe(0)
+  })
+
+  it('lets go as soon as a finger scrolls', () => {
+    render(<List items={range(300)} />)
+    scrollTo(4000)
+    fold(FOLDED)
+    const main = screen.getByRole('main')
+    main.dispatchEvent(new Event('touchstart'))
+    main.scrollTop = 5200
+    main.dispatchEvent(new Event('scroll'))
+    frames()
+    expect(main.scrollTop).toBe(5200)
+    // And the next fold holds the card scrolled to.
+    fold(OPEN)
+    expect(topCard()).toBe('60 at 0')
+  })
+})

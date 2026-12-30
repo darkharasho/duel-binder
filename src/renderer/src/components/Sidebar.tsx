@@ -49,10 +49,10 @@ export function Sidebar({
       className={cn(
         'flex w-[200px] shrink-0 flex-col pl-6 pr-3',
         // Taller rows, so tighter around them: an open iPhone Duo's height just holds every page.
-        touch ? 'gap-2' : 'gap-5 pb-5 pt-3'
+        touch ? 'gap-1' : 'gap-5 pb-5 pt-3'
       )}
     >
-      <div className={cn('flex flex-col items-start', touch ? 'gap-2' : 'gap-3')}>
+      <div className={cn('flex flex-col items-start', touch ? 'gap-1' : 'gap-3')}>
         <div className="-ml-1 flex items-center gap-2">
           <img
             src={logoMark}
@@ -79,7 +79,7 @@ export function Sidebar({
         {groups.map(({ id, heading, pages }) => (
           <div key={id} role="group" aria-label={heading} className="flex flex-col">
             {heading && (
-              <h2 className={cn(GROUP_HEADING, touch ? 'mt-2 leading-none' : 'mb-1 mt-4')}>
+              <h2 className={cn(GROUP_HEADING, touch ? 'mt-1 leading-none' : 'mb-1 mt-4')}>
                 {heading}
               </h2>
             )}

@@ -92,6 +92,7 @@ function renderApp(
     'games:setActive': (g: GameId) => void (active = g),
     'collection:list': () => [entry],
     'collection:forCard': () => [entry],
+    'cards:search': () => [{ ...card, defaultImageId: 101 }],
     'cards:get': () => ({
       card,
       printings: [printing],
@@ -222,6 +223,36 @@ describe('folding', () => {
     expect(search).toHaveValue('Dark')
   })
 
+  it('Add card has a finger-sized way back and out, and folding keeps a half-typed quantity', async () => {
+    renderApp('sidebar')
+    await sidebar()
+    await userEvent.click(row('Add card'))
+    const dialog = await screen.findByRole('dialog', { name: 'Add card' })
+    const inside = within(dialog)
+    expect(inside.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
+    // One close button, and not the desktop's small one.
+    expect(inside.getByRole('button', { name: 'Close' })).toHaveClass('touch-target')
+    await userEvent.type(inside.getByPlaceholderText(/^Search cards by name/), 'Dark')
+    await userEvent.click(await inside.findByRole('option', { name: /Dark Magician/ }))
+    await userEvent.click(await inside.findByRole('option', { name: /LOB-EN005/ }))
+    const quantity = await inside.findByLabelText('Quantity')
+    await userEvent.clear(quantity)
+    await userEvent.type(quantity, '4')
+    const back = inside.getByRole('button', { name: 'Back' })
+    expect(back).toHaveClass('touch-target')
+    setPhoneFrame('rail')
+    expect(quantity).toBeInTheDocument()
+    expect(quantity).toHaveValue(4)
+    expect(back).toBeInTheDocument()
+    setPhoneFrame('sidebar')
+    expect(quantity).toBeInTheDocument()
+    await userEvent.click(back)
+    expect(inside.getByPlaceholderText('Filter printings…')).toBeInTheDocument()
+    await userEvent.click(inside.getByRole('button', { name: 'Back' }))
+    expect(inside.getByPlaceholderText(/^Search cards by name/)).toHaveValue('Dark')
+    expect(inside.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
+  })
+
   it('unfolding closes the More sheet, and folding again leaves it closed', async () => {
     renderApp('rail')
     await userEvent.click(await screen.findByRole('button', { name: 'More' }))
@@ -317,6 +348,20 @@ describe('the sidebar frame', () => {
     expect(text.compareDocumentPosition(plus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     setPhoneFrame('rail')
     expect(plus.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("the panel's Back and a set's own buttons have finger-sized targets", async () => {
+    renderApp('sidebar')
+    await sidebar()
+    await userEvent.click(row('Sets'))
+    await userEvent.click(await screen.findByRole('button', { name: /Metal Raiders/ }))
+    expect(await screen.findByRole('button', { name: 'Bulk add' })).toHaveClass('touch-target')
+    for (const name of ['Each card once', 'Every rarity'])
+      expect(screen.getByRole('radio', { name })).toHaveClass('touch-target')
+    await userEvent.click(row('Collection'))
+    await userEvent.click(await screen.findByRole('button', { name: /^Dark Magician/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Back' })).toHaveClass('touch-target')
   })
 
   it('tapping beside the panel closes it', async () => {

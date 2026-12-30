@@ -274,8 +274,13 @@ describe('folding in a long list', () => {
   describe('behind the scanner', () => {
     const items = range(300)
     /** Opens the scanner over the list, which leaves nothing to scroll, and closes it again. */
-    function scan(meanwhile: () => void = () => {}, after: Parameters<typeof List>[0] = { items }) {
+    function scan(
+      meanwhile: () => void = () => {},
+      after: Parameters<typeof List>[0] = { items },
+      held = true
+    ): string {
       const view = render(<List items={items} />)
+      if (!held) document.querySelector('[data-long]')!.setAttribute('data-keep-place', 'off')
       scrollTo(4080)
       const top = topCard()
       act(() => leave())
@@ -286,8 +291,11 @@ describe('folding in a long list', () => {
       return top
     }
 
-    it('comes back to the same offset', () => {
-      const top = scan()
+    it.each([
+      ['a list', true],
+      ['nothing to hold it by', false]
+    ])('comes back to the same offset, with %s', (_name, held) => {
+      const top = scan(undefined, undefined, held)
       expect(screen.getByRole('main').scrollTop).toBe(4080)
       expect(topCard()).toBe(top)
     })

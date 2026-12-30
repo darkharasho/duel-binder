@@ -26,6 +26,18 @@ describe('CardArt', () => {
     expect(img).toHaveClass('art-reveal')
   })
 
+  it('does not fade in again when its page is hidden and shown', () => {
+    const art = <CardArt imageId={77} size="small" alt="Kuriboh" />
+    const view = render(<Activity mode="visible">{art}</Activity>)
+    fireEvent.load(screen.getByAltText('Kuriboh'))
+    expect(screen.getByAltText('Kuriboh')).toHaveClass('art-reveal')
+    view.rerender(<Activity mode="hidden">{art}</Activity>)
+    view.rerender(<Activity mode="visible">{art}</Activity>)
+    // A CSS animation starts over as an element comes back from display: none.
+    expect(screen.getByAltText('Kuriboh')).not.toHaveClass('art-reveal')
+    expect(screen.getByAltText('Kuriboh')).not.toHaveClass('art-loading')
+  })
+
   it("a clicked card's full art shows the grid's small art until it arrives, loading at once", () => {
     render(<CardArt imageId={5} size="full" priority alt="Kuriboh" />)
     const img = screen.getByAltText('Kuriboh')

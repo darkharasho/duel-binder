@@ -312,6 +312,8 @@ describe('friends page', () => {
       const group = screen.getAllByRole('button', { name: 'Report' })[0].parentElement!
       // Two lines of 32 px buttons, each reaching 6 px past its box, need 12 between them.
       expect(group.classList.contains('gap-y-3')).toBe(platform === 'phone')
+      // Between the 36 px name, reaching 4 past its box, and buttons under it: 10.
+      expect(group.closest('li')!.classList.contains('gap-y-2.5')).toBe(platform === 'phone')
       await userEvent.click(screen.getByRole('button', { name: 'Unfriend' }))
       expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
       check()

@@ -122,7 +122,12 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
   // The code picker takes focus while open; send it back to the box, not the picker, on close.
   const focusBox = useCallback(() => inputRef.current?.focus(), [])
 
+  // The highlight last scrolled to. The effect runs again as a page kept behind the phone's scanner
+  // shows, and mustn't move it then.
+  const scrolledTo = useRef<string | null>(null)
   useEffect(() => {
+    if (scrolledTo.current === highlight) return
+    scrolledTo.current = highlight
     // jsdom has no scrollIntoView.
     grid.current?.querySelector('[data-highlighted="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [highlight])

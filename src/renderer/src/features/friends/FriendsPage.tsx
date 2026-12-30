@@ -26,7 +26,7 @@ import { ReportDialog } from './ReportDialog'
  * beside it go under it. `friend` is a friend's name with the picture in the same box.
  */
 const PHONE_ROW = {
-  row: 'flex-wrap gap-y-2',
+  row: 'flex-wrap gap-y-2.5',
   name: 'basis-[140px]',
   friend: 'basis-[184px] touch-target',
   // Room between two lines of buttons for each one's finger-sized area.

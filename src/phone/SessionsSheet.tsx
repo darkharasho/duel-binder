@@ -8,7 +8,10 @@ import { sessionsKey } from '@/features/sessions/sessionsKey'
 import { api } from '@/lib/api'
 import { useBackHandler } from './backButton'
 
-/** The scanner's past scans (its sessions) as a near full-height glass sheet over the camera; back closes it. */
+/**
+ * The scanner's past scans (its sessions) as a near full-height glass sheet over the camera; back
+ * closes it.
+ */
 export function SessionsSheet({
   game,
   onClose

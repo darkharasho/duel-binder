@@ -88,6 +88,8 @@ const bob: Friend = {
 let store: PhoneStore
 let events: PhoneEvents
 let active: GameId
+/** What the store answers, over `open`'s own. */
+let over: Record<string, (...args: never[]) => unknown> = {}
 
 const asked = (channel: DataChannel): number =>
   vi.mocked(store.invoke).mock.calls.filter(([c]) => c === channel).length
@@ -113,7 +115,8 @@ async function open(frame: PhoneFrame = 'tabs', games: GameId[] = ['ygo']): Prom
       images: [{ imageId: 101, cardId: 101, sortOrder: 0 }]
     }),
     'sets:list': () => [metalRaidersChecklist.set],
-    'sets:checklist': () => metalRaidersChecklist
+    'sets:checklist': () => metalRaidersChecklist,
+    ...over
   }
   store = {
     ...base,
@@ -170,6 +173,7 @@ const friendsDeck = async (): Promise<void> => {
 }
 
 beforeEach(() => {
+  over = {}
   localStorage.clear()
   stubVideo()
   stubCamera()
@@ -262,6 +266,28 @@ describe('closing Scan', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
+  it("keeps Bulk add's scroll, which follows the highlight only as it moves", async () => {
+    await open('sidebar')
+    await tap(nav('Sets'))
+    await tap(await main().findByRole('button', { name: /Metal Raiders/ }))
+    await tap(await main().findByRole('button', { name: 'Bulk add' }))
+    const box = await main().findByRole('searchbox', { name: 'Type a card number or name' })
+    const page = screen.getByRole('main')
+    // The highlighted tile is near the top.
+    const intoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {
+      page.scrollTop = 20
+    })
+    page.scrollTop = 400
+    await scan()
+    await close()
+    expect(box).toBeVisible()
+    expect(page.scrollTop).toBe(400)
+    expect(intoView).not.toHaveBeenCalled()
+    await userEvent.type(box, '{ArrowRight}')
+    expect(intoView).toHaveBeenCalledTimes(1)
+    expect(page.scrollTop).toBe(20)
+  })
+
   it('nothing behind the camera keeps running', async () => {
     await open()
     await tap(nav('Catalog'))
@@ -323,6 +349,25 @@ describe('leaving Scan for another page', () => {
     await tap(screen.getByRole('button', { name: 'Sessions' }))
     expect(await title('Sessions')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Close scanner' })).toBeNull()
+  })
+})
+
+describe("a set opened by the Dashboard's link", () => {
+  it('back goes to the Sets list, then Home', async () => {
+    const stats = await fakeStore().invoke('stats:get', [])
+    over = {
+      // An empty collection's Dashboard links to the newest sets of some size.
+      'stats:get': () => ({ ...(stats as object), totalCards: 0 }),
+      'sets:list': () => [{ ...metalRaidersChecklist.set, totalCards: 144 }]
+    }
+    await open()
+    await tap(await main().findByRole('button', { name: /Metal Raiders/ }))
+    await main().findByRole('searchbox', { name: 'Search this set' })
+    back()
+    expect(await title('Sets')).toBeInTheDocument()
+    back()
+    expect(await title('Dashboard')).toBeInTheDocument()
+    expect(handleBack()).toBe(false)
   })
 })
 

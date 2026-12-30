@@ -88,6 +88,14 @@ describe('phone app', () => {
   })
 
   it('lays pages out by the box around main, inside the strip down the side', async () => {
+    // The box is roomy though the window (matchMedia, in jsdom) says narrow.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      const width = this.classList.contains('@container/page') ? 1000 : 0
+      return { width, height: 0, top: 0, left: 0, right: width, bottom: 0 } as DOMRect
+    })
+    const user = userEvent.setup()
     const store = fakeStore()
     installPhoneApi(store)
     renderApp(store)
@@ -95,6 +103,10 @@ describe('phone app', () => {
     const area = screen.getByRole('main').parentElement
     expect(area).toHaveClass('@container/page')
     expect(area?.parentElement).toHaveAttribute('data-phone-shell')
+    // So the pages ask the box: the filters sit beside the page, not in a sheet.
+    await user.click(tab('Collection'))
+    await user.click(await screen.findByRole('button', { name: 'Filters' }))
+    expect(screen.getByRole('complementary', { name: 'Filters' })).toBeInTheDocument()
   })
 
   it('shows the unsupported screen when the data worker fails to open', async () => {

@@ -175,7 +175,7 @@ const titleCase = (s: string): string =>
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(' ')
 
-/** A stat on one line; under 768 px, a tile in a 2-column grid. */
+/** A stat on one line; on a page area under 568 px, a tile in a 2-column grid. */
 const statTile = 'flex gap-1.5 page-sm:flex-wrap'
 
 const STALE_MS = 24 * 60 * 60 * 1000

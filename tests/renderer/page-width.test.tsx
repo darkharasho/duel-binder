@@ -1,15 +1,23 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, renderHook, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { compile } from '@tailwindcss/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DeckDetail } from '@shared/decks/types'
+import type { BinderCard, CardRow } from '@shared/types'
 import { AppShell } from '@/components/AppShell'
+import { BinderGrid } from '@/features/binders/BinderGrid'
+import { DeckPage } from '@/features/decks/DeckPage'
 import { GameProvider } from '@/lib/game'
+import { useFilterPanel } from '@/lib/useFilterPanel'
 import { PageAreaContext, usePageWide } from '@/lib/usePageWide'
 import { createMockApi, renderWithProviders } from './mockApi'
 
-/** The width every box measures, and a fake ResizeObserver that reports when it changes. */
+/** The width every box but `<main>` measures, and a fake ResizeObserver that reports changes. */
 let area = 0
+/** `<main>`'s own width, set apart so a shell that measured it would be caught. */
+let mainWidth: number | null = null
 const observers = new Set<() => void>()
 const resizeTo = (width: number): void =>
   act(() => {
@@ -30,12 +38,17 @@ beforeEach(() => {
       disconnect = (): void => void observers.delete(this.cb)
     }
   )
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-    () => ({ width: area, height: 0, top: 0, left: 0, right: area, bottom: 0 }) as DOMRect
-  )
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    const width = this.tagName === 'MAIN' ? (mainWidth ?? area) : area
+    return { width, height: 0, top: 0, left: 0, right: width, bottom: 0 } as DOMRect
+  })
 })
 afterEach(() => {
   observers.clear()
+  mainWidth = null
+  localStorage.clear()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -99,7 +112,8 @@ describe('usePageWide', () => {
 describe('the page area', () => {
   it('is the box around main in the desktop shell, not main itself', async () => {
     area = 824
-    // The window alone would say narrow.
+    // The window alone would say narrow, and so would main.
+    mainWidth = 500
     renderWithProviders(
       <GameProvider>
         <AppShell page="collection" onNavigate={() => {}} onAddCard={() => {}}>
@@ -114,6 +128,88 @@ describe('the page area', () => {
     expect(main).not.toHaveClass('@container/page')
     resizeTo(823)
     expect(isWide()).toBe(false)
+  })
+})
+
+/** Renders inside a page area `width` wide. */
+function inArea(width: number): (p: { children: React.ReactNode }) => React.JSX.Element {
+  area = width
+  const box = document.createElement('div')
+  return function Area({ children }: { children: React.ReactNode }) {
+    return <PageAreaContext.Provider value={box}>{children}</PageAreaContext.Provider>
+  }
+}
+
+describe('the widths pages ask for', () => {
+  const slots = Array.from({ length: 20 }, (_, i): BinderCard => {
+    const card = { id: i, name: `Card ${i}`, type: 'Normal Monster', frameType: 'normal' }
+    return {
+      key: `art:${i}`,
+      level: 'art',
+      card: card as CardRow,
+      imageId: i + 1,
+      printing: null,
+      printingScan: false,
+      owned: 1,
+      added: false,
+      price: null
+    }
+  })
+
+  it.each([
+    [567, 'true'],
+    [568, 'false']
+  ])('a binder at %d px shows a single page: %s', (width, single) => {
+    const Area = inArea(width)
+    renderWithProviders(
+      <Area>
+        <BinderGrid uid="b1" cards={slots} onOpen={() => {}} />
+      </Area>
+    )
+    expect(screen.getByRole('list', { name: 'Binder cards' })).toHaveAttribute(
+      'data-single',
+      single
+    )
+  })
+
+  it.each([
+    [823, false],
+    [824, true]
+  ])('at %d px the filters sit beside the page: %s', (width, wide) => {
+    const { result } = renderHook(() => useFilterPanel(), { wrapper: inArea(width) })
+    expect(result.current.wide).toBe(wide)
+  })
+
+  it.each([
+    [823, true],
+    [824, false]
+  ])('at %d px a deck opens its missing cards in a sheet: %s', async (width, sheet) => {
+    const Area = inArea(width)
+    const deck: DeckDetail = {
+      uid: 'd1',
+      game: 'ygo',
+      format: 'advanced',
+      name: 'Dragons',
+      private: false,
+      coverImageId: null,
+      cards: [{ section: 'main', card: 1, qty: 3 }],
+      notes: '',
+      lastSeen: null,
+      createdAt: '2026-11-01T00:00:00Z',
+      updatedAt: '2026-11-01T00:00:00Z',
+      cover: null,
+      cardFacts: {},
+      printingArt: {}
+    }
+    renderWithProviders(
+      <Area>
+        <DeckPage uid="d1" onBack={() => {}} />
+      </Area>,
+      { api: createMockApi({ decks: { get: vi.fn(async () => deck) } }) }
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /^Missing \d|^Missing \$/ }))
+    expect(screen.queryByRole('dialog', { name: 'Add cards' }) !== null).toBe(sheet)
+    expect(screen.getByRole('list', { name: 'Missing cards' })).toBeInTheDocument()
   })
 })
 

@@ -273,14 +273,14 @@ it('shows no game pill with one game', …)
   - `groupPage(group: TabGroup, last: Partial<Record<TabGroup, Page>>, def: GameDef): Page`: the last page if the game has it, else the group's first
   - `BottomTabs(props: { page: Page; onNavigate: (page: Page) => void; last: Partial<Record<TabGroup, Page>>; requests: number })`
   - `GroupTabs(props: { group: TabGroup; page: Page; onNavigate: (page: Page) => void })`
-  - `DashboardPage` gains `account?: React.ReactNode`, shown at the right of its title
+  - `DashboardPage` gains `account?: React.ReactNode`, shown at the right of its title, and `onOpenSessions?: () => void`, a "Scan sessions" link, passed on the phone only and only where the game has Scan
 
 - [ ] **Step 1: Write the failing tests**
 
 ```tsx
 it('has Dashboard, My cards, Scan, Catalog and Friends, and no More', …)
 it('every page of every game is at most two taps away', …)
-  // for each game: tab, then group tab; Settings through the button 'Account and settings'; Sessions from the Dashboard (Task 8 adds it)
+  // for each game: tab, then group tab; Settings through the button 'Account and settings'; Sessions through 'Scan sessions' on the Dashboard
 it('a group opens on the page last used in it', …)     // Binders → Friends → My cards ⇒ Binders heading
 it('falls back when the game lacks the last page', () =>
   expect(groupPage('catalog', { catalog: 'pokedex' }, GAMES.ygo)).toBe('sets'))
@@ -323,13 +323,13 @@ it('folding while typing in the Graded search keeps the text', …)
 ### Task 8: Scan returns where you were, and Sessions links
 
 **Files:**
-- Modify: `src/phone/PhoneShell.tsx`, `src/phone/ScannerScreen.tsx`, `components/pageSwitch.tsx`, `features/dashboard/DashboardPage.tsx`
+- Modify: `src/phone/PhoneShell.tsx`, `src/phone/ScannerScreen.tsx`, `components/pageSwitch.tsx`
 - Test: `tests/renderer/phone-scan-return.test.tsx`; update the two "goes Home" tests in `phone-app` and `phone-back-button`
 
 **Interfaces:**
 - `PageSwitch` gains `behind?: Page`: the page to keep, hidden, while Scan is open.
 - `ScannerScreen` gains `onOpenSessions: () => void`. Its existing `SessionsSheet` button stays for resuming scans; check its wording so the two aren't confused.
-- `DashboardPage` gains `onOpenSessions?: () => void`, a "Scan sessions" link, passed on the phone only and only where the game has Scan.
+- The Dashboard's "Scan sessions" link already exists (Task 6).
 
 - [ ] **Step 1: Write the failing tests**
 

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type { Mock } from 'vitest'
@@ -160,6 +160,17 @@ describe('SetChecklist bulk mode', () => {
     expect(
       within(screen.getByRole('list', { name: 'Just added' })).getAllByRole('listitem')
     ).toHaveLength(2)
+  })
+
+  it('says tap in the phone app, and click on the desktop and the web', async () => {
+    setup('en', undefined, 'phone')
+    await userEvent.click(await screen.findByRole('button', { name: 'More tools' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk add' }))
+    expect(screen.getByText('Changes save as you tap.')).toBeInTheDocument()
+    cleanup()
+    setup('en', undefined, 'web')
+    await enterBulk()
+    expect(screen.getByText('Changes save as you click.')).toBeInTheDocument()
   })
 
   it('the code picker is finger-sized in the phone app', async () => {

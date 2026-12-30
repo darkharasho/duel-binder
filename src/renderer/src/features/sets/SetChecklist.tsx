@@ -479,7 +479,9 @@ export function SetChecklist({
               <UnderlineTabs label="Show" value={filter} options={FILTERS} onChange={setFilter} />
               <div className="ml-auto flex flex-wrap items-center gap-3 pb-2 page-sm:gap-2">
                 {bulk && (
-                  <span className="text-sm text-muted-foreground">Changes save as you click.</span>
+                  <span className="text-sm text-muted-foreground">
+                    Changes save as you {isPhone() ? 'tap' : 'click'}.
+                  </span>
                 )}
                 {(!compact || bulk) && !friend && (
                   <Button

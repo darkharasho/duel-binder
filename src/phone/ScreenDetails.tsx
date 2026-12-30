@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { pickFrame } from '@/lib/phoneFrame'
+import { useContext, useState } from 'react'
+import { PhoneFrameContext, pickFrame } from '@/lib/phoneFrame'
 import { readInsets } from './usePhoneFrame'
 
 function measure(): [string, string][] {
@@ -36,6 +36,8 @@ function measure(): [string, string][] {
  */
 export function ScreenDetails(): React.JSX.Element {
   const [rows, setRows] = useState(measure)
+  // The frame the app is in, which a held height can set apart from the one measured here.
+  const frame = useContext(PhoneFrameContext)
   return (
     <button
       type="button"
@@ -45,7 +47,7 @@ export function ScreenDetails(): React.JSX.Element {
       <span className="mb-1 block font-sans text-[13px] text-foreground">Screen details</span>
       {rows.map(([k, v]) => (
         <span key={k} className="block break-all">
-          {k}: {v}
+          {k}: {k === 'Frame' ? (frame ?? v) : v}
         </span>
       ))}
     </button>

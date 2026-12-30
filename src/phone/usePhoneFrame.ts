@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import { pickFrame, type Insets, type PhoneFrame } from '@/lib/phoneFrame'
 
 /** The fields that raise the keyboard. */
-const TYPING =
-  'input:not([type=checkbox], [type=radio], [type=range]), textarea, [contenteditable]:not([contenteditable=false])'
+const TYPING = [
+  'input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=submit], [type=reset], [type=file], [type=color], [type=image], [type=hidden], [readonly])',
+  'textarea:not([readonly])',
+  '[contenteditable]:not([contenteditable=false])'
+].join(', ')
 /** Long enough for the keyboard to have closed, and the window to have its height back. */
 const KEYBOARD_CLOSE_MS = 500
 
@@ -34,34 +37,45 @@ export function readInsets(): Insets {
 
 /**
  * The phone app's frame, picked again as the window or its insets change (folding, unfolding,
- * turning). Android shrinks the window for the keyboard, so while a field has focus a shorter
- * window of the same width keeps the height from before.
+ * turning). Android shrinks the window for the keyboard, so while a field has focus, and until the
+ * keyboard has had time to close, a shorter window of the same width keeps the height from before.
  */
 export function usePhoneFrame(): PhoneFrame {
-  // Read at once, so the first render is already in the right frame.
+  // Read at once, so the first render is already in the right frame. That creates the probe
+  // during render on purpose: it's made once, and there's nothing to read the insets from before.
   const [frame, setFrame] = useState(() =>
     pickFrame(window.innerWidth, window.innerHeight, readInsets())
   )
   useEffect(() => {
     let width = window.innerWidth
     let height = window.innerHeight
+    // A field has just been left, and its keyboard may still be on the way down.
+    let closing = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     const pick = (): void => {
       const keyboard =
         window.innerWidth === width &&
         window.innerHeight < height &&
-        document.activeElement?.matches(TYPING)
+        (closing || document.activeElement?.matches(TYPING))
       width = window.innerWidth
       if (!keyboard) height = window.innerHeight
       setFrame(pickFrame(width, height, readInsets()))
     }
-    // Leaving a field: the keyboard is still closing, so look again once it has gone.
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const left = (): void => {
+    // Hold through the close, then look again: the window may really have got shorter.
+    const left = (e: FocusEvent): void => {
+      if (!(e.target as Element).matches(TYPING)) return
+      closing = true
       clearTimeout(timer)
-      timer = setTimeout(pick, KEYBOARD_CLOSE_MS)
+      timer = setTimeout(() => {
+        closing = false
+        pick()
+      }, KEYBOARD_CLOSE_MS)
     }
     window.addEventListener('resize', pick)
     document.addEventListener('focusout', left)
+    // A half turn swaps the side insets, with no resize and no change to the probe's size.
+    const orientation = window.screen.orientation
+    orientation?.addEventListener('change', pick)
     // Insets can land after the resize. They're padding, so only the border box shows them.
     const observer = new ResizeObserver(pick)
     observer.observe(insetProbe(), { box: 'border-box' })
@@ -70,6 +84,7 @@ export function usePhoneFrame(): PhoneFrame {
       clearTimeout(timer)
       window.removeEventListener('resize', pick)
       document.removeEventListener('focusout', left)
+      orientation?.removeEventListener('change', pick)
       observer.disconnect()
     }
   }, [])

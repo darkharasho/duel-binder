@@ -14,6 +14,8 @@ import { usePhoneFrame } from '../../src/phone/usePhoneFrame'
 const at = (w: number, h: number, right = 0, left = 0): PhoneFrame =>
   pickFrame(w, h, { top: 0, right, bottom: 34, left })
 
+/** How often the probe has been read. */
+let reads = 0
 /** What the fake screen's probe reads, as jsdom has no env(). */
 let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
 /** A ResizeObserver that reports the probe only if asked for its border box, where padding shows. */
@@ -42,16 +44,16 @@ function start(width: number, height: number, right = 0): void {
 
 beforeEach(() => {
   const real = window.getComputedStyle
-  vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) =>
-    el.hasAttribute('data-inset-probe')
-      ? ({
-          paddingTop: `${insets.top}px`,
-          paddingRight: `${insets.right}px`,
-          paddingBottom: `${insets.bottom}px`,
-          paddingLeft: `${insets.left}px`
-        } as CSSStyleDeclaration)
-      : real.call(window, el, pseudo)
-  )
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+    if (!el.hasAttribute('data-inset-probe')) return real.call(window, el, pseudo)
+    reads++
+    return {
+      paddingTop: `${insets.top}px`,
+      paddingRight: `${insets.right}px`,
+      paddingBottom: `${insets.bottom}px`,
+      paddingLeft: `${insets.left}px`
+    } as CSSStyleDeclaration
+  })
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -71,7 +73,8 @@ beforeEach(() => {
 afterEach(() => {
   observers.clear()
   setWindow(size.width, size.height)
-  document.querySelectorAll('body > input, body > textarea').forEach((el) => el.remove())
+  document.querySelectorAll('body > :is(input, textarea, [tabindex])').forEach((el) => el.remove())
+  delete (window.screen as { orientation?: unknown }).orientation
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -141,9 +144,9 @@ describe('usePhoneFrame', () => {
   }
   const shown = (): string | null => screen.getByTestId('frame').textContent
 
-  const focus = (tag: 'input' | 'textarea' = 'input', type?: string): HTMLElement => {
+  const focus = (tag = 'input', attrs: Record<string, string> = {}): HTMLElement => {
     const el = document.createElement(tag)
-    if (type) el.setAttribute('type', type)
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value)
     document.body.appendChild(el)
     act(() => el.focus())
     return el
@@ -200,7 +203,42 @@ describe('usePhoneFrame', () => {
   it('takes a shorter window as it is with nothing that types focused', () => {
     start(1280, 800)
     render(<Probe />)
-    focus('input', 'range')
+    focus('input', { type: 'range' })
+    resize(1280, 420)
+    expect(shown()).toBe('tabs')
+  })
+
+  it.each<[string, Record<string, string>]>([
+    ['input', {}],
+    ['input', { type: 'search' }],
+    ['input', { type: 'number' }],
+    ['div', { contenteditable: 'true', tabindex: '0' }],
+    ['div', { contenteditable: '', tabindex: '0' }]
+  ])('counts a focused %s %o as typing', (tag, attrs) => {
+    start(1280, 800)
+    render(<Probe />)
+    expect(focus(tag, attrs)).toHaveFocus()
+    resize(1280, 420)
+    expect(shown()).toBe('sidebar')
+  })
+
+  // A hidden input can't take focus, so it needs no row of its own here.
+  it.each<[string, Record<string, string>]>([
+    ['input', { type: 'checkbox' }],
+    ['input', { type: 'radio' }],
+    ['input', { type: 'button' }],
+    ['input', { type: 'submit' }],
+    ['input', { type: 'reset' }],
+    ['input', { type: 'file' }],
+    ['input', { type: 'color' }],
+    ['input', { type: 'image' }],
+    ['input', { readonly: '' }],
+    ['textarea', { readonly: '' }],
+    ['div', { contenteditable: 'false', tabindex: '0' }]
+  ])('does not count a focused %s %o as typing', (tag, attrs) => {
+    start(1280, 800)
+    render(<Probe />)
+    expect(focus(tag, attrs)).toHaveFocus()
     resize(1280, 420)
     expect(shown()).toBe('tabs')
   })
@@ -216,6 +254,31 @@ describe('usePhoneFrame', () => {
     resize(1280, 800)
     wait(1000)
     expect(new Set(seen)).toEqual(new Set(['sidebar']))
+  })
+
+  it('holds while the keyboard closes, whatever lands before the full height', () => {
+    vi.useFakeTimers()
+    start(1280, 800)
+    render(<Probe />)
+    const input = focus()
+    resize(1280, 420)
+    insetsLand({ bottom: 0 })
+    blur(input)
+    // The inset comes back, then a step on the way up, both still short.
+    insetsLand({ bottom: 34 })
+    wait(100)
+    resize(1280, 540)
+    resize(1280, 800)
+    wait(1000)
+    expect(new Set(seen)).toEqual(new Set(['sidebar']))
+  })
+
+  it('holds nothing after leaving something that raises no keyboard', () => {
+    start(1280, 800)
+    render(<Probe />)
+    blur(focus('input', { type: 'button' }))
+    resize(1280, 420)
+    expect(shown()).toBe('tabs')
   })
 
   it('never swaps while focus moves from one field to the next', () => {
@@ -264,12 +327,38 @@ describe('usePhoneFrame', () => {
     expect(shown()).toBe('tabs')
   })
 
+  it('picks again when a turn swaps the side insets and nothing else changes', () => {
+    const orientation = new EventTarget()
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: orientation })
+    start(466, 678, 84)
+    render(<Probe />)
+    // Turned half way round: the strip is on the left, and the probe is the same size.
+    insets = { ...insets, right: 0, left: 84 }
+    act(() => void orientation.dispatchEvent(new Event('change')))
+    expect(shown()).toBe('tabs')
+  })
+
   it('stops watching when it goes', () => {
+    vi.useFakeTimers()
+    const orientation = new EventTarget()
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: orientation })
     start(951, 669, 84)
     const { unmount } = render(<Probe />)
     expect(observers.size).toBe(1)
+    // Unmounted with a look still waiting for the keyboard to close.
+    blur(focus())
     unmount()
     expect(observers.size).toBe(0)
+    reads = 0
+    wait(1000)
+    expect(reads).toBe(0)
+    resize(393, 852)
+    expect(reads).toBe(0)
+    act(() => void orientation.dispatchEvent(new Event('change')))
+    expect(reads).toBe(0)
+    blur(focus())
+    wait(1000)
+    expect(reads).toBe(0)
   })
 })
 
@@ -280,5 +369,19 @@ describe('screen details', () => {
     render(<ScreenDetails />)
     expect(screen.getByText('Insets: 0 84 34 0 (t r b l)')).toBeInTheDocument()
     expect(screen.getByText('Frame: rail')).toBeInTheDocument()
+  })
+
+  it('shows the frame the app is in, as it changes', () => {
+    start(466, 678, 84)
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const details = (frame: PhoneFrame): React.JSX.Element => (
+      <PhoneFrameContext.Provider value={frame}>
+        <ScreenDetails />
+      </PhoneFrameContext.Provider>
+    )
+    const { rerender } = render(details('sidebar'))
+    expect(screen.getByText('Frame: sidebar')).toBeInTheDocument()
+    rerender(details('tabs'))
+    expect(screen.getByText('Frame: tabs')).toBeInTheDocument()
   })
 })

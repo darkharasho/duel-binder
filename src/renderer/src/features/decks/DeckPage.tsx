@@ -11,7 +11,7 @@ import type { DeckCard, DeckDetail, DeckEntry, DeckFields } from '@shared/decks/
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { api, queryKeys } from '@/lib/api'
-import { useBackHandler } from '@/lib/backStack'
+import { useOpenInPage } from '@/lib/backStack'
 import { errorMessage } from '@/lib/errorMessage'
 import { formatUsd } from '@/lib/format'
 import { useCompactLayout } from '@/lib/phoneFrame'
@@ -71,7 +71,7 @@ export function DeckPage({
   onBack: () => void
   friendId?: number
 }): React.JSX.Element {
-  useBackHandler(true, onBack)
+  useOpenInPage(onBack)
   const qc = useQueryClient()
   const readOnly = friendId !== undefined
   const q = useQuery({

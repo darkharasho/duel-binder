@@ -4,7 +4,7 @@ import type { ScanSession, ScanSessionCard } from '@shared/scanSessions'
 import type { Friend } from '@shared/types'
 import { PageHeader } from '@/components/PageHeader'
 import { api, queryKeys } from '@/lib/api'
-import { useBackHandler } from '@/lib/backStack'
+import { useOpenInPage } from '@/lib/backStack'
 import { useGame } from '@/lib/game'
 import { DEFAULT_FILTERS } from '../collection/defaultFilters'
 import { SessionCardSheet } from '../sessions/SessionCardSheet'
@@ -27,7 +27,7 @@ export function FriendBinder({
   friend: Friend
   onBack: () => void
 }): React.JSX.Element {
-  useBackHandler(true, onBack)
+  useOpenInPage(onBack)
   const [chosen, setTabState] = useState<BinderTab>('dashboard')
   // An older portal answers with an error, and a friend may share none: the tab stays hidden.
   const binders = useQuery({

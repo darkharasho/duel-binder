@@ -11,7 +11,7 @@ import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { SetProgress } from '@/features/sets/SetProgress'
 import { api, queryKeys } from '@/lib/api'
-import { useBackHandler } from '@/lib/backStack'
+import { useOpenInPage } from '@/lib/backStack'
 import { cn } from '@/lib/utils'
 import { EmptyHero } from '@/components/EmptyHero'
 import { BINDER_COLOURS, binderStyle } from './binderColour'
@@ -112,7 +112,7 @@ function Open({
   onBack: () => void
   onEdit?: (detail: BinderDetail) => void
 }): React.JSX.Element {
-  useBackHandler(true, onBack)
+  useOpenInPage(onBack)
   const qc = useQueryClient()
   const q = useQuery({ queryKey: queryKeys.binder(uid), queryFn: () => api.binders.get(uid) })
   // A slot's key is `${level}:${target}`; a pkey holds colons, so split on the first one only.

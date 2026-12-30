@@ -89,6 +89,7 @@ describe('pickFrame', () => {
     ['Duo folded', at(466, 678, 84), 'rail'],
     ['iPhone', at(393, 852), 'tabs'],
     ['iPhone on its side', at(852, 393, 59, 59), 'tabs'],
+    ['iPhone on its side, larger insets', at(874, 402, 62, 62), 'tabs'],
     ['Android tablet', at(800, 1280), 'sidebar']
   ])('%s', (_name, got, want) => expect(got).toBe(want))
 
@@ -100,6 +101,9 @@ describe('pickFrame', () => {
     expect(at(700, 600, 50, 51)).toBe('tabs')
     expect(at(466, 678, 60)).toBe('rail')
     expect(at(466, 678, 59)).toBe('tabs')
+    // Insets on both sides are a notch and its mirror, not a strip.
+    expect(at(852, 393, 60, 59)).toBe('rail')
+    expect(at(852, 393, 60, 60)).toBe('tabs')
   })
 })
 

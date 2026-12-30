@@ -115,6 +115,11 @@ describe('the rail', () => {
     expect(icon('Friends, 2 requests')).toHaveTextContent('2')
   })
 
+  it('caps the number shown at 9+, not the one read out', async () => {
+    await renderRail({ requests: 123 })
+    expect(icon('Friends, 123 requests')).toHaveTextContent(/^9\+$/)
+  })
+
   it('says one request, not requests', async () => {
     await renderRail({ requests: 1 })
     expect(icon('Friends, 1 request')).toBeInTheDocument()
@@ -357,7 +362,19 @@ describe('the game pill', () => {
     await renderHeader(header, 'tabs')
     await waitFor(() => expect(pill()).toBeInTheDocument())
     expect(screen.getByRole('heading').nextElementSibling).toBe(pill())
-    expect(screen.getByRole('heading')).toHaveClass('text-[44px]')
+    // On a wide page too, as on a large phone on its side.
+    expect(screen.getByRole('heading')).toHaveClass(
+      'text-[44px]',
+      '@min-[900px]/page:text-[44px]',
+      'leading-[.8]'
+    )
+    expect(screen.getByRole('heading')).not.toHaveClass('@min-[900px]/page:text-[96px]')
+  })
+
+  it('the title is as small on a wide page in the rail frame', async () => {
+    await renderHeader(<PageHeader title="Browse" />, 'rail')
+    expect(screen.getByRole('heading')).toHaveClass('text-[44px]', '@min-[900px]/page:text-[44px]')
+    expect(screen.getByRole('heading')).not.toHaveClass('@min-[900px]/page:text-[96px]')
   })
 
   it.each([

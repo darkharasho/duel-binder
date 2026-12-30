@@ -254,6 +254,37 @@ describe('friends page', () => {
     })
   })
 
+  it.each(['phone', 'web'] as const)(
+    'the buttons of a row go under the name where they do not fit, on the phone only (%s)',
+    async (platform) => {
+      const api = make(
+        {
+          friends: [bob],
+          incoming: [alice(3)],
+          outgoing: [{ ...alice(4), username: 'carl', displayName: 'Carl' }],
+          blocked: [{ ...alice(5), username: 'dan', displayName: 'Dan' }]
+        },
+        { window: { platform } }
+      )
+      renderWithProviders(<FriendsPage />, { api })
+      await screen.findByText('Alice')
+      for (const name of ['Alice', 'Bob', 'Carl', 'Dan']) {
+        const li = screen.getByText(name).closest('li')!
+        const buttons = within(li).getByRole('button', { name: 'Report' }).parentElement!
+        const wraps = (el: Element): boolean => el.classList.contains('flex-wrap')
+        expect([name, wraps(li), wraps(buttons)]).toEqual([
+          name,
+          platform === 'phone',
+          platform === 'phone'
+        ])
+        // Room kept for the name, or the buttons would squash it instead.
+        expect(!!li.querySelector('[class*="basis-["]')).toBe(platform === 'phone')
+        // Elsewhere the group isn't a box, so the row is as it was.
+        expect(buttons.classList.contains('contents')).toBe(platform === 'web')
+      }
+    }
+  )
+
   it('accepts and ignores incoming requests, then refetches', async () => {
     const user = userEvent.setup()
     const api = make({

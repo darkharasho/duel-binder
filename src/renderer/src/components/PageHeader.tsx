@@ -5,8 +5,10 @@ import { cn } from '@/lib/utils'
 import { GamePill } from './GameSwitch'
 import { PAGE_TITLE, PinnedContext } from './pageHeaderContext'
 
-/** The title's size in the phone's tabs frame. The leading again, as a size drops the one before it. */
-const TABS_TITLE = 'text-[44px] leading-[.8]'
+/** The title's size in the phone's compact layout, also on a wide page (a large phone on its side). */
+const COMPACT_TITLE = 'text-[44px] @min-[900px]/page:text-[44px]'
+/** The same in the tabs frame. The leading again, as a size drops the one before it. */
+const TABS_TITLE = `${COMPACT_TITLE} leading-[.8]`
 /** Gap between the top of the page and the pinned row, in px. */
 const PIN_GAP = 12
 
@@ -147,7 +149,7 @@ export function PageHeader({
             className={cn(
               PAGE_TITLE,
               'min-w-0 break-words',
-              compact && 'text-[44px]',
+              compact && COMPACT_TITLE,
               rail && 'basis-full',
               tabs && TABS_TITLE
             )}

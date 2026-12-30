@@ -10,8 +10,9 @@ export type Insets = { top: number; right: number; bottom: number; left: number 
 export function pickFrame(width: number, height: number, insets: Insets): PhoneFrame {
   // Room for the sidebar beside a page; the height keeps a phone on its side out.
   if (width - insets.left - insets.right >= 600 && height >= 560) return 'sidebar'
-  // A strip down the right side (a closed folding iPhone) takes the rail.
-  return insets.right >= 60 ? 'rail' : 'tabs'
+  // A strip down the right side only (a closed folding iPhone) takes the rail. A regular iPhone on
+  // its side has insets on both.
+  return insets.right >= 60 && insets.left < 60 ? 'rail' : 'tabs'
 }
 
 /** The frame the phone shell is in. Null outside it: on the desktop, the web and in tests. */

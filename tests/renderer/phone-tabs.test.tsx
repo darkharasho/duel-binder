@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import type { Me } from '@shared/cloud'
 import { GAMES, type GameId } from '@shared/games'
+import type { DeckDetail } from '@shared/decks/types'
 import type { BinderDetail, BinderSummary } from '@shared/types'
 import { handleBack } from '@/lib/backStack'
 import type { PhoneFrame } from '@/lib/phoneFrame'
@@ -40,6 +41,23 @@ const openBinder: BinderDetail = {
   cards: [],
   valueToFinish: 0,
   unpricedMissing: 0
+}
+
+const deck: DeckDetail = {
+  uid: 'd1',
+  game: 'ygo',
+  format: 'advanced',
+  name: 'Control',
+  notes: '',
+  cover: null,
+  coverImageId: null,
+  private: false,
+  cards: [],
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  lastSeen: null,
+  cardFacts: {},
+  printingArt: {}
 }
 
 const bar = (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Tabs' })
@@ -81,7 +99,9 @@ function renderApp({
     'sets:list': () => [metalRaidersChecklist.set],
     'sets:checklist': () => metalRaidersChecklist,
     'binders:list': () => [binder],
-    'binders:get': () => openBinder
+    'binders:get': () => openBinder,
+    'decks:list': () => ({ decks: [deck], cardFacts: {} }),
+    'decks:get': () => deck
   }
   const incoming = Array.from({ length: requests }, (_, i) => ({
     id: 20 + i,
@@ -285,6 +305,83 @@ describe('the tabs frame', () => {
     renderApp({ requests: 2 })
     await bar()
     await waitFor(() => expect(tab('Friends, 2 requests')).toHaveTextContent('2'))
+  })
+
+  it('caps the number shown at 9+ inside the bar, not the one read out', async () => {
+    renderApp({ requests: 12 })
+    await bar()
+    await waitFor(() => expect(tab('Friends, 12 requests')).toHaveTextContent('9+'))
+    // Held by its right edge: large text on a narrow phone would push it off the screen.
+    expect(within(tab(/^Friends/)).getByText('9+')).toHaveClass('right-[max(4px,calc(50%-26px))]')
+  })
+
+  it('has four columns for a game without the scanner', async () => {
+    const { features } = GAMES.ygo
+    GAMES.ygo.features = { ...features, scan: false }
+    try {
+      renderApp()
+      const buttons = within(await bar()).getAllByRole('button')
+      expect(buttons.map((b) => b.textContent)).toEqual(TABS.filter((t) => t !== 'Scan'))
+      expect(buttons[0].parentElement).toHaveClass('grid-cols-4')
+      expect(buttons[0].parentElement).not.toHaveClass('grid-cols-5')
+    } finally {
+      GAMES.ygo.features = features
+    }
+  })
+
+  it('a tapped page tab keeps the focus on the next page', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    renderApp()
+    await bar()
+    await userEvent.click(tab('My cards'))
+    await title('Collection')
+    // Opened from the bar, so the focus stays there.
+    expect(tab('My cards')).toHaveFocus()
+    await userEvent.click(pageTab('Binders'))
+    await title('Binders')
+    expect(pageTab('Binders')).toHaveFocus()
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+    // A fold that brings the row back leaves the focus alone.
+    act(() => (document.activeElement as HTMLElement).blur())
+    setPhoneFrame('rail')
+    setPhoneFrame('tabs')
+    expect(document.body).toHaveFocus()
+  })
+
+  it.each([
+    ['Catalog', 'Sets', /Metal Raiders/],
+    ['My cards', 'Binders', /Dragons/],
+    ['My cards', 'Decks', /Control/]
+  ])('the lit %s tab goes back to the list of %s, then to its top', async (lit, list, item) => {
+    renderApp()
+    await bar()
+    await userEvent.click(tab(lit))
+    await userEvent.click(pageTab(list))
+    await userEvent.click(await main().findByRole('button', { name: item }))
+    await waitFor(() => expect(main().queryByRole('heading', { name: list, level: 1 })).toBeNull())
+    await userEvent.click(tab(lit))
+    expect(await title(list)).toBeInTheDocument()
+    expect(marked(group(lit))).toEqual([list])
+    const row = group(lit)
+    const page = screen.getByRole('main')
+    page.scrollTop = 400
+    await userEvent.click(tab(lit))
+    expect(page.scrollTop).toBe(0)
+    // The same page, not a new one.
+    expect(group(lit)).toBe(row)
+  })
+
+  it('the lit tab keeps what is typed on the list', async () => {
+    renderApp()
+    await bar()
+    await userEvent.click(tab('Catalog'))
+    const search = await main().findByRole('searchbox', { name: 'Search sets' })
+    await userEvent.type(search, 'Metal')
+    screen.getByRole('main').scrollTop = 400
+    await userEvent.click(tab('Catalog'))
+    expect(screen.getByRole('main').scrollTop).toBe(0)
+    expect(search).toBeInTheDocument()
+    expect(search).toHaveValue('Metal')
   })
 
   it('scrolls the row to the current page tab, and never the page', async () => {

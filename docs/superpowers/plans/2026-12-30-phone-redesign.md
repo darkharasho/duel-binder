@@ -14,7 +14,7 @@
 
 - Web code only: no change under `ios/`, `android/`, or to native plugins.
 - The desktop and web apps' look and behaviour don't change. The scanner's camera screen, Stream and sign-in keep their layouts.
-- Sidebar: usable width (window less side insets) ≥ 600 **and** height ≥ 560. Rail: otherwise, when the right inset ≥ 60. Bottom tabs: everything else. Never decided from the device model.
+- Sidebar: usable width (window less side insets) ≥ 600 **and** height ≥ 560. Rail: otherwise, when the right inset ≥ 60 and the left inset < 60. Bottom tabs: everything else. Never decided from the device model.
 - Nothing tappable in the right strip above y = 178. Sidebar rows ≥ 34 px high; rail rows ≥ 40; tap targets elsewhere ≥ 44.
 - Pages stay mounted when the frame changes: page, scroll, filters, open card and half-typed text survive.
 - Table view, the S/M/L card sizes and the Ctrl K hint are desktop-only.

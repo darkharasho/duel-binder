@@ -27,6 +27,33 @@ export function useBackHandler(active: boolean, onBack: () => void): void {
   }, [active])
 }
 
+const openInPage: Handler[] = []
+
+/**
+ * For what a page shows in place of its list: an open set, binder, deck or friend. Back closes it,
+ * and so does `closeOpenInPage`.
+ */
+export function useOpenInPage(onBack: () => void): void {
+  useBackHandler(true, onBack)
+  const ref = useRef(onBack)
+  useEffect(() => {
+    ref.current = onBack
+  })
+  useEffect(() => {
+    const entry: Handler = { current: () => ref.current() }
+    openInPage.push(entry)
+    return () => void openInPage.splice(openInPage.indexOf(entry), 1)
+  }, [])
+}
+
+/** Goes back to the page's list from what's open in it. False when the list is what shows. */
+export function closeOpenInPage(): boolean {
+  // The outermost: a friend's deck closes with the friend.
+  const outer = openInPage.at(0)
+  outer?.current()
+  return outer !== undefined
+}
+
 /** What's open and closes on Escape: Radix dialogs, sheets and menus, and the picker. */
 const OPEN_DIALOG =
   '[role="dialog"][data-state="open"], [role="dialog"][aria-modal="true"], [role="menu"][data-state="open"]'

@@ -4,6 +4,7 @@ import { NAV_GROUPS, type NavGroup } from '@/components/navPages'
 import { pageInGame, useGame } from '@/lib/game'
 import { cn } from '@/lib/utils'
 import { groupOf, groupPage, groupPages, type TabGroup } from './groups'
+import { badgeText } from './requests'
 
 /** The bar's grid by column count: 5 with Scan, 4 without. */
 const GRID_COLS: Record<number, string> = { 4: 'grid-cols-4', 5: 'grid-cols-5' }
@@ -27,16 +28,19 @@ const TABS = (['home', 'cards', 'scanner', 'catalog', 'social'] as const).map(ta
 
 /**
  * A regular phone's navigation: five tabs along the bottom, with Scan raised. My cards and Catalog
- * open on the page last used in them. The scanner is full screen, so the bar hides there.
+ * open on the page last used in them, and the lit tab goes back to its page's list. The scanner is full screen, so the bar hides there.
  */
 export function BottomTabs({
   page,
   onNavigate,
+  onReturn,
   last,
   requests
 }: {
   page: Page
   onNavigate: (page: Page) => void
+  /** The lit tab was tapped. */
+  onReturn: () => void
   /** The page last used in each group. */
   last: Partial<Record<TabGroup, Page>>
   /** Friend requests waiting. */
@@ -58,7 +62,9 @@ export function BottomTabs({
         {tabs.map(({ label, icon: Icon, to }) => {
           const current = 'group' in to ? groupOf(page) === to.group : page === to.page
           const open = (): void =>
-            onNavigate('group' in to ? groupPage(to.group, last, def) : to.page)
+            current
+              ? onReturn()
+              : onNavigate('group' in to ? groupPage(to.group, last, def) : to.page)
           if ('page' in to && to.page === 'scan')
             return (
               <button
@@ -109,9 +115,10 @@ export function BottomTabs({
               {waiting > 0 && (
                 <span
                   aria-hidden
-                  className="absolute left-1/2 top-2 ml-2 rounded-full bg-chip-on px-1.5 font-mono text-[10px] font-semibold leading-4 text-chip-on-ink"
+                  // In px, from the right: large text on a narrow phone can't push it off the bar.
+                  className="absolute right-[max(4px,calc(50%-26px))] top-2 rounded-full bg-chip-on px-[5px] font-mono text-[10px] font-semibold leading-4 text-chip-on-ink"
                 >
-                  {waiting}
+                  {badgeText(waiting)}
                 </span>
               )}
             </button>

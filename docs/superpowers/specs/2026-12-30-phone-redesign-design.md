@@ -48,7 +48,7 @@ unfolding or resizing.
 | Frame | When | Used on |
 |---|---|---|
 | Sidebar | usable width (window less side insets) at least 600 **and** height at least 560 | Duo open, either way up; Android tablets |
-| Rail | narrower, with a right inset of at least 60 | Duo folded |
+| Rail | otherwise, with a right inset of at least 60 and a left inset under 60 | Duo folded |
 | Bottom tabs | everything else | regular iPhones and Android phones |
 
 Measured on the owner's iPhone Duo (iOS 27.2.1), in points:

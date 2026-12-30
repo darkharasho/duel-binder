@@ -4,6 +4,7 @@ import { navGroups, SETTINGS_PAGE, type NavGroup, type NavPage } from '@/compone
 import { useFriendsAvailable } from '@/lib/friends'
 import { useGame } from '@/lib/game'
 import { cn } from '@/lib/utils'
+import { badgeText } from './requests'
 
 /** Where the rail starts, in px. iOS keeps the taps above it for the clock and battery. */
 const RAIL_TOP = 178
@@ -167,7 +168,7 @@ export function Rail({
                         aria-hidden
                         className="absolute top-[2px] right-[2px] rounded-full bg-chip-on px-[5px] font-mono text-[10px] font-semibold leading-[16px] text-chip-on-ink"
                       >
-                        {waiting}
+                        {badgeText(waiting)}
                       </span>
                     )}
                   </button>

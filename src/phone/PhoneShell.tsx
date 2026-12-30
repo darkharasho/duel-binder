@@ -15,7 +15,7 @@ import type { GameId } from '@shared/games'
 import { GroupTabsContext, PhoneFrameContext } from '@/lib/phoneFrame'
 import { PageAreaContext } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
-import { useBackHandler } from './backButton'
+import { closeOpenInPage, useBackHandler } from './backButton'
 import { usePhone } from './context'
 import type { PhoneStore } from './data/store'
 import { refreshAllFingerprints } from './refreshFingerprints'
@@ -293,7 +293,16 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
 
         {/* There while the scanner is open too, but hidden. */}
         {tabbed && (
-          <BottomTabs page={page} onNavigate={onNavigate} last={last} requests={requests} />
+          <BottomTabs
+            page={page}
+            onNavigate={onNavigate}
+            // Out of an open set, binder, deck or friend, else to the top.
+            onReturn={() => {
+              if (!closeOpenInPage()) scroll.set(0)
+            }}
+            last={last}
+            requests={requests}
+          />
         )}
 
         {/* In the strip under the clock, clear of the page. */}

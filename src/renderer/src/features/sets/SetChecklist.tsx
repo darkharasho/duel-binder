@@ -56,7 +56,7 @@ import { UnderlineTabs } from '@/components/UnderlineTabs'
 import { CardPanel, type CardPanelSeed } from '@/features/card/CardPanel'
 import { usePrefetchNeighbours } from '@/features/card/usePrefetchNeighbours'
 import { api, invalidateAfterEdit, queryKeys } from '@/lib/api'
-import { useBackHandler } from '@/lib/backStack'
+import { useOpenInPage } from '@/lib/backStack'
 import { useFavourites } from '@/lib/favourites'
 import { useWishlist } from '@/lib/wishlist'
 import { RarityWishHeart } from '@/components/RarityWishHeart'
@@ -137,7 +137,7 @@ function BackButton({ onBack }: { onBack: () => void }): React.JSX.Element {
 
 /** Esc, the mouse's back button and Android's back leave the set, unless a dialog or panel is open. */
 function useBackShortcuts(onBack: () => void): void {
-  useBackHandler(true, onBack)
+  useOpenInPage(onBack)
   const latest = useRef(onBack)
   useEffect(() => {
     latest.current = onBack

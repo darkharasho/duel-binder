@@ -181,7 +181,7 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   }, [page, def, onNavigate])
 
   const mainRef = useRef<HTMLElement>(null)
-  useKeepPlace(mainRef)
+  useKeepPlace(mainRef, `${game} ${page}`)
   const scroll = useMemo<MainScroll>(
     () => ({
       get: () => mainRef.current?.scrollTop ?? 0,

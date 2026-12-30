@@ -31,6 +31,9 @@ interface ItemProps {
   onOpen: (setName: string, language: Language) => void
 }
 
+/** Unique in a list: a set's name can come in several languages. */
+const keyOf = (s: SetSummary): string => `${s.language}|${s.setName}`
+
 function GridItem({ s, mode, onOpen }: ItemProps): React.JSX.Element {
   const p = progressFor(s, mode)
   const started = p.owned > 0
@@ -39,6 +42,7 @@ function GridItem({ s, mode, onOpen }: ItemProps): React.JSX.Element {
       <button
         type="button"
         data-started={started}
+        data-nav-key={keyOf(s)}
         onClick={() => onOpen(s.setName, s.language)}
         className="group flex w-full flex-col gap-2.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring"
       >
@@ -92,6 +96,7 @@ function ListItem({ s, mode, onOpen }: ItemProps): React.JSX.Element {
       <button
         type="button"
         data-started={started}
+        data-nav-key={keyOf(s)}
         onClick={() => onOpen(s.setName, s.language)}
         className={cn(
           'flex w-full items-center gap-4 px-1 py-2.5 text-left page-sm:gap-3 transition-colors hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:outline-ring',
@@ -161,7 +166,7 @@ export const SetsList = memo(function SetsList({
   const [shown, endRef] = useChunkedList(ordered)
   const Item = view === 'grid' ? GridItem : ListItem
   const items = (list: readonly SetSummary[]): React.JSX.Element[] =>
-    list.map((s) => <Item key={`${s.language}|${s.setName}`} s={s} mode={mode} onOpen={onOpen} />)
+    list.map((s) => <Item key={keyOf(s)} s={s} mode={mode} onOpen={onOpen} />)
   if (!groups) {
     return (
       <ul ref={endRef} id={id} aria-label={label} data-view={view} className={LIST_CLASS[view]}>

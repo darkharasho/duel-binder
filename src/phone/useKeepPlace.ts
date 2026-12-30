@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
 
-/** The page has to have rested this long before its place is noted. */
-const REST_MS = 100
+/** How often the place is noted while the page scrolls or its lists change. */
+const NOTE_MS = 200
 /** How long a place is held after a fold, while the new layout settles. */
 const HOLD_MS = 600
 /** How long to wait for an item the list hasn't mounted again yet. */
@@ -29,10 +29,22 @@ function viewTop(main: HTMLElement): number {
 function placeOf(main: HTMLElement): Place | null {
   if (main.scrollTop <= 0) return null
   const top = viewTop(main)
-  for (const item of main.querySelectorAll('li')) {
+  for (const list of main.querySelectorAll('ul')) {
+    // Above the view, or kept mounted but hidden.
+    if (list.getBoundingClientRect().bottom <= top) continue
+    // By halves, as this runs mid-scroll and a list can be thousands long.
+    const items = list.children
+    let low = 0
+    let high = items.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      const r = items[mid].getBoundingClientRect()
+      if (r.top + r.height / 2 > top) high = mid
+      else low = mid + 1
+    }
+    const item = items[low]
+    if (!item) continue
     const r = item.getBoundingClientRect()
-    // A list kept mounted but hidden has no height.
-    if (r.height === 0 || r.top + r.height / 2 <= top) continue
     const key = item.querySelector<HTMLElement>('[data-nav-key]')?.dataset.navKey
     return { item, key, at: (r.top - top) / r.height, seen: r.top, scrollTop: main.scrollTop }
   }
@@ -48,10 +60,10 @@ function find(main: HTMLElement, { item, key }: Place): Element | null {
 /**
  * Keeps the item at the top of `main` there when its width changes (folding, unfolding, turning),
  * as other columns and row heights would put other cards at the same scroll offset. By the time
- * the page hears of a fold it is already laid out anew, so the place is noted whenever the page
- * comes to rest. A page with no list keeps its offset.
+ * the page hears of a fold it is already laid out anew, so the place is noted as the page moves.
+ * A page with no list keeps its offset. Another `page` starts over, with nothing held.
  */
-export function useKeepPlace(ref: React.RefObject<HTMLElement | null>): void {
+export function useKeepPlace(ref: React.RefObject<HTMLElement | null>, page: string): void {
   useLayoutEffect(() => {
     const main = ref.current
     if (!main) return
@@ -68,30 +80,41 @@ export function useKeepPlace(ref: React.RefObject<HTMLElement | null>): void {
       }
       place = placeOf(main)
     }
-    const rest = (): void => {
-      clearTimeout(timer)
-      timer = setTimeout(note, REST_MS)
+    // The last one comes after the page has stopped.
+    const moved = (): void => {
+      timer ??= setTimeout(() => {
+        timer = undefined
+        note()
+      }, NOTE_MS)
     }
 
     const release = (): void => {
+      if (!frame) return
       cancelAnimationFrame(frame)
       frame = 0
-      if (place) place.seen = place.item.getBoundingClientRect().top
+      if (!place) return
+      const item = find(main, place)
+      if (item) {
+        place.seen = item.getBoundingClientRect().top
+        return
+      }
+      // Never found: the same offset, as if nothing had been held.
+      main.scrollTop = place.scrollTop
+      place = null
     }
     const hold = (held: Place, since: number): void => {
       const age = performance.now() - since
+      frame = requestAnimationFrame(() => hold(held, since))
       const item = find(main, held)
       if (item) {
         held.item = item
         const r = item.getBoundingClientRect()
         const off = r.top - viewTop(main) - held.at * r.height
         if (Math.abs(off) >= 1) main.scrollTop += off
-      } else {
-        // The end of the list, so it grows; the same offset if the item never comes.
-        main.scrollTop = age < WAIT_MS ? main.scrollHeight : held.scrollTop
-      }
-      if (age >= (item ? HOLD_MS : WAIT_MS)) return release()
-      frame = requestAnimationFrame(() => hold(held, since))
+        if (age >= HOLD_MS) release()
+      } else if (held.key === undefined || age >= WAIT_MS) release()
+      // The end of the list, so it grows.
+      else main.scrollTop = main.scrollHeight
     }
 
     const resized = new ResizeObserver(() => {
@@ -102,23 +125,19 @@ export function useKeepPlace(ref: React.RefObject<HTMLElement | null>): void {
     })
     resized.observe(main)
     // A list sorted or filtered anew has other items there.
-    const changed = new MutationObserver(rest)
+    const changed = new MutationObserver(moved)
     changed.observe(main, { childList: true, subtree: true })
-    main.addEventListener('scroll', rest, { passive: true })
+    main.addEventListener('scroll', moved, { passive: true })
     // A finger takes over at once.
-    const letGo = (): void => {
-      if (frame) release()
-    }
-    main.addEventListener('touchstart', letGo, { passive: true })
-    main.addEventListener('wheel', letGo, { passive: true })
+    const taking = ['touchstart', 'touchmove', 'wheel']
+    for (const type of taking) main.addEventListener(type, release, { passive: true })
     return () => {
       clearTimeout(timer)
-      cancelAnimationFrame(frame)
+      release()
       resized.disconnect()
       changed.disconnect()
-      main.removeEventListener('scroll', rest)
-      main.removeEventListener('touchstart', letGo)
-      main.removeEventListener('wheel', letGo)
+      main.removeEventListener('scroll', moved)
+      for (const type of taking) main.removeEventListener(type, release)
     }
-  }, [ref])
+  }, [ref, page])
 }

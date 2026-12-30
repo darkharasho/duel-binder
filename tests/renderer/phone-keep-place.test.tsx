@@ -23,7 +23,7 @@ function scrollTo(top: number): void {
   const main = screen.getByRole('main')
   main.scrollTop = top
   main.dispatchEvent(new Event('scroll'))
-  frames(200)
+  frames(250)
 }
 
 /** The window's new shape: the layout changes first, then the page is told. */
@@ -41,15 +41,27 @@ function topCard(): string {
   return `${first.textContent} at ${first.getBoundingClientRect().top - layout.pinned}`
 }
 
-function List({ items, keyed = true }: { items: number[]; keyed?: boolean }): React.JSX.Element {
+function List({
+  items,
+  keyed = true,
+  view = 'grid',
+  page = 'sets'
+}: {
+  items: number[]
+  keyed?: boolean
+  /** Another view mounts every row anew, as the grid and list of sets do. */
+  view?: string
+  page?: string
+}): React.JSX.Element {
   const main = useRef<HTMLElement>(null)
-  useKeepPlace(main)
+  useKeepPlace(main, page)
   return (
     <main ref={main}>
       {layout.pinned > 0 && <div data-page-header data-pinned />}
+      <ul hidden />
       <ul>
         {items.map((i) => (
-          <li key={i}>{keyed ? <button data-nav-key={i}>{i}</button> : i}</li>
+          <li key={`${view}${i}`}>{keyed ? <button data-nav-key={i}>{i}</button> : i}</li>
         ))}
       </ul>
     </main>
@@ -83,6 +95,9 @@ beforeEach(() => {
     this: HTMLElement
   ) {
     if (this.tagName === 'MAIN') return box(0, VIEW)
+    // Only the list in view has a height; the other is kept mounted but hidden.
+    if (this.tagName === 'UL' && !this.hidden)
+      return box(-document.querySelector('main')!.scrollTop, listHeight())
     if (this.dataset.pinned !== undefined) return box(0, layout.pinned)
     const i = [...document.querySelectorAll('main li')].indexOf(this)
     if (i === -1) return box(0, 0)
@@ -184,6 +199,88 @@ describe('folding in a long list', () => {
     fold({ ...FOLDED, columns: 5 })
     expect(topCard()).toBe('199 at 0')
   })
+
+  it('finds its row again when the fold mounts every row anew', () => {
+    const view = render(<List items={range(300)} />)
+    scrollTo(4000)
+    fold({ width: 382, columns: 1, rowHeight: 70 })
+    act(() => view.rerender(<List items={range(300)} view="list" />))
+    frames()
+    expect(topCard()).toBe('100 at 0')
+    fold(OPEN)
+    act(() => view.rerender(<List items={range(300)} view="grid" />))
+    frames()
+    expect(topCard()).toBe('100 at 0')
+  })
+
+  it('leaves the offset alone when rows mounted anew have no key', () => {
+    const view = render(<List items={range(300)} keyed={false} />)
+    scrollTo(4000)
+    fold({ width: 382, columns: 1, rowHeight: 70 })
+    act(() => view.rerender(<List items={range(300)} keyed={false} view="list" />))
+    // The next frame, not after a wait at the end of the list.
+    frames(20)
+    expect(screen.getByRole('main').scrollTop).toBe(4000)
+    frames()
+    expect(screen.getByRole('main').scrollTop).toBe(4000)
+  })
+
+  it('drops the place when the page changes', () => {
+    const view = render(<List items={range(300)} />)
+    scrollTo(4000)
+    fold(FOLDED)
+    act(() => view.rerender(<List items={range(300).map((i) => i + 1000)} page="wishlist" />))
+    const main = screen.getByRole('main')
+    main.scrollTop = 0
+    frames()
+    expect(main.scrollTop).toBe(0)
+    // Nor does the next fold bring it back.
+    fold(OPEN)
+    frames()
+    expect(main.scrollTop).toBe(0)
+  })
+
+  it('a page changed while waiting for a card is not left at its end', () => {
+    const view = render(<List items={range(300)} />)
+    scrollTo(1000)
+    const others = range(300).map((i) => i + 1000)
+    act(() => view.rerender(<List items={others} />))
+    fold(FOLDED)
+    expect(screen.getByRole('main').scrollTop).toBe(listHeight() - VIEW)
+    act(() => view.rerender(<List items={others} page="pkm" />))
+    expect(screen.getByRole('main').scrollTop).toBe(1000)
+  })
+
+  it('a fold mid-scroll holds a card from that scroll', () => {
+    render(<List items={range(300)} />)
+    scrollTo(1000)
+    const main = screen.getByRole('main')
+    // Never still for as long as the scroll takes.
+    for (let top = 1000; top <= 6000; top += 200) {
+      main.scrollTop = top
+      main.dispatchEvent(new Event('scroll'))
+      frames(50)
+    }
+    fold(FOLDED)
+    // Within a few frames of card 150, and nowhere near card 25.
+    expect(parseInt(topCard())).toBeGreaterThan(125)
+  })
+
+  it.each(['touchstart', 'touchmove', 'wheel'])(
+    'a %s while waiting for a card puts the page back where it was',
+    (type) => {
+      const view = render(<List items={range(300)} />)
+      scrollTo(1000)
+      act(() => view.rerender(<List items={range(300).map((i) => i + 1000)} />))
+      fold(FOLDED)
+      const main = screen.getByRole('main')
+      expect(main.scrollTop).toBe(listHeight() - VIEW)
+      main.dispatchEvent(new Event(type))
+      expect(main.scrollTop).toBe(1000)
+      frames()
+      expect(main.scrollTop).toBe(1000)
+    }
+  )
 
   it('stays at the top of a page', () => {
     render(<List items={range(300)} />)

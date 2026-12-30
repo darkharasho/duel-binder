@@ -11,7 +11,7 @@ import { progressFor, readCountMode } from '@/features/sets/setsView'
 import { api, queryKeys } from '@/lib/api'
 import { pageInGame, useGame } from '@/lib/game'
 import { setLanguageMatcher, useLanguageFilter } from '@/lib/languageFilter'
-import { isMac, isWeb } from '@/lib/platform'
+import { isMac, isPhone, isWeb } from '@/lib/platform'
 
 /** How many recent sets the row offers. */
 const RECENT = 4
@@ -146,9 +146,11 @@ export function StartHere({ onNavigate, onSearch, blurb }: Props): React.JSX.Ele
               aria-label={`Search ${def.name} cards to add`}
               className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
-            <kbd className="shrink-0 font-mono text-xs text-muted-foreground">
-              {isMac() ? '⌘K' : 'Ctrl K'}
-            </kbd>
+            {!isPhone() && (
+              <kbd className="shrink-0 font-mono text-xs text-muted-foreground">
+                {isMac() ? '⌘K' : 'Ctrl K'}
+              </kbd>
+            )}
           </label>
         </form>
 

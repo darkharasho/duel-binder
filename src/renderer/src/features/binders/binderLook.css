@@ -8,7 +8,9 @@
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background:
     radial-gradient(130% 90% at 25% -10%, rgb(255 255 255 / 0.11), transparent 55%),
-    linear-gradient(180deg, transparent 65%, rgb(0 0 0 / 0.28)), var(--grain), var(--binder);
+    linear-gradient(180deg, transparent 65%, rgb(0 0 0 / 0.28)),
+    var(--grain),
+    var(--binder);
   background-blend-mode: normal, normal, soft-light, normal;
 }
 

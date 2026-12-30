@@ -6,7 +6,7 @@ import { handleBack } from '@/lib/backStack'
  * nothing left, the app leaves as Android's back would.
  */
 
-export { closeOpenInPage, handleBack, useBackHandler } from '@/lib/backStack'
+export { closeDialog, closeOpenInPage, handleBack, useBackHandler } from '@/lib/backStack'
 
 /** The Android app's plugin (android/…/BackButtonPlugin.java): its `back` event replaces the system's back. */
 interface BackButtonPlugin {

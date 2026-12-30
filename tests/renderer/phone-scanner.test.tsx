@@ -125,7 +125,12 @@ function renderScanner(store: PhoneStore): ReturnType<typeof renderWithProviders
       <ScanHubProvider>
         <FakePull />
         <FakeReread />
-        <ScannerScreen engineFactory={() => engine} onClose={() => {}} onOpenSettings={() => {}} />
+        <ScannerScreen
+          engineFactory={() => engine}
+          onClose={() => {}}
+          onOpenSettings={() => {}}
+          onOpenSessions={() => {}}
+        />
         <Toaster />
       </ScanHubProvider>
     </PhoneContext.Provider>,
@@ -139,16 +144,16 @@ const settle = (ms = 0): Promise<void> =>
   })
 
 describe('phone scanner', () => {
-  it('opens the Sessions sheet from the top bar and back closes it', async () => {
+  it('opens the past scans from the top bar and back closes it', async () => {
     const store = fakeStore({ invoke: vi.fn(async () => []) })
     installPhoneApi(store)
     renderScanner(store)
-    await userEvent.click(screen.getByRole('button', { name: 'Sessions' }))
-    expect(await screen.findByRole('region', { name: 'Sessions' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Past scans' }))
+    expect(await screen.findByRole('region', { name: 'Past scans' })).toBeInTheDocument()
     act(() => {
       handleBack()
     })
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sessions' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Past scans' })).toBeNull())
   })
 
   it('Add to collection adds each row through the store and triggers one sync', async () => {
@@ -496,6 +501,7 @@ describe('phone scanner', () => {
                 engineFactory={() => engine}
                 onClose={() => {}}
                 onOpenSettings={() => {}}
+                onOpenSessions={() => {}}
               />
             </ScanHubProvider>
           </GameProvider>
@@ -907,6 +913,7 @@ describe('phone scanner on Pokémon', () => {
               engineFactory={() => fakeEngine()}
               onClose={() => {}}
               onOpenSettings={() => {}}
+              onOpenSessions={() => {}}
             />
           </ScanHubProvider>
         </GameProvider>

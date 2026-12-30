@@ -1,3 +1,4 @@
+import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { PKM_ID_MIN, type GameId } from '@shared/games'
@@ -119,14 +120,42 @@ describe('CardArt', () => {
     }
   })
 
+  it('on the phone a photo found while its page was hidden shows with the page', async () => {
+    const saved = window.api
+    resetPrintingPhotos()
+    let answer!: (ids: [number, number][]) => void
+    window.api = createMockApi({ window: { platform: 'phone' } })
+    window.api.images.photoIds = vi.fn(() => new Promise<[number, number][]>((r) => (answer = r)))
+    try {
+      const art = <CardArt imageId={5} printingId={9} size="small" alt="Kuriboh" />
+      const view = render(<Activity mode="visible">{art}</Activity>)
+      await vi.waitFor(() => expect(window.api.images.photoIds).toHaveBeenCalled())
+      view.rerender(<Activity mode="hidden">{art}</Activity>)
+      await act(async () => answer([[9, 4321]]))
+      view.rerender(<Activity mode="visible">{art}</Activity>)
+      expect(await screen.findByTestId('printing-scan')).toHaveAttribute(
+        'src',
+        '/img/printing-small/4321'
+      )
+    } finally {
+      window.api = saved
+      resetPrintingPhotos()
+    }
+  })
+
   it("on the phone a card's full view takes the full photo", async () => {
     const saved = window.api
     resetPrintingPhotos()
     window.api = createMockApi({ window: { platform: 'phone' } })
-    window.api.images.photoIds = vi.fn(async (ids: number[]) => ids.map((i) => [i, 4321] as [number, number]))
+    window.api.images.photoIds = vi.fn(async (ids: number[]) =>
+      ids.map((i) => [i, 4321] as [number, number])
+    )
     try {
       render(<CardArt imageId={5} printingId={9} size="full" alt="Kuriboh" />)
-      expect(await screen.findByTestId('printing-scan')).toHaveAttribute('src', '/img/printing/4321')
+      expect(await screen.findByTestId('printing-scan')).toHaveAttribute(
+        'src',
+        '/img/printing/4321'
+      )
     } finally {
       window.api = saved
       resetPrintingPhotos()

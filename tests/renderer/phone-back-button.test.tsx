@@ -129,15 +129,18 @@ describe('back in the phone app', () => {
     expect(handleBack()).toBe(false)
   })
 
-  it('closes the scanner', async () => {
+  it('closes the scanner to the page before, then goes Home', async () => {
     const user = userEvent.setup()
     const store = fakeStore()
     installPhoneApi(store)
     render(<App store={store} onFatal={() => () => {}} engineFactory={() => fakeEngine()} />)
     await screen.findByRole('navigation', { name: 'Tabs' })
+    await user.click(tab('Friends'))
     await user.click(tab('Scan'))
     await screen.findByRole('button', { name: 'Close scanner' })
 
+    act(() => void handleBack())
+    expect(await screen.findByRole('heading', { name: 'Friends' })).toBeInTheDocument()
     act(() => void handleBack())
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     expect(handleBack()).toBe(false)

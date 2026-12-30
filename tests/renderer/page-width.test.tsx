@@ -97,6 +97,21 @@ describe('usePageWide', () => {
     expect(observers.size).toBe(0)
   })
 
+  it('goes by the width the area is marked with, while the scanner fills it', () => {
+    area = 951
+    const box = document.createElement('div')
+    box.dataset.pageWidth = '667'
+    render(
+      <PageAreaContext.Provider value={box}>
+        <Probe asked={1024} />
+      </PageAreaContext.Provider>
+    )
+    expect(isWide()).toBe(false)
+    delete box.dataset.pageWidth
+    resizeTo(951)
+    expect(isWide()).toBe(true)
+  })
+
   it('asks the window when there is no page area', () => {
     const asked = vi
       .spyOn(window, 'matchMedia')

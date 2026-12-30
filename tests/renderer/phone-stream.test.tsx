@@ -141,6 +141,7 @@ describe('phone stream start screen', () => {
             engineFactory={() => fakeEngine()}
             onClose={() => {}}
             onOpenSettings={() => {}}
+            onOpenSessions={() => {}}
           />
         </ScanHubProvider>
       </PhoneContext.Provider>,
@@ -586,6 +587,7 @@ describe('phone stream review drawer', () => {
             engineFactory={() => fakeEngine()}
             onClose={() => {}}
             onOpenSettings={() => {}}
+            onOpenSessions={() => {}}
           />
         </ScanHubProvider>
       </PhoneContext.Provider>,

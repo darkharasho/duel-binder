@@ -8,7 +8,7 @@ import { sessionsKey } from '@/features/sessions/sessionsKey'
 import { api } from '@/lib/api'
 import { useBackHandler } from './backButton'
 
-/** The scanner's sessions as a near full-height glass sheet over the camera; back closes it. */
+/** The scanner's past scans (its sessions) as a near full-height glass sheet over the camera; back closes it. */
 export function SessionsSheet({
   game,
   onClose
@@ -32,7 +32,7 @@ export function SessionsSheet({
       >
         <button
           type="button"
-          aria-label="Close sessions"
+          aria-label="Close past scans"
           onClick={onClose}
           className="flex h-7 shrink-0 items-center justify-center"
         >
@@ -40,7 +40,7 @@ export function SessionsSheet({
         </button>
         <header className="shrink-0 px-[18px] pb-3">
           <h2 id="phone-sessions-title" className="font-display text-[44px] leading-none">
-            Sessions
+            Past scans
           </h2>
         </header>
         <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-3 pb-6">

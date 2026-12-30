@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { printingImageSrc, printingPhotoSrc } from '@/lib/images'
 import { isPhone } from '@/lib/platform'
 
@@ -86,18 +86,19 @@ export function usePrintingPhotoSrc(
 ): string | null {
   const small = opts?.small === true
   const phone = isPhone()
-  const [, rerender] = useState(0)
-  useEffect(() => {
-    if (!phone || printingId == null) return
-    const l = (): void => rerender((n) => n + 1)
-    listeners.add(l)
-    request(printingId)
-    return () => {
-      listeners.delete(l)
-    }
-  }, [phone, printingId])
+  const asks = phone && printingId != null
+  const subscribe = useCallback(
+    (l: () => void): (() => void) => {
+      if (!asks) return () => {}
+      listeners.add(l)
+      request(printingId)
+      return () => void listeners.delete(l)
+    },
+    [asks, printingId]
+  )
+  // Read again as a hidden page shows, so an answer that came meanwhile isn't missed.
+  const id = useSyncExternalStore(subscribe, () => (asks ? serverIds.get(printingId) : null))
   if (printingId == null) return null
   if (!phone) return printingImageSrc(printingId, { small })
-  const id = serverIds.get(printingId)
   return id == null ? null : printingPhotoSrc(id, { small })
 }

@@ -171,18 +171,19 @@ describe('phone app', () => {
     expect(tab('Dashboard')).toHaveAttribute('aria-current', 'page')
   })
 
-  it('the scanner is full screen and its × goes back to Home', async () => {
+  it('the scanner is full screen and its × goes back to the page before', async () => {
     const user = userEvent.setup()
     const store = fakeStore()
     installPhoneApi(store)
     renderApp(store)
     const nav = await screen.findByRole('navigation', { name: 'Tabs' })
+    await user.click(tab('Friends'))
     await user.click(tab('Scan'))
     expect(nav).toHaveClass('hidden')
 
     await user.click(screen.getByRole('button', { name: 'Close scanner' }))
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
-    expect(tab('Dashboard')).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { name: 'Friends' })).toBeInTheDocument()
+    expect(tab('Friends')).toHaveAttribute('aria-current', 'page')
     expect(nav).not.toHaveClass('hidden')
   })
 

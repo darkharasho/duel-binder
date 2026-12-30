@@ -1,8 +1,16 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArtWash } from '@/components/ArtWash'
 import { ArtWashContext, createWashStore, type WashStore } from '@/components/artWashContext'
-import type { Page } from '@/components/AppShell'
+import type { NavigateFn, Page } from '@/components/AppShell'
 import { MainScrollContext, type MainScroll } from '@/components/mainScroll'
 import { PageSwitch, PagesAddCard, usePages } from '@/components/pageSwitch'
 import { Sidebar } from '@/components/Sidebar'
@@ -15,9 +23,10 @@ import type { GameId } from '@shared/games'
 import { GroupTabsContext, PageToggleContext, PhoneFrameContext } from '@/lib/phoneFrame'
 import { PageAreaContext } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
-import { closeOpenInPage, useBackHandler } from './backButton'
+import { closeDialog, closeOpenInPage, useBackHandler } from './backButton'
 import { usePhone } from './context'
 import type { PhoneStore } from './data/store'
+import { keepRows } from './keepRows'
 import { refreshAllFingerprints } from './refreshFingerprints'
 import { ScannerScreen } from './ScannerScreen'
 import { Settings } from './Settings'
@@ -41,6 +50,14 @@ import { usePhoneFrame } from './usePhoneFrame'
  * the Collection and six across a set.
  */
 const SIDEBAR_CARD_SCALE = 0.71
+
+/** The page Scan was opened from, kept hidden behind it. */
+interface Behind {
+  page: Page
+  game: GameId
+  /** The page area's width then: the scanner, which needs no room for the frame, is wider. */
+  width: number
+}
 
 /** Sends any training photos (and deletes) waiting from earlier; never throws. */
 function drainTraining(store: PhoneStore, userId: number): void {
@@ -116,15 +133,19 @@ export function PhoneShell({
 
 function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.Element {
   const pages = usePages('dashboard')
-  const { page, onNavigate } = pages
+  const { page, showPage, onNavigate: navigate } = pages
+  const scan = page === 'scan'
+  const [behind, setBehind] = useState<Behind | null>(null)
+  // The page in view, or the one hidden behind the scanner.
+  const shown = scan ? (behind?.page ?? 'dashboard') : page
   const frame = usePhoneFrame()
   const sidebar = frame === 'sidebar'
   const tabbed = frame === 'tabs'
   const rail = frame === 'rail'
   // Noted in every frame, so a phone unfolded and folded again still has it.
   const [last, setLast] = useState<Partial<Record<TabGroup, Page>>>({})
-  const group = groupOf(page)
-  if (group && last[group] !== page) setLast({ ...last, [group]: page })
+  const group = groupOf(shown)
+  if (group && last[group] !== shown) setLast({ ...last, [group]: shown })
   const { user } = usePhone()
   const requests = useFriendsOverview().data?.incoming.length ?? 0
   const { game, def, setGame } = useGame()
@@ -132,11 +153,10 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   useHomeIdleSwitch(page)
   // A switch to a game without this page (Scan) goes Home.
   useEffect(() => {
-    if (!pageInGame(page, def)) onNavigate('dashboard')
-  }, [page, def, onNavigate])
+    if (!pageInGame(page, def)) navigate('dashboard')
+  }, [page, def, navigate])
 
   const mainRef = useRef<HTMLElement>(null)
-  useKeepPlace(mainRef, `${game} ${page}`)
   const scroll = useMemo<MainScroll>(
     () => ({
       get: () => mainRef.current?.scrollTop ?? 0,
@@ -150,12 +170,41 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   const [area, setArea] = useState<HTMLElement | null>(null)
   // Held outside the shell's state: a page's wash pick re-renders only the wash, not the page.
   const [washStore] = useState(createWashStore)
-  // Each page opens at its top.
+  // Each page opens at its top. Before the next line, which puts a page back where it was.
   useLayoutEffect(() => {
     scroll.set(0)
   }, [page, scroll])
+  const leavePlace = useKeepPlace(mainRef, `${game} ${shown}`, scan)
 
-  const scan = page === 'scan'
+  const qc = useQueryClient()
+  const releaseRows = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (!scan) return
+    return () => {
+      releaseRows.current?.()
+      releaseRows.current = null
+    }
+  }, [scan])
+  const onNavigate = useCallback<NavigateFn>(
+    (next, opts) => {
+      if (next !== 'scan') return navigate(next, opts)
+      if (page === 'scan') return
+      // An open card first, while its page can still close it.
+      closeDialog()
+      leavePlace()
+      releaseRows.current?.()
+      releaseRows.current = keepRows(qc)
+      setBehind({ page, game, width: area?.getBoundingClientRect().width ?? 0 })
+      showPage('scan')
+    },
+    [navigate, showPage, leavePlace, qc, page, game, area]
+  )
+  /** Back to the page Scan was opened from, as it was; opened anew if the game changed meanwhile. */
+  const closeScan = (): void => {
+    if (behind?.game === game) return showPage(behind.page)
+    navigate(pageInGame(shown, def) ? shown : 'dashboard')
+  }
+
   // The scanner is full screen in every frame.
   const beside = !tabbed && !scan
   // On the root, as the toasts are outside the shell.
@@ -167,20 +216,21 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   }, [beside])
   const groupTabs = useMemo(
     () =>
-      tabbed && group ? <GroupTabs group={group} page={page} onNavigate={onNavigate} /> : null,
-    [tabbed, group, page, onNavigate]
+      tabbed && group ? <GroupTabs group={group} page={shown} onNavigate={onNavigate} /> : null,
+    [tabbed, group, shown, onNavigate]
   )
   const pageToggle = useMemo(
-    () => (rail ? <PageToggle page={page} onNavigate={onNavigate} def={def} /> : null),
-    [rail, page, onNavigate, def]
+    () => (rail ? <PageToggle page={shown} onNavigate={onNavigate} def={def} /> : null),
+    [rail, shown, onNavigate, def]
   )
   // The lit tab or icon: out of an open set, binder, deck or friend, else to the top. Nothing opens
   // anew, so what's typed stays.
   const onReturn = (): void => {
     if (!closeOpenInPage()) scroll.set(0)
   }
-  // Android's back from any other page (the scanner included) goes Home; from Home it leaves.
-  useBackHandler(page !== 'dashboard', () => onNavigate('dashboard'))
+  // Android's back from any other page goes Home, and from Scan to the page behind; from Home it
+  // leaves.
+  useBackHandler(page !== 'dashboard', scan ? closeScan : () => onNavigate('dashboard'))
 
   // Training photos for a tester game. Held here, outside the page switch's per-game remount, so
   // the switch to that game doesn't drop it.
@@ -228,7 +278,11 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
             />
           </div>
         )}
-        <div ref={setArea} className="@container/page flex min-h-0 flex-1 flex-col">
+        <div
+          ref={setArea}
+          data-page-width={scan ? behind?.width : undefined}
+          className="@container/page flex min-h-0 flex-1 flex-col"
+        >
           <main
             ref={mainRef}
             data-main-scroll
@@ -253,7 +307,8 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
                   <GroupTabsContext.Provider value={groupTabs}>
                     <PageToggleContext.Provider value={pageToggle}>
                       <PageSwitch
-                        pages={pages}
+                        pages={{ ...pages, onNavigate }}
+                        behind={shown}
                         // Only what the frame's own navigation leaves out.
                         account={
                           tabbed && (
@@ -268,8 +323,9 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
                         scan={
                           <ScannerScreen
                             engineFactory={engineFactory}
-                            onClose={() => onNavigate('dashboard')}
+                            onClose={closeScan}
                             onOpenSettings={() => onNavigate('settings')}
+                            onOpenSessions={() => onNavigate('sessions')}
                           />
                         }
                         settings={<Settings onContribute={(g) => void openContribute(g)} />}

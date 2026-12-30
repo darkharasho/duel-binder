@@ -49,6 +49,9 @@ function topCard(): string {
   return `${first.textContent} at ${first.getBoundingClientRect().top - layout.pinned}`
 }
 
+/** What the shell calls as the scanner opens. */
+let leave = (): void => {}
+
 function List({
   items,
   keyed = true,
@@ -56,7 +59,8 @@ function List({
   page = 'sets',
   hides = () => false,
   row = false,
-  column = false
+  column = false,
+  away = false
 }: {
   items: number[]
   keyed?: boolean
@@ -69,10 +73,13 @@ function List({
   row?: boolean
   /** A list first that stays in view in a wide page, and sits at the top of a narrow one. */
   column?: boolean
+  /** The scanner is open over the page. */
+  away?: boolean
 }): React.JSX.Element {
   const main = useRef<HTMLElement>(null)
   useLayoutEffect(() => void (laidOut = null))
-  useKeepPlace(main, page)
+  const leaves = useKeepPlace(main, page, away)
+  useLayoutEffect(() => void (leave = leaves))
   return (
     <main ref={main}>
       {layout.pinned > 0 && <div data-page-header data-pinned />}
@@ -91,7 +98,7 @@ function List({
           ))}
         </ul>
       )}
-      <ul data-long>
+      <ul data-long hidden={away}>
         {items.map((i) => (
           <li key={`${view}${i}`} hidden={hides(i)}>
             {keyed ? <button data-nav-key={i}>{i}</button> : i}
@@ -262,6 +269,45 @@ describe('folding in a long list', () => {
     expect(screen.getByRole('main').scrollTop).toBe(4000)
     frames()
     expect(screen.getByRole('main').scrollTop).toBe(4000)
+  })
+
+  describe('behind the scanner', () => {
+    const items = range(300)
+    /** Opens the scanner over the list, which leaves nothing to scroll, and closes it again. */
+    function scan(meanwhile: () => void = () => {}, after: Parameters<typeof List>[0] = { items }) {
+      const view = render(<List items={items} />)
+      scrollTo(4080)
+      const top = topCard()
+      act(() => leave())
+      act(() => view.rerender(<List items={items} away />))
+      screen.getByRole('main').scrollTop = 0
+      meanwhile()
+      act(() => view.rerender(<List {...after} />))
+      return top
+    }
+
+    it('comes back to the same offset', () => {
+      const top = scan()
+      expect(screen.getByRole('main').scrollTop).toBe(4080)
+      expect(topCard()).toBe(top)
+    })
+
+    it('comes back to the same card when folded there', () => {
+      scan(() => fold(FOLDED))
+      frames()
+      // Card 100's row of three starts at 99, as far off the top as before in proportion.
+      expect(topCard()).toBe('99 at -104')
+      // Unfolded again, it's still that card.
+      fold(OPEN)
+      frames()
+      expect(topCard()).toBe('100 at -80')
+    })
+
+    it('starts another page at its top', () => {
+      scan(() => fold(FOLDED), { items, page: 'pkm' })
+      frames()
+      expect(screen.getByRole('main').scrollTop).toBe(0)
+    })
   })
 
   it('drops the place when the page changes', () => {

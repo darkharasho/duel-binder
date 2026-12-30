@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 
 /** How often the place is noted while the page scrolls or its lists change. */
 const NOTE_MS = 200
@@ -17,6 +17,14 @@ interface Place {
   /** Its top as last seen, in px. Anywhere else, and the page has moved. */
   seen: number
   scrollTop: number
+}
+
+/** A page as it was when the scanner opened over it. */
+interface Left {
+  page: string
+  place: Place | null
+  scrollTop: number
+  width: number
 }
 
 /** The top of what can be seen: below the pinned header row, where there is one. */
@@ -73,11 +81,20 @@ function find(main: HTMLElement, { item, key }: Place): Element | null {
  * as other columns and row heights would put other cards at the same scroll offset. By the time
  * the page hears of a fold it is already laid out anew, so the place is noted as the page moves.
  * A page with no list keeps its offset. Another `page` starts over, with nothing held.
+ *
+ * While `away` the page is hidden behind the scanner. Call the returned function just before, while
+ * it's still laid out: it goes back to that offset after, or to that item if the phone was folded.
  */
-export function useKeepPlace(ref: React.RefObject<HTMLElement | null>, page: string): void {
+export function useKeepPlace(
+  ref: React.RefObject<HTMLElement | null>,
+  page: string,
+  away = false
+): () => void {
+  const left = useRef<Left | null>(null)
+  const look = useRef<(() => Left) | null>(null)
   useLayoutEffect(() => {
     const main = ref.current
-    if (!main) return
+    if (!main || away) return
     let width = main.clientWidth
     let place: Place | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -131,6 +148,20 @@ export function useKeepPlace(ref: React.RefObject<HTMLElement | null>, page: str
       else main.scrollTop = main.scrollHeight
     }
 
+    const was = left.current
+    left.current = null
+    if (was?.page === page) {
+      place = was.place
+      main.scrollTop = was.scrollTop
+      // Laid out anew, or its list isn't all there yet.
+      if (place && (width !== was.width || Math.abs(main.scrollTop - was.scrollTop) > 1))
+        hold(place, performance.now())
+    }
+    look.current = () => {
+      note()
+      return { page, place, scrollTop: main.scrollTop, width }
+    }
+
     const resized = new ResizeObserver(() => {
       if (main.clientWidth === width) return
       width = main.clientWidth
@@ -146,6 +177,7 @@ export function useKeepPlace(ref: React.RefObject<HTMLElement | null>, page: str
     const taking = ['touchstart', 'touchmove', 'wheel']
     for (const type of taking) main.addEventListener(type, release, { passive: true })
     return () => {
+      look.current = null
       clearTimeout(timer)
       release()
       resized.disconnect()
@@ -153,5 +185,8 @@ export function useKeepPlace(ref: React.RefObject<HTMLElement | null>, page: str
       main.removeEventListener('scroll', moved)
       for (const type of taking) main.removeEventListener(type, release)
     }
-  }, [ref, page])
+  }, [ref, page, away])
+  return useCallback(() => {
+    left.current = look.current?.() ?? null
+  }, [])
 }

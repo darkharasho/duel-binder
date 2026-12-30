@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useCallback, useState } from 'react'
+import { Activity, Fragment, Suspense, lazy, useCallback, useState } from 'react'
 import type { Language } from '@shared/languages'
 import type { CardSearchResult } from '@shared/types'
 import type { NavigateFn, Page } from '@/components/AppShell'
@@ -37,6 +37,8 @@ export interface Pages {
   openSet: { setName: string; language: Language } | undefined
   friendsKey: number
   onNavigate: NavigateFn
+  /** Shows a page as it was left, with the card or set it was opened on. */
+  showPage: (page: Page) => void
   openAdd: (initial?: AddInitial | null) => void
   addOpen: boolean
   setAddOpen: (open: boolean) => void
@@ -78,6 +80,7 @@ export function usePages(initial: Page = 'dashboard'): Pages {
     openSet,
     friendsKey,
     onNavigate,
+    showPage: setPage,
     openAdd,
     addOpen,
     setAddOpen,
@@ -89,15 +92,20 @@ export function usePages(initial: Page = 'dashboard'): Pages {
  * The page for `pages.page`. Scan and Settings differ between the shells, so each passes its
  * own; the rest are the same pages with the same props. A game switch starts the page afresh, so
  * no filter, open card or set carries over from the other game.
+ *
+ * `behind` is the page to keep, hidden, while Scan is open: what's typed, filtered and opened in it
+ * stays, and nothing in it runs.
  */
 export function PageSwitch({
   pages,
+  behind,
   account,
   onOpenSessions,
   scan,
   settings
 }: {
   pages: Pages
+  behind?: Page
   /** The Dashboard's account button and its way to Sessions, on the phone. */
   account?: React.ReactNode
   onOpenSessions?: () => void
@@ -108,60 +116,65 @@ export function PageSwitch({
   const { game, def } = useGame()
   // A page the shown game lacks (Scan on One Piece) falls back to the dashboard in this same render;
   // the shell's effect then moves `page` itself.
-  const page = pageInGame(pages.page, def) ? pages.page : 'dashboard'
+  const inGame = (p: Page): Page => (pageInGame(p, def) ? p : 'dashboard')
+  const page = inGame(pages.page)
+  const scanning = page === 'scan'
+  const shown = scanning ? behind && inGame(behind) : page
   return (
     <Fragment key={game}>
-      {page === 'dashboard' && (
-        <DashboardPage
-          onNavigate={onNavigate}
-          onAddCard={() => openAdd()}
-          onSearch={(query) => openAdd({ query })}
-          account={account}
-          onOpenSessions={onOpenSessions}
-        />
-      )}
-      {page === 'collection' && (
-        <CollectionPage
-          key={entryId ?? 'all'}
-          initialEntryId={entryId}
-          onAddCard={() => openAdd()}
-          onSearch={(query) => openAdd({ query })}
-          onNavigate={onNavigate}
-        />
-      )}
-      {page === 'wishlist' && <WishlistPage onNavigate={onNavigate} />}
-      {page === 'graded' && <GradedPage onNavigate={onNavigate} />}
-      {page === 'binders' && <BindersPage />}
-      {page === 'decks' && <DecksPage onNavigate={onNavigate} />}
-      {page === 'pokedex' && <PokedexPage />}
-      {page === 'browse' && (
-        <BrowsePage onAddCard={(card, printingId) => openAdd({ card, printingId })} />
-      )}
-      {page === 'sets' && (
-        <SetsPage
-          key={openSet ? `${openSet.language}:${openSet.setName}` : 'list'}
-          initialSet={openSet}
-          onAddCard={() => openAdd()}
-          onAddMissing={(card, printingId) => openAdd({ card, printingId })}
-        />
-      )}
-      {page === 'scan' && scan}
-      {page === 'sessions' && <SessionsPage onNavigate={onNavigate} />}
-      {page === 'friends' && <FriendsPage key={friendsKey} />}
-      {page === 'settings' && settings}
-      {page === 'admin' && (
-        <Suspense fallback={null}>
-          <AdminPage
-            tab={adminTab}
-            onTab={(t) => onNavigate('admin', { adminTab: t })}
-            onLeave={() => {
-              onNavigate('dashboard')
-              // A sync reads the account again, which takes the Admin group away.
-              void api.account.syncNow().catch(() => {})
-            }}
+      <Activity mode={scanning ? 'hidden' : 'visible'}>
+        {shown === 'dashboard' && (
+          <DashboardPage
+            onNavigate={onNavigate}
+            onAddCard={() => openAdd()}
+            onSearch={(query) => openAdd({ query })}
+            account={account}
+            onOpenSessions={onOpenSessions}
           />
-        </Suspense>
-      )}
+        )}
+        {shown === 'collection' && (
+          <CollectionPage
+            key={entryId ?? 'all'}
+            initialEntryId={entryId}
+            onAddCard={() => openAdd()}
+            onSearch={(query) => openAdd({ query })}
+            onNavigate={onNavigate}
+          />
+        )}
+        {shown === 'wishlist' && <WishlistPage onNavigate={onNavigate} />}
+        {shown === 'graded' && <GradedPage onNavigate={onNavigate} />}
+        {shown === 'binders' && <BindersPage />}
+        {shown === 'decks' && <DecksPage onNavigate={onNavigate} />}
+        {shown === 'pokedex' && <PokedexPage />}
+        {shown === 'browse' && (
+          <BrowsePage onAddCard={(card, printingId) => openAdd({ card, printingId })} />
+        )}
+        {shown === 'sets' && (
+          <SetsPage
+            key={openSet ? `${openSet.language}:${openSet.setName}` : 'list'}
+            initialSet={openSet}
+            onAddCard={() => openAdd()}
+            onAddMissing={(card, printingId) => openAdd({ card, printingId })}
+          />
+        )}
+        {shown === 'sessions' && <SessionsPage onNavigate={onNavigate} />}
+        {shown === 'friends' && <FriendsPage key={friendsKey} />}
+        {shown === 'settings' && settings}
+        {shown === 'admin' && (
+          <Suspense fallback={null}>
+            <AdminPage
+              tab={adminTab}
+              onTab={(t) => onNavigate('admin', { adminTab: t })}
+              onLeave={() => {
+                onNavigate('dashboard')
+                // A sync reads the account again, which takes the Admin group away.
+                void api.account.syncNow().catch(() => {})
+              }}
+            />
+          </Suspense>
+        )}
+      </Activity>
+      {scanning && scan}
     </Fragment>
   )
 }

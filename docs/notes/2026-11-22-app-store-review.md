@@ -64,37 +64,53 @@ report. Apple wants:
 If a step goes wrong, carry on. Apple wants to see the features, not a polished take. Step 7 unticks
 "Also block" so Report and Block appear as two separate features.
 
-## Draft review notes (paste into App Review Information → Notes)
+## Draft review notes (updated 2026-12-30 for 0.134.1; paste into App Review Information → Notes)
 
 > **Purpose and audience.** Duel Binder is a collection tracker for trading card players and
-> collectors aged 13 and up: Yu-Gi-Oh!, Pokémon, Magic: The Gathering and One Piece. Users scan or
-> add the cards they own, see set completion and estimated market value, build decks, and share
-> binders with friends. It has no trading, marketplace or chat.
+> collectors aged 13 and up. It covers Yu-Gi-Oh!, Rush Duel, Pokémon, Magic: The Gathering and One
+> Piece. Users scan or add the cards they own, see set completion and estimated market value, build
+> decks, and share binders with friends. It has no trading, marketplace or chat.
 >
-> **Login.** Reviewer account: email `<R's email>`, password `<R's password>` (Sign in with
-> email). The account is already friends with `dbtest_friend`, so Report and Block can be tried from
-> More → Friends.
+> **Login.** Email `review@duelbinder.com`, password `<reviewer password>` (choose the email option
+> on the sign-in screen). The account is already friends with `dbtest_buddy`, a test account, so
+> Report and Block can be tried from More → Friends.
 >
-> **User content.** Usernames, profile pictures, binder names and card photos are shared only with
-> accepted friends. Users can Report (reason plus note, sent to support@duelbinder.com and acted on
-> within 24 hours) and Block from Friends. The Terms ban objectionable content.
+> **Video.** The attached recording was made on an iPhone from app launch. It shows account sign-up,
+> sign-out and sign-in, reporting and blocking a user, and account deletion. Waiting time is cut and
+> private details are covered.
 >
-> **Account deletion.** Settings → Delete account removes the account, its synced collection, friends and
-> sign-ins on every device.
+> **User content.** Usernames, profile pictures, binders and card photos are shared only with
+> accepted friends. The sign-in screen links the Terms and Privacy policy. Users can Report (reason plus optional note, sent to us and reviewed within 24
+> hours) and Block from Friends. The Terms have no tolerance for objectionable content or abusive
+> users.
 >
-> **Paid content.** The iOS app has no purchases. An optional supporter subscription is sold only
-> on duelbinder.com. The app shows its status and has a Manage link but no buy buttons.
+> **Account deletion.** More → Settings → Delete account removes the account, its synced collection,
+> friends and sign-ins on every device.
+>
+> **Paid content.** The app sells nothing and unlocks nothing. An optional supporter subscription is
+> sold only on our website and gives no extra features. The iOS app shows no price or buy button for
+> it; someone who already subscribed sees their status and a Manage button. Card pages have links to
+> buy the physical card on TCGplayer and eBay. These are affiliate links and are labelled as such.
 >
 > **External services.**
-> - Hosting and sync: Cloudflare.
-> - Sign-in: Sign in with Apple and Discord.
-> - Card data and images: YGOPRODeck, Yugipedia, TCGdex and Scryfall.
-> - Prices: TCGplayer (TCGCSV) and eBay listings.
-> - Supporter payments on the web: Stripe.
+> - Hosting, sync and sign-in emails: Cloudflare.
+> - Sign-in: Sign in with Apple, Discord, or email and password.
+> - Card data and images: YGOPRODeck, Yugipedia, TCGdex, Pokémon TCG API, Bulbagarden Archives,
+>   PokiPair, Scryfall, Bandai's One Piece Card Game site and TCGplayer.
+> - Prices: TCGplayer (through TCGCSV) and eBay listings.
+> - Supporter payments, on the web only: Stripe.
+> - Card scanning runs on the device. The camera picture isn't uploaded unless the user chooses to
+>   contribute a photo.
 >
 > **Regional differences.** None. The app and its features are the same in every region.
 >
-> **Card art.** See the next section before sending this part.
+> **Card art and trademarks.** Duel Binder is an unofficial fan-made tool and isn't affiliated with
+> or endorsed by any card publisher. Magic: The Gathering material is used under the Wizards of the
+> Coast Fan Content Policy, and the app shows the required notice. We don't hold a licence from
+> Konami, The Pokémon Company or Bandai. Their card images are shown only to identify cards in a
+> user's collection. The disclaimers are in the app's
+> Settings and in our Terms (https://duelbinder.com/terms). If you need images for those games removed, tell us and we'll
+> submit a build without them.
 
 ### Card art rights: decide the wording
 

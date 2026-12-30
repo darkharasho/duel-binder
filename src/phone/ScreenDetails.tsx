@@ -1,18 +1,6 @@
 import { useState } from 'react'
-
-/** The safe-area insets as the page sees them, read off a probe padded by env(). */
-function insets(): string {
-  const probe = document.createElement('div')
-  probe.style.cssText =
-    'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
-  document.body.appendChild(probe)
-  const s = getComputedStyle(probe)
-  const text = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft]
-    .map((v) => parseFloat(v))
-    .join(' ')
-  probe.remove()
-  return text
-}
+import { pickFrame } from '@/lib/phoneFrame'
+import { readInsets } from './usePhoneFrame'
 
 function measure(): [string, string][] {
   const nav = navigator as Navigator & { standalone?: boolean }
@@ -22,6 +10,8 @@ function measure(): [string, string][] {
   const meta = document.querySelector<HTMLMetaElement>(
     'meta[name="apple-mobile-web-app-status-bar-style"]'
   )
+  const insets = readInsets()
+  const { top, right, bottom, left } = insets
   return [
     ['Screen', `${screen.width}×${screen.height} @${devicePixelRatio}x`],
     ['Window', `${innerWidth}×${innerHeight} (outer ${outerWidth}×${outerHeight})`],
@@ -29,7 +19,8 @@ function measure(): [string, string][] {
     ['Root', `${document.documentElement.clientWidth}×${document.documentElement.clientHeight}`],
     ['Shell', shell ? `top ${shell.top} bottom ${shell.bottom}` : '–'],
     ['Tabs', tabs ? `top ${Math.round(tabs.top)} bottom ${Math.round(tabs.bottom)}` : '–'],
-    ['Insets', `${insets()} (t r b l)`],
+    ['Insets', `${top} ${right} ${bottom} ${left} (t r b l)`],
+    ['Frame', pickFrame(innerWidth, innerHeight, insets)],
     [
       'Mode',
       `${matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser'} · navigator.standalone ${String(nav.standalone)}`

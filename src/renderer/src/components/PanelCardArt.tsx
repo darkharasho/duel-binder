@@ -6,6 +6,7 @@ import { cssAspect } from '@shared/games'
 import { Button } from '@/components/ui/button'
 import { SheetPortal } from '@/components/ui/sheet'
 import { useCardAspect } from '@/lib/game'
+import { useCompactLayout } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import type { ReverseLook } from '@shared/reverseHolo'
@@ -85,6 +86,7 @@ function FlipButton({
 /**
  * A side panel's card: floated large over the blurred page to the panel's left, or at the top of
  * the panel when the window is too narrow for that, small on desktop and as wide as a phone allows.
+ * The phone's sidebar frame has the small one, at any width.
  */
 export function PanelCardArt({
   imageId,
@@ -102,6 +104,7 @@ export function PanelCardArt({
   // screen readers only, outside both layouts so they exist at every width; the layouts
   // show arrows on desktop alone.
   const phone = isPhone()
+  const compact = useCompactLayout()
   const arrows = phone ? undefined : nav
   // The large card's width is capped by the window's height at the card's own aspect.
   const aspectVar = {
@@ -127,8 +130,8 @@ export function PanelCardArt({
         )}
       >
         {arrows && <NavArrow dir="prev" step={arrows.prev} />}
-        {/* The phone's card floats over a soft, blurred glow of its own art. */}
-        {phone && (
+        {/* A phone's full-screen card floats over a soft, blurred glow of its own art. */}
+        {compact && (
           <div
             aria-hidden="true"
             data-testid="card-glow"
@@ -143,10 +146,10 @@ export function PanelCardArt({
             />
           </div>
         )}
-        {/* The phone's card fills the sheet, leaving room for the gap and the drawer's title. */}
+        {/* That card fills the sheet, leaving room for the gap and the drawer's title. */}
         <TiltCard
           touch={phone}
-          className={phone ? 'w-[min(100%,calc((100dvh-13rem)*var(--card-aspect)))]' : 'w-48'}
+          className={compact ? 'w-[min(100%,calc((100dvh-13rem)*var(--card-aspect)))]' : 'w-48'}
         >
           {slab ?? (
             <CardArt
@@ -163,8 +166,9 @@ export function PanelCardArt({
         </TiltCard>
         {arrows && <NavArrow dir="next" step={arrows.next} />}
       </div>
-      {/* Portalled out of the sliding panel so it isn't moved by the panel's transform. The phone's
-          sheet fills the screen, so it never shows there and isn't built. */}
+      {/* Portalled out of the sliding panel so it isn't moved by the panel's transform. It never
+          shows on the phone, whose sheet fills the screen or leaves the page in view, so it isn't
+          built there. */}
       {!phone && (
         <SheetPortal>
           <div

@@ -3,6 +3,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import { FilterChip } from '@/components/FilterChip'
 import { Button } from '@/components/ui/button'
 import type { ActiveChip } from '@/lib/filters'
+import { useCompactLayout } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { usePinned } from './pageHeaderContext'
@@ -10,8 +11,8 @@ import { usePinned } from './pageHeaderContext'
 /**
  * The bar every list page shares. Row 1: search, Filters, sort, then the page's own toggle. Row 2,
  * only with something active: the removable chips, Clear all and the result count. On desktop
- * it never wraps, so the pinned header row stays two rows: a long run of chips scrolls sideways. On a
- * phone the search takes its own line above the buttons. Its controls
+ * it never wraps, so the pinned header row stays two rows: a long run of chips scrolls sideways. In
+ * the phone's compact layout the search takes its own line above the buttons. Its controls
  * size to the bar rather than the window, since an open side panel narrows the bar too.
  */
 export function FilterBar({
@@ -44,13 +45,21 @@ export function FilterBar({
 }): React.JSX.Element {
   const pinned = usePinned()
   const active = chips.length
-  // On a phone the search takes its own full-width line; the buttons share the line below.
-  const phone = isPhone()
+  // Compact, the search takes its own full-width line; the buttons share the line below.
+  const compact = useCompactLayout()
   return (
     <div data-pin className="@container space-y-2">
-      <div className={cn('flex items-center gap-2', phone && 'flex-wrap')}>
+      <div className={cn('flex items-center gap-2', compact && 'flex-wrap')}>
         {pinned && lead}
-        <div className={cn('min-w-28 flex-1', phone && 'min-w-40 basis-full')}>{search}</div>
+        <div
+          className={cn(
+            'min-w-28 flex-1',
+            isPhone() && 'min-w-20',
+            compact && 'min-w-40 basis-full'
+          )}
+        >
+          {search}
+        </div>
         {onToggleFilters && (
           <Button
             variant={active > 0 ? 'default' : 'outline'}
@@ -69,7 +78,13 @@ export function FilterBar({
         )}
         {sort}
         {sizable && <CardSizePicker />}
-        {toggle}
+        {/* An open iPhone Duo's bar can't hold the toggle beside `lead`, so it waits at the top of
+            the page. */}
+        {pinned && lead && isPhone() ? (
+          <div className="shrink-0 @max-[43rem]:hidden">{toggle}</div>
+        ) : (
+          toggle
+        )}
       </div>
       {active > 0 && (
         <div className="flex items-center gap-3">

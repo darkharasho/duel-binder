@@ -14,7 +14,7 @@ import { api, queryKeys } from '@/lib/api'
 import { useBackHandler } from '@/lib/backStack'
 import { errorMessage } from '@/lib/errorMessage'
 import { formatUsd } from '@/lib/format'
-import { isPhone } from '@/lib/platform'
+import { useCompactLayout } from '@/lib/phoneFrame'
 import { usePageWide } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
 import { DeckAdder, type AdderTab } from './DeckAdder'
@@ -252,8 +252,8 @@ export function DeckPage({
     setAdded((a) => ({ ...a, [card.id]: card }))
     editCards((c) => addEntry(c, card.id, section))
   }
-  const phone = isPhone()
-  const wide = usePageWide(WIDE) && !phone
+  const compact = useCompactLayout()
+  const wide = usePageWide(WIDE) && !compact
 
   const [view, setView] = useState<DeckView>(readView)
   const pickView = (v: DeckView): void => {
@@ -381,7 +381,7 @@ export function DeckPage({
     <div
       className={cn(
         'flex flex-col gap-3 p-8 page-sm:p-4',
-        phone ? 'pb-6' : 'page-lg:h-full page-lg:min-h-0 page-lg:pb-5'
+        compact ? 'pb-6' : 'page-lg:h-full page-lg:min-h-0 page-lg:pb-5'
       )}
     >
       {q.isError || q.isPending || !fields || !format ? (
@@ -459,7 +459,7 @@ export function DeckPage({
             onMissing={openMissing}
           />
           <div className="flex min-h-0 flex-1 gap-4">
-            {editable && !phone && (
+            {editable && !compact && (
               <aside
                 aria-label="Add cards"
                 className={cn(pane, 'flex w-80 shrink-0 flex-col p-3 not-page-lg:hidden')}
@@ -471,7 +471,7 @@ export function DeckPage({
               <div
                 className={cn(
                   'flex-1 space-y-4 p-3',
-                  !phone && 'page-lg:min-h-0 page-lg:overflow-y-auto'
+                  !compact && 'page-lg:min-h-0 page-lg:overflow-y-auto'
                 )}
               >
                 <div ref={problemsRef}>
@@ -491,7 +491,7 @@ export function DeckPage({
                     cover={fields.cover}
                     highlight={highlight}
                     flagged={flagged}
-                    phone={phone}
+                    compact={compact}
                     actions={actions}
                     onDropCard={editable ? addCard : undefined}
                   />
@@ -567,7 +567,7 @@ export function DeckPage({
             <div
               className={cn(
                 'pointer-events-none sticky bottom-4 z-30 flex justify-end',
-                !phone && 'page-lg:hidden'
+                !compact && 'page-lg:hidden'
               )}
             >
               <Button

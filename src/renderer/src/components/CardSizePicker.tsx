@@ -1,12 +1,14 @@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CARD_SIZES, useCardSize, type CardSize } from '@/lib/cardSize'
+import { isPhone } from '@/lib/platform'
 
 /**
- * Small, medium or large card tiles. Not on a phone's width, where the columns are fixed, or in
- * a bar an open side panel has left too narrow to hold it.
+ * Small, medium or large card tiles. Not in the phone app, whose shell sizes them, on a narrow
+ * page, where the columns are fixed, or in a bar an open side panel has left too narrow to hold it.
  */
-export function CardSizePicker(): React.JSX.Element {
+export function CardSizePicker(): React.JSX.Element | null {
   const [size, setSize] = useCardSize()
+  if (isPhone()) return null
   return (
     <ToggleGroup
       type="single"

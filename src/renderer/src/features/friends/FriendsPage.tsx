@@ -11,7 +11,9 @@ import { useAccountUser } from '@/lib/accountUser'
 import { api, queryKeys } from '@/lib/api'
 import { formatRelative } from '@/lib/format'
 import { friendsErrorMessage, useFriendsAvailable, useFriendsOverview } from '@/lib/friends'
+import { useCompactLayout } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
+import { usePageWide } from '@/lib/usePageWide'
 import { FRIENDS_SIGNED_OUT } from '@shared/friends'
 import type { Friend, FriendUser } from '@shared/types'
 import { AddFriendForm } from './AddFriendForm'
@@ -56,6 +58,10 @@ export function FriendsPage(): React.JSX.Element {
   const qc = useQueryClient()
   const available = useFriendsAvailable()
   const overview = useFriendsOverview()
+  const compact = useCompactLayout()
+  // A friend's stats go under the name where a row can't hold both, as on an open Duo stood up.
+  const wide = usePageWide(768)
+  const stacked = compact || (isPhone() && !wide)
   const [viewing, setViewing] = useState<Friend | null>(null)
   const [confirming, setConfirming] = useState<Confirming | null>(null)
   const [reporting, setReporting] = useState<{ user: FriendUser; blocked: boolean } | null>(null)
@@ -130,8 +136,6 @@ export function FriendsPage(): React.JSX.Element {
     return <FriendBinder key={viewing.id} friend={viewing} onBack={() => setViewing(null)} />
   }
 
-  // On the phone the friend list and requests come first.
-  const phone = isPhone()
   const data = overview.data
   // An older portal leaves out sent requests.
   const outgoing = data?.outgoing ?? []
@@ -170,7 +174,9 @@ export function FriendsPage(): React.JSX.Element {
   return (
     <div className="space-y-4 p-8 page-sm:p-4">
       {header}
-      {!phone && formAtTop && <AddFriendForm />}
+      {/* Compact, the friend list and requests come first. The key keeps a name half typed as
+          folding moves the form. */}
+      {!compact && formAtTop && <AddFriendForm key="add" />}
       {overview.isError && (
         <div className="space-y-2">
           <p role="alert" className="text-sm text-muted-foreground">
@@ -257,13 +263,13 @@ export function FriendsPage(): React.JSX.Element {
                       <span className="block truncate text-xs text-muted-foreground">
                         @{f.username}
                       </span>
-                      {phone && (
+                      {stacked && (
                         <span className="block truncate text-xs text-muted-foreground">
                           {friendStats(f)}
                         </span>
                       )}
                     </span>
-                    {!phone && (
+                    {!stacked && (
                       <span className="ml-auto whitespace-nowrap text-xs text-muted-foreground">
                         {friendStats(f)}
                       </span>
@@ -292,7 +298,7 @@ export function FriendsPage(): React.JSX.Element {
           </section>
         ))}
       {!empty && sent}
-      {phone && formAtTop && <AddFriendForm />}
+      {compact && formAtTop && <AddFriendForm key="add" />}
       {data && data.blocked.length > 0 && (
         <section aria-label="Blocked" className="space-y-2">
           <h2 className="text-sm font-semibold">Blocked</h2>

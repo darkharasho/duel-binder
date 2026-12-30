@@ -263,6 +263,17 @@
   mix-blend-mode: overlay;
 }
 
+/* The same row in the phone's sidebar frame: frosted glass over the wash. Feathered over both page
+   margins, as the wash carries on past either side, and faded out below the row. */
+.pin-glass {
+  background: rgb(8 7 12 / 0.45);
+  backdrop-filter: blur(40px);
+  mask-image:
+    linear-gradient(90deg, transparent, #000 32px calc(100% - 32px), transparent),
+    linear-gradient(180deg, #000 calc(100% - 32px), transparent);
+  mask-composite: intersect;
+}
+
 /* Rip battle scoreboard (scan window BattleBar). */
 @keyframes battle-shimmer {
   0% { background-position: -200% 0; }

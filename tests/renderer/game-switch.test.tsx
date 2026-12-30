@@ -15,6 +15,7 @@ import type { Api } from '@shared/ipc'
 import type { AccountStatus, CardRow } from '@shared/types'
 import { createMockApi, renderWithProviders, type DeepPartial } from './mockApi'
 import { fakeStore, installPhoneApi, json, setOnline, stubFetch } from './phoneFakes'
+import { setPhoneFrame } from './phoneFrameFakes'
 import { fakeEngine, stubCamera, stubVideo } from './scanFakes'
 import { withGameAccess } from '../fixtures/ownerOnlyGame'
 
@@ -716,6 +717,8 @@ describe('phone game switch', () => {
     stubVideo()
     stubCamera()
     setOnline(true)
+    // These are about the tab bar.
+    setPhoneFrame('tabs')
     Object.defineProperty(navigator, 'storage', {
       configurable: true,
       value: { persist: vi.fn(async () => true), persisted: vi.fn(async () => true) }

@@ -16,6 +16,7 @@ import type { PhoneStore } from '../../src/phone/data/store'
 import { DELETE_WARNING } from '@/features/settings/accountText'
 import { fakeEngine, stubCamera, stubVideo } from './scanFakes'
 import { SETO, fakeOcr, fakeStore, installPhoneApi, json, setOnline, stubFetch } from './phoneFakes'
+import { setPhoneFrame } from './phoneFrameFakes'
 import { withGameAccess } from '../fixtures/ownerOnlyGame'
 
 withGameAccess('mtg', 'testers')
@@ -55,6 +56,8 @@ beforeEach(() => {
   stubVideo()
   stubCamera()
   setOnline(true)
+  // These are about the tab bar.
+  setPhoneFrame('tabs')
   Object.defineProperty(navigator, 'storage', {
     configurable: true,
     value: { persist: vi.fn(async () => true), persisted: vi.fn(async () => true) }

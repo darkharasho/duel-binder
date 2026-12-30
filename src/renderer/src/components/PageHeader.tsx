@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { useCompactLayout } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { PAGE_TITLE, PinnedContext } from './pageHeaderContext'
@@ -7,7 +8,7 @@ import { PAGE_TITLE, PinnedContext } from './pageHeaderContext'
 const PIN_GAP = 12
 
 /**
- * Desktop only: once the title scrolls away, keeps the header's `[data-pin]` row (the search and
+ * Not in the phone's compact layout: once the title scrolls away, keeps the header's `[data-pin]` row (the search and
  * Filters bar, or a binder's Back line) at the top of the page. The whole header is sticky with a
  * negative top, so everything above the pin row scrolls off and the row stays. Returns the sticky
  * top (null when there is nothing to pin) and whether the row is currently held.
@@ -65,7 +66,8 @@ export interface PageStat {
  * box: the page's art wash shows through. On desktop the title scrolls away but a child marked
  * `data-pin` (the FilterBar marks itself) stays pinned at the top; while held, a copy of the wash
  * (fixed to the window, see `.pin-fade` in index.css) sits behind it so cards scrolling under stay
- * out of the way. On the phone it all scrolls away. `title` is the big condensed heading (96 px,
+ * out of the way; the phone's sidebar frame has frosted glass there instead (`.pin-glass`). In the
+ * phone's compact layout it all scrolls away. `title` is the big condensed heading (96 px,
  * 56 px in a page area under 900 px); `stats` sit right-aligned beside it, a mono value over a
  * mono label. Pages that draw their own heading pass it as children. The phone's game switch is in
  * its More sheet.
@@ -81,26 +83,28 @@ export function PageHeader({
   stats?: PageStat[]
   children?: React.ReactNode
 }): React.JSX.Element {
-  const phone = isPhone()
+  const compact = useCompactLayout()
   const ref = useRef<HTMLDivElement>(null)
-  const { top, pinned } = usePin(ref, !phone)
+  const { top, pinned } = usePin(ref, !compact)
   const heading =
     title || stats?.length ? (
       <div
         className={cn(
-          phone
+          compact
             ? 'flex flex-col items-start gap-y-3'
             : 'flex flex-wrap items-end justify-between gap-x-8 gap-y-3'
         )}
       >
         {title && (
-          <h1 className={cn(PAGE_TITLE, 'min-w-0 break-words', phone && 'text-[44px]')}>{title}</h1>
+          <h1 className={cn(PAGE_TITLE, 'min-w-0 break-words', compact && 'text-[44px]')}>
+            {title}
+          </h1>
         )}
         {stats && stats.length > 0 && (
           <dl
             className={cn(
               'flex gap-8',
-              phone ? 'justify-start gap-6 text-left' : 'ml-auto text-right'
+              compact ? 'justify-start gap-6 text-left' : 'ml-auto text-right'
             )}
           >
             {stats.map((s) => (
@@ -109,7 +113,7 @@ export function PageHeader({
                 <dd
                   className={cn(
                     'font-mono font-medium leading-none',
-                    phone ? 'text-[22px]' : 'text-[30px]'
+                    compact ? 'text-[22px]' : 'text-[30px]'
                   )}
                 >
                   {s.value}
@@ -133,7 +137,7 @@ export function PageHeader({
       data-pinned={pinned || undefined}
       className={cn(
         'space-y-3 pb-3',
-        phone ? 'relative' : top !== null && 'sticky z-20',
+        compact ? 'relative' : top !== null && 'sticky z-20',
         className
       )}
       style={top !== null ? { top } : undefined}
@@ -145,7 +149,10 @@ export function PageHeader({
           aria-hidden
           data-pin-fade
           className={cn(
-            'pin-fade pointer-events-none absolute -inset-x-8 bottom-[-44px] -z-10 transition-opacity duration-150',
+            'pointer-events-none absolute bottom-[-44px] -z-10 transition-opacity duration-150',
+            // The copy needs a fixed background, which iOS lacks, and the wash's colours on the
+            // root, which the phone doesn't set (see ArtWash). Its narrow pages have less margin.
+            isPhone() ? 'pin-glass -inset-x-8 page-sm:-inset-x-4' : 'pin-fade -inset-x-8',
             !pinned && 'opacity-0'
           )}
           style={{ top: -top }}

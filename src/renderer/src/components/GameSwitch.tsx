@@ -92,10 +92,10 @@ function GameMenu({
 }
 
 /**
- * The desktop sidebar's game switch, a mono pill under the D mark showing the game, opening a menu
- * of games. Only for accounts with more than one game.
+ * The sidebar's game switch, a mono pill under the D mark showing the game, opening a menu of
+ * games. Only for accounts with more than one game. `touch` makes the pill and its menu finger-sized.
  */
-export function SidebarGameSwitch(): React.JSX.Element {
+export function SidebarGameSwitch({ touch = false }: { touch?: boolean }): React.JSX.Element {
   const { game, loading } = useShownGame()
   const def = GAMES[game]
   return (
@@ -104,14 +104,17 @@ export function SidebarGameSwitch(): React.JSX.Element {
         <button
           type="button"
           aria-label={`Switch game, showing ${def.name}`}
-          className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-chip px-3 font-mono text-xs font-medium text-foreground transition-colors duration-150 hover:bg-chip/70 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-chip/70"
+          className={cn(
+            'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-chip px-3 font-mono text-xs font-medium text-foreground transition-colors duration-150 hover:bg-chip/70 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-chip/70',
+            touch ? 'h-[34px]' : 'h-7'
+          )}
         >
           <GameMark game={def.id} loading={loading} />
           {def.name}
           <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
         </button>
       </DropdownMenuTrigger>
-      <GameMenu align="start" />
+      <GameMenu align="start" roomy={touch} />
     </DropdownMenu>
   )
 }

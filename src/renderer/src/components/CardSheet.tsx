@@ -4,8 +4,10 @@ import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { SwipeNavContext, type PanelNav } from '@/components/panelNav'
+import { useCompactLayout } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
 import { prefersReducedMotion, useSwipe } from '@/lib/useSwipe'
+import { cn } from '@/lib/utils'
 
 /** Share of the width an edge swipe must pass to go back. */
 const BACK_SHARE = 0.35
@@ -75,8 +77,9 @@ const passed = (
 /**
  * The right-hand sheet a card panel renders into. Pages keep one mounted around whichever panel
  * is open, so stepping between cards swaps the panel without the sheet sliding out and back.
- * On the phone it fills the screen, with a back button in place of the close button; a swipe
- * from the left edge goes back, and a swipe across the card steps to its neighbours.
+ * On the phone it fills the screen, or sits beside the page in the sidebar frame, with a back button
+ * in place of the close button; a swipe from its left edge goes back, and a swipe across the card
+ * steps to its neighbours. The two phone layouts are one tree, so folding keeps the open card.
  */
 export function CardSheet({
   onClose,
@@ -86,6 +89,7 @@ export function CardSheet({
   children: React.ReactNode
 }): React.JSX.Element {
   const phone = isPhone()
+  const compact = useCompactLayout()
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null)
   const page = useRef<HTMLDivElement>(null)
   const nav = useRef<PanelNav | undefined>(undefined)
@@ -121,15 +125,20 @@ export function CardSheet({
 
   useSwipe(sheet, {
     enabled: phone && !isLeaving,
+    // Where the sheet rests: 0 when it fills the screen.
+    left: () => sheet?.offsetLeft ?? 0,
     onDrag: (zone, dx) => {
       if (zone === 'edge') place(sheet, Math.max(0, dx))
       else if (!stepping.current) place(page.current, stepFor(dx) ? dx : rubberBand(dx))
     },
     onRelease: (zone, dx, velocity, dy) => {
+      // How far things slide: the whole sheet. How far a finger must go: a share of the card's
+      // part, without the side panel's padding for the strip beside it.
       const width = sheet?.clientWidth || window.innerWidth
+      const reach = page.current?.clientWidth || width
       if (zone === 'edge') {
         // A swipe that ended up more up-and-down than sideways was a scroll that started sideways.
-        const back = dx > Math.abs(dy) && passed(dx, velocity, width, BACK_SHARE, BACK_FLICK_MIN)
+        const back = dx > Math.abs(dy) && passed(dx, velocity, reach, BACK_SHARE, BACK_FLICK_MIN)
         if (!back) return settle(sheet)
         if (prefersReducedMotion() || !sheet) return onClose()
         slideAway(sheet, width)
@@ -140,7 +149,7 @@ export function CardSheet({
       if (stepping.current) return
       const step = stepFor(dx)
       const el = page.current
-      if (!step || !passed(dx, velocity, width, STEP_SHARE)) return settle(el)
+      if (!step || !passed(dx, velocity, reach, STEP_SHARE)) return settle(el)
       if (prefersReducedMotion() || !el) {
         step()
         return place(el, 0)
@@ -164,12 +173,17 @@ export function CardSheet({
       {phone ? (
         <SheetContent
           ref={setSheet}
-          data-layout="full-screen"
+          data-layout={compact ? 'full-screen' : 'side-panel'}
           showCloseButton={false}
-          // The sheet covers the page, so the page needn't be blurred behind it (iOS repaints that
-          // blur every frame of the slide); and a quicker, eased-out slide feels lighter.
+          // The sheet covers the page or leaves it in view, so the page isn't blurred behind it (iOS
+          // repaints that blur every frame of the slide); and a quicker, eased-out slide feels lighter.
           overlayClassName="backdrop-blur-none"
-          className="inset-0 h-dvh data-[state=open]:duration-[240ms] data-[state=open]:ease-out w-full max-w-none touch-pan-y gap-0 overflow-x-hidden overflow-y-auto overscroll-y-none border-0 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:max-w-none"
+          className={cn(
+            'h-dvh max-w-none touch-pan-y gap-0 overflow-x-hidden overflow-y-auto overscroll-y-none border-0 pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)] data-[state=open]:duration-[240ms] data-[state=open]:ease-out sm:max-w-none',
+            compact
+              ? 'inset-0 w-full pl-[env(safe-area-inset-left)]'
+              : 'w-[calc(380px+env(safe-area-inset-right))]'
+          )}
         >
           <div
             data-scrolled={scrolled || undefined}

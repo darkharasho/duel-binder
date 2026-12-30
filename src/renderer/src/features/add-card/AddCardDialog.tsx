@@ -24,6 +24,7 @@ import { LanguageTag } from '@/components/LanguageTag'
 import { PrintingLabel } from '@/components/PrintingLabel'
 import { setLanguageMatcher, useLanguageFilter } from '@/lib/languageFilter'
 import { useGame } from '@/lib/game'
+import { useCompactLayout } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
 import { useSyncStatus } from '@/components/useSyncStatus'
 import { Button } from '@/components/ui/button'
@@ -263,12 +264,12 @@ export function AddCardDialog({
   }
 
   const downloading = sync?.cardCount === 0
-  // On the phone the dialog fills the screen, so its lists can grow to the space left.
-  const phone = isPhone()
-  const listClass = phone
+  // Compact, the dialog fills the screen, so its lists can grow to the space left.
+  const compact = useCompactLayout()
+  const listClass = compact
     ? 'max-h-none flex-1'
     : 'max-h-[min(26rem,calc(100dvh-18dvh-9rem))] min-h-0'
-  const commandClass = phone ? 'min-h-0 flex-1 rounded-none' : 'rounded-none'
+  const commandClass = compact ? 'min-h-0 flex-1 rounded-none' : 'rounded-none'
   // The search underline: Bricolage at 22 px, italic placeholder (the Input primitive's field).
   const inputWrapClass =
     'h-auto gap-3 border-b-[1.5px] border-foreground px-0 focus-within:border-b-[3px]'
@@ -290,31 +291,35 @@ export function AddCardDialog({
       }}
     >
       <DialogContent
-        className={
-          phone
+        className={cn(
+          compact
             ? 'inset-0 top-0 left-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-none'
-            : 'top-[18%] flex max-h-[calc(100dvh-18dvh-1.5rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border-0 bg-popover p-0 shadow-2xl sm:max-w-[720px]'
-        }
-        overlayClassName={phone ? undefined : 'bg-black/60 backdrop-blur-sm'}
-        data-layout={phone ? 'full-screen' : undefined}
-        showCloseButton={!phone}
+            : 'top-[18%] flex max-h-[calc(100dvh-18dvh-1.5rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border-0 bg-popover p-0 shadow-2xl sm:max-w-[720px]',
+          // The same dialog inside the phone's safe area.
+          !compact &&
+            isPhone() &&
+            'max-h-[calc(82dvh-1.5rem-env(safe-area-inset-bottom))] sm:max-w-[min(720px,calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)))]'
+        )}
+        overlayClassName={compact ? undefined : 'bg-black/60 backdrop-blur-sm'}
+        data-layout={compact ? 'full-screen' : undefined}
+        showCloseButton={!compact}
         onKeyDown={onKeyDown}
       >
         <DialogHeader
-          className={phone ? 'flex-row items-center gap-1 border-b px-2 py-1' : 'sr-only'}
+          className={compact ? 'flex-row items-center gap-1 border-b px-2 py-1' : 'sr-only'}
         >
-          {phone && step !== 'search' && (
+          {compact && step !== 'search' && (
             <Button variant="ghost" size="icon" aria-label="Back" onClick={goBack}>
               <ChevronLeft />
             </Button>
           )}
-          <DialogTitle className={phone ? 'flex-1 px-2 text-base' : undefined}>
+          <DialogTitle className={compact ? 'flex-1 px-2 text-base' : undefined}>
             Add card
           </DialogTitle>
-          <DialogDescription className={phone ? 'sr-only' : undefined}>
+          <DialogDescription className={compact ? 'sr-only' : undefined}>
             Search for a card, then choose its printing and quantity.
           </DialogDescription>
-          {phone && (
+          {compact && (
             <DialogClose asChild>
               <Button variant="ghost" size="icon" aria-label="Close">
                 <XIcon />
@@ -324,7 +329,7 @@ export function AddCardDialog({
         </DialogHeader>
 
         {card && step !== 'search' && (
-          <div className={cn('flex items-center gap-4 border-b px-5 py-4', !phone && 'pr-12')}>
+          <div className={cn('flex items-center gap-4 border-b px-5 py-4', !compact && 'pr-12')}>
             <CardArt
               imageId={imageId(printing)}
               printingId={printing?.id}

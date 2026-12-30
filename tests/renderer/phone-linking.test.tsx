@@ -10,6 +10,7 @@ import type { PhoneStore } from '../../src/phone/data/store'
 import { MergeDialog } from '@/features/account/MergeDialog'
 import { fakeEngine, stubCamera, stubVideo } from './scanFakes'
 import { SETO, fakeStore, installPhoneApi, json, setOnline, stubFetch } from './phoneFakes'
+import { setPhoneFrame } from './phoneFrameFakes'
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -176,6 +177,8 @@ describe('phone Settings linking', () => {
     stubVideo()
     stubCamera()
     setOnline(true)
+    // These are about the tab bar.
+    setPhoneFrame('tabs')
     build.platform = 'ios'
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()

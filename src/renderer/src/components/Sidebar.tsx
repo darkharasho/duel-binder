@@ -19,7 +19,7 @@ const ITEM =
 const TOUCH_ITEM = 'min-h-[34px]'
 
 const GROUP_HEADING =
-  'mb-1 mt-4 font-mono text-[10.5px] font-medium uppercase tracking-[1.5px] text-foreground'
+  'font-mono text-[10.5px] font-medium uppercase tracking-[1.5px] text-foreground'
 
 /**
  * The logo, game switch, pages and Add card down the left side. `touch` is the phone's: finger-sized
@@ -45,8 +45,14 @@ export function Sidebar({
   const groups = navGroups({ def, friends: friendsAvailable, scan: touch || !isWeb() })
   const row = touch ? TOUCH_ITEM : undefined
   return (
-    <aside className="flex w-[200px] shrink-0 flex-col gap-5 pb-5 pl-6 pr-3 pt-3">
-      <div className="flex flex-col items-start gap-3">
+    <aside
+      className={cn(
+        'flex w-[200px] shrink-0 flex-col pl-6 pr-3',
+        // Taller rows, so tighter around them: an open iPhone Duo's height just holds every page.
+        touch ? 'gap-2' : 'gap-5 pb-5 pt-3'
+      )}
+    >
+      <div className={cn('flex flex-col items-start', touch ? 'gap-2' : 'gap-3')}>
         <div className="-ml-1 flex items-center gap-2">
           <img
             src={logoMark}
@@ -64,7 +70,7 @@ export function Sidebar({
             Duel Binder
           </span>
         </div>
-        {available.length > 1 && <SidebarGameSwitch />}
+        {available.length > 1 && <SidebarGameSwitch touch={touch} />}
       </div>
       <nav
         aria-label="Main"
@@ -72,7 +78,11 @@ export function Sidebar({
       >
         {groups.map(({ id, heading, pages }) => (
           <div key={id} role="group" aria-label={heading} className="flex flex-col">
-            {heading && <h2 className={GROUP_HEADING}>{heading}</h2>}
+            {heading && (
+              <h2 className={cn(GROUP_HEADING, touch ? 'mt-2 leading-none' : 'mb-1 mt-4')}>
+                {heading}
+              </h2>
+            )}
             {pages.map(({ page: p, label }) => (
               <NavItem
                 key={p}

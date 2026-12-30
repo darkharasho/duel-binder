@@ -29,8 +29,13 @@ const fatalView = (message: string): View =>
   message === DB_OPEN_ELSEWHERE ? { kind: 'open-elsewhere' } : { kind: 'unsupported' }
 const isFatal = (v: View): boolean => v.kind === 'unsupported' || v.kind === 'open-elsewhere'
 
-/** The bottom navigation is 4rem plus the safe area, and the Scan button rises above it. */
-const TOAST_OFFSET = { bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }
+/**
+ * The bottom navigation is 4rem plus the safe area, and the Scan button rises above it. The shell
+ * lowers `--toast-lift` where there's no navigation there.
+ */
+const TOAST_BOTTOM = 'calc(var(--toast-lift, 5.5rem) + env(safe-area-inset-bottom))'
+/** On a wide window toasts sit at the right, so they also clear a strip down that side. */
+const TOAST_OFFSET = { bottom: TOAST_BOTTOM, right: 'calc(1.5rem + env(safe-area-inset-right))' }
 
 /**
  * The phone app: loading, then a fatal screen (the data worker can't run here, or another tab has
@@ -191,7 +196,7 @@ export function App({
     <QueryClientProvider client={client}>
       {screen}
       {/* Above the bottom navigation and its raised Scan button, so a toast never covers a tab. */}
-      <Toaster offset={TOAST_OFFSET} mobileOffset={TOAST_OFFSET} />
+      <Toaster offset={TOAST_OFFSET} mobileOffset={{ bottom: TOAST_BOTTOM }} />
     </QueryClientProvider>
   )
 }

@@ -62,7 +62,8 @@ import { RarityWishHeart } from '@/components/RarityWishHeart'
 import type { ActiveChip } from '@/lib/filters'
 import { byGame } from '@shared/games'
 import { useGame } from '@/lib/game'
-import { isPhone, isWeb } from '@/lib/platform'
+import { useCompactLayout } from '@/lib/phoneFrame'
+import { isWeb } from '@/lib/platform'
 import { createSerialQueue } from '@/lib/serialQueue'
 import { useFilterPanel } from '@/lib/useFilterPanel'
 import { formatUsd } from '@/lib/format'
@@ -208,6 +209,8 @@ export function SetChecklist({
     [wishlist.data]
   )
   const [bulk, setBulk] = useState(false)
+  // The phone's compact layout has the count mode and bulk add in a "⋯" menu, to fit the width.
+  const compact = useCompactLayout()
   // Card ids shown in bulk mode, frozen so saves never re-filter a card away mid-click.
   const [frozen, setFrozen] = useState<{
     filter: TileFilter
@@ -232,7 +235,10 @@ export function SetChecklist({
   const data = checklist.data
   // An OCG set's unpriced printings: the portal prices them and they show after the next sync.
   useRequestPrices(useMemo(() => (friend ? [] : checklistUnpriced(data)), [friend, data]))
-  const washCards = useMemo(() => data?.cards.filter((c) => c.imageId > 0).map((c) => ({ imageId: c.imageId })), [data])
+  const washCards = useMemo(
+    () => data?.cards.filter((c) => c.imageId > 0).map((c) => ({ imageId: c.imageId })),
+    [data]
+  )
   useArtWash(washCards ?? null)
   const tiles = useMemo(
     () =>
@@ -412,8 +418,6 @@ export function SetChecklist({
         }))
       ]
     : []
-  // On the phone the count mode and bulk add move into a "⋯" menu to fit the width.
-  const phone = isPhone()
   const toggleBulk = (): void => {
     setBulk(!bulk)
     setFrozen(null)
@@ -467,16 +471,16 @@ export function SetChecklist({
                 {bulk && (
                   <span className="text-sm text-muted-foreground">Changes save as you click.</span>
                 )}
-                {(!phone || bulk) && !friend && (
+                {(!compact || bulk) && !friend && (
                   <Button variant={bulk ? 'default' : 'outline'} size="sm" onClick={toggleBulk}>
                     {bulk ? 'Done' : 'Bulk add'}
                   </Button>
                 )}
                 {/* Kind A: Pokémon-only; 'op' has no placeholder cards. */}
-                {!phone && !friend && !isWeb() && game === 'pkm' && (
+                {!compact && !friend && !isWeb() && game === 'pkm' && (
                   <PlaceholdersButton set={data.set} cards={data.cards} />
                 )}
-                {phone && (
+                {compact && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" size="icon-sm" aria-label="More tools">
@@ -532,7 +536,7 @@ export function SetChecklist({
                 />
               }
               toggle={
-                !phone && (
+                !compact && (
                   <ToggleGroup
                     type="single"
                     variant="outline"

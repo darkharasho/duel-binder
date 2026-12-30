@@ -4,6 +4,7 @@ import { App } from '../../src/phone/App'
 import { handleBack, listenForBack, useBackHandler } from '../../src/phone/backButton'
 import { fakeEngine, stubCamera, stubVideo } from './scanFakes'
 import { fakeStore, installPhoneApi, json, setOnline, stubFetch } from './phoneFakes'
+import { setPhoneFrame } from './phoneFrameFakes'
 
 describe('back handlers', () => {
   it('has nothing to do when nothing is open', () => {
@@ -87,6 +88,8 @@ describe('back in the phone app', () => {
     stubVideo()
     stubCamera()
     setOnline(true)
+    // These are about the tab bar.
+    setPhoneFrame('tabs')
     Object.defineProperty(navigator, 'storage', {
       configurable: true,
       value: { persist: vi.fn(async () => true), persisted: vi.fn(async () => true) }

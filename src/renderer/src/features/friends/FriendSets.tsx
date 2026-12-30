@@ -10,7 +10,7 @@ import { api, queryKeys } from '@/lib/api'
 import { matchesSetSearch } from '@/lib/filters'
 import { friendsErrorMessage } from '@/lib/friends'
 import { setLanguageMatcher, useLanguageFilter } from '@/lib/languageFilter'
-import { isPhone } from '@/lib/platform'
+import { useCompactLayout } from '@/lib/phoneFrame'
 import { SetChecklist } from '../sets/SetChecklist'
 import { SetsList } from '../sets/SetsList'
 
@@ -29,6 +29,7 @@ export function FriendSets({
   const [open, setOpen] = useState<{ setName: string; language: Language } | null>(null)
   const [language] = useLanguageFilter()
   const [q, setQ] = useState('')
+  const compact = useCompactLayout()
   const sets = useQuery({
     queryKey: queryKeys.friendSets(friend.id),
     queryFn: () => api.friends.sets(friend.id),
@@ -91,7 +92,7 @@ export function FriendSets({
       <SetsList
         sets={shown}
         mode={mode}
-        view={isPhone() ? 'list' : 'grid'}
+        view={compact ? 'list' : 'grid'}
         onOpen={(setName, language) => setOpen({ setName, language })}
         label={`${name}'s sets`}
       />

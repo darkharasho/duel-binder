@@ -304,7 +304,7 @@ export function ScannerScreen({
     )
 
   return (
-    <div className="relative isolate flex h-full min-h-0 w-full flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
+    <div className="relative isolate flex h-full min-h-0 w-full flex-col overflow-hidden pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <PhoneCamera engineFactory={engineFactory} codeMode={codeMode} className="px-6 pt-3">
         <button
           type="button"

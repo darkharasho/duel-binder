@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { REPORT_NOTE_MAX, REPORT_REASONS, type ReportReason } from '@shared/friends'
 import type { FriendUser } from '@shared/types'
@@ -28,6 +28,7 @@ export function ReportDialog({
   onClose: (blockedThem: boolean) => void
 }): React.JSX.Element {
   const qc = useQueryClient()
+  const blockId = useId()
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [note, setNote] = useState('')
   const [block, setBlock] = useState(!blocked)
@@ -74,10 +75,13 @@ export function ReportDialog({
               {`Tell us what's wrong. They won't know who reported them.`}
             </DialogDescription>
           </DialogHeader>
-          <fieldset className="space-y-2">
+          <fieldset className="space-y-2 pointer-coarse:space-y-0">
             <legend className="mb-1.5 text-sm font-medium">Reason</legend>
             {REPORT_REASONS.map((r) => (
-              <label key={r.value} className="flex items-center gap-2 text-sm">
+              <label
+                key={r.value}
+                className="flex items-center gap-2 text-sm pointer-coarse:min-h-10"
+              >
                 <input
                   type="radio"
                   name="report-reason"
@@ -104,10 +108,21 @@ export function ReportDialog({
             />
           </div>
           {!blocked && (
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={block} onCheckedChange={(v) => setBlock(v === true)} />
-              Also block {name}
-            </label>
+            // The label sits beside the box, not around it: in a form the checkbox also clicks a hidden
+            // input, and around it that click reaches the label, which can tick the box again.
+            <div className="flex items-center text-sm">
+              <Checkbox
+                id={blockId}
+                checked={block}
+                onCheckedChange={(v) => setBlock(v === true)}
+              />
+              <label
+                htmlFor={blockId}
+                className="flex flex-1 items-center pl-2 pointer-coarse:min-h-11"
+              >
+                Also block {name}
+              </label>
+            </div>
           )}
           {send.isError && (
             <p role="alert" className="text-sm text-destructive">

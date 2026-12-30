@@ -87,7 +87,7 @@ export function DeckSearch({
             </SelectContent>
           </Select>
         </div>
-        <label className="flex items-center gap-1.5 text-sm">
+        <label className="flex items-center gap-1.5 text-sm pointer-coarse:min-h-11">
           <Checkbox checked={ownedOnly} onCheckedChange={(c) => setOwnedOnly(c === true)} />
           Only cards I own
         </label>

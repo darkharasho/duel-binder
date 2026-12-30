@@ -219,7 +219,12 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   return (
     <div
       data-phone-shell
-      className="fixed inset-0 isolate flex flex-col overflow-hidden bg-background text-foreground tabular-nums"
+      className={cn(
+        'fixed inset-0 isolate flex flex-col overflow-hidden bg-background text-foreground tabular-nums',
+        // A closed folding iPhone keeps its clock and battery in a strip down the right side, where
+        // the system takes the taps. The scanner and Stream pad for it themselves.
+        !scan && 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
+      )}
     >
       <ShellWash store={washStore} enabled={!scan} />
       <main
@@ -253,7 +258,7 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
       </main>
 
       {contribute !== null && (
-        <div className="fixed inset-0 z-50">
+        <div className="fixed inset-0 z-50 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
           <ContributeScreen
             game={contribute}
             onClose={closeContribute}

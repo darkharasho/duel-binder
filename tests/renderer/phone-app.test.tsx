@@ -71,6 +71,22 @@ afterEach(() => {
 })
 
 describe('phone app', () => {
+  it('keeps pages and the More sheet out of a strip down the side (a closed folding iPhone)', async () => {
+    const user = userEvent.setup()
+    const store = fakeStore()
+    installPhoneApi(store)
+    renderApp(store)
+    const shell = (await screen.findByRole('navigation', { name: 'Tabs' })).closest(
+      '[data-phone-shell]'
+    )
+    expect(shell).toHaveClass('pr-[env(safe-area-inset-right)]', 'pl-[env(safe-area-inset-left)]')
+    await user.click(tab('More'))
+    expect(await screen.findByRole('dialog', { name: 'More' })).toHaveClass(
+      'pr-[env(safe-area-inset-right)]',
+      'pl-[env(safe-area-inset-left)]'
+    )
+  })
+
   it('shows the unsupported screen when the data worker fails to open', async () => {
     const listeners: ((e: MessageEvent) => void)[] = []
     const worker: WorkerLike = {

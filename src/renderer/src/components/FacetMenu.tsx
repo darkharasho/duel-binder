@@ -30,7 +30,10 @@ export function FacetMenu({
   const shown = matches.slice(0, SHOWN_MAX)
 
   const item = (opt: string): React.JSX.Element => (
-    <label key={opt} className="flex items-center gap-2 rounded-sm px-1 py-1 text-sm">
+    <label
+      key={opt}
+      className="flex items-center gap-2 rounded-sm px-1 py-1 text-sm pointer-coarse:min-h-11"
+    >
       <Checkbox
         checked={selected.includes(opt)}
         onCheckedChange={(on) => {

@@ -579,7 +579,7 @@ export function DeckPage({
           <Sheet open={sheet !== null} onOpenChange={(o) => !o && setSheet(null)}>
             <SheetContent
               side="bottom"
-              className="h-[85dvh] rounded-t-2xl border-0 bg-popover p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+              className="h-[85dvh] rounded-t-2xl border-0 bg-popover p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))]"
             >
               <SheetTitle className="sr-only">
                 {editable ? 'Add cards' : 'Missing cards'}

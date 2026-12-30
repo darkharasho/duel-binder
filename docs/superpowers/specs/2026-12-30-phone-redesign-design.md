@@ -16,18 +16,20 @@ get in the way:
 ## Goals
 
 - Every page is one tap away on a Duo and at most two on a regular iPhone. No More menu.
-- Opened Duo and tablets feel like the desktop app.
+- An opened Duo (and Android tablets) feels like the desktop app.
 - Folded Duo uses the strip under the clock.
 - Sets, Collection and Scan are always one tap away on the Duo.
 
 ## Not goals
 
+- iPad. The app is iPhone-only in the App Store; a real iPad version needs a native change, so it's a
+  later project. The sidebar will be ready for it.
 - No new features, colours or art style. The wash, type and card tiles stay.
 - The desktop app's own look and behaviour don't change.
 - The scanner's camera screen, Stream and sign-in keep their layouts.
 
-It would be a failure if folding or unfolding lost your place, if cards got less room than today, or
-if the phone and desktop needed separate copies of each page.
+It would be a failure if folding or unfolding lost your place, if the folded Duo showed fewer cards
+at once than today, or if the phone and desktop needed separate copies of each page.
 
 ## Approaches considered
 
@@ -45,9 +47,21 @@ unfolding or resizing.
 
 | Frame | When | Used on |
 |---|---|---|
-| Sidebar | usable width (window less side insets) at least 600 | Duo open, either way up; tablets |
+| Sidebar | usable width (window less side insets) at least 600 **and** height at least 560 | Duo open, either way up; Android tablets |
 | Rail | narrower, with a right inset of at least 60 | Duo folded |
 | Bottom tabs | everything else | regular iPhones and Android phones |
+
+Measured on the owner's iPhone Duo (iOS 27.2.1), in points:
+
+| | Window | Insets (top, right, bottom, left) |
+|---|---|---|
+| Folded | 466 × 678 | 0, 84, 34, 0 |
+| Open | 951 × 669 | 0, 84, 34, 0 |
+| Unfolded with the app running (simulator only) | 669 × 951 | not measured |
+
+The clock and battery take about x 22–69 from the right edge and y 20–108. The height rule keeps a
+regular phone on its side out of the sidebar. If the rail doesn't fit between the clock and the home
+indicator, its list scrolls and Scan stays put.
 
 The current page, its scroll position, filters, open card and anything half typed survive a change of
 frame: the page stays mounted and only the frame around it changes.
@@ -58,8 +72,13 @@ frame: the page stays mounted and only the frame around it changes.
   and heavier type on the current page, and the friend request count.
 - Rows at least 34 high. The list scrolls if it doesn't fit; Settings stays put.
 - No Ctrl K hint. **Add card** stays, without it.
-- Pages use their desktop layout: the header, search, Filters and sort on one row, and a card opens in
-  the desktop's side panel, not a full-screen sheet.
+- Pages look like the mockup: the desktop's header, with search, Filters and sort on one row. Table
+  view and the S/M/L card sizes stay desktop-only. (My call.)
+- The page area is about 660 wide, so layout follows the width of that area, not the window: about
+  five cards a row in Collection and six in a set. This is a pass over every page's CSS, not only its
+  `isPhone()` checks, and the largest part of the work.
+- A card opens in a side panel like the desktop's, about 380 wide and clear of the right strip, so the
+  page stays visible beside it. Swiping between cards and swiping to close stay. (My call.)
 - Nothing tappable goes in the right strip. The wash shows behind it.
 
 ### Rail
@@ -95,7 +114,8 @@ Sessions is also linked from the Dashboard, so it can be reached without startin
 ## Scanning
 
 Scan stays full screen in every frame, with no navigation showing. Closing it returns to the page it
-was opened from (today it always goes Home).
+was opened from, with its scroll and filters restored rather than kept running behind the camera
+(today it always goes Home). Android's back does the same.
 
 ## Constraints
 
@@ -103,7 +123,7 @@ was opened from (today it always goes Home).
 - It ships after the App Store launch; the review video shows today's layout.
 - iOS must pass taps in the strip to the app. Being measured on the owner's Duo. If parts of the strip
   don't work, the rail moves just left of it and the wash fills the strip.
-- Android's back button still closes what's open, then goes Home, then leaves.
+- Android's back button still closes what's open, then goes Home, then leaves, except on Scan (above).
 - Taps in sheets rely on `src/phone/tapMoves.ts` (PR #418).
 
 ## How it's built

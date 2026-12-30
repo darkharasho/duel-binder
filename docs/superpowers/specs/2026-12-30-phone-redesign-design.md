@@ -60,8 +60,8 @@ Measured on the owner's iPhone Duo (iOS 27.2.1), in points:
 | Unfolded with the app running (simulator only) | 669 × 951 | not measured |
 
 The clock and battery take about x 22–69 from the right edge and y 20–108, but iOS keeps taps in the
-strip further down: on the open phone a button at y 128–172 got none, and one at 178–222 and every one
-below it did. Folded is still to be measured. The height rule keeps a
+strip further down: on the open phone a button at y 128–172 got none, and one at 138–182 and every one
+below it did. Starting at 178 leaves a margin. Folded is still to be measured. The height rule keeps a
 regular phone on its side out of the sidebar. If the rail doesn't fit between the clock and the home
 indicator, its list scrolls and Scan stays put.
 

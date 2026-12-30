@@ -44,6 +44,7 @@ import { api, mutationInvalidationKeys } from '@/lib/api'
 import { useFriendsOverview } from '@/lib/friends'
 import { GameProvider, pageInGame, useGame } from '@/lib/game'
 import type { GameId } from '@shared/games'
+import { PageAreaContext } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
 import { useBackHandler } from './backButton'
 import { usePhone } from './context'
@@ -176,6 +177,8 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
     }),
     []
   )
+  // The box pages lay out by. Not <main> itself: its scrollbar would change the measure.
+  const [area, setArea] = useState<HTMLElement | null>(null)
   // Held outside the shell's state: a page's wash pick re-renders only the wash, not the page.
   const [washStore] = useState(createWashStore)
   // Each page opens at its top.
@@ -227,35 +230,39 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
       )}
     >
       <ShellWash store={washStore} enabled={!scan} />
-      <main
-        ref={mainRef}
-        data-main-scroll
-        className={cn(
-          'min-h-0 flex-1',
-          // The scanner is full screen and pads for the notch itself. Elsewhere the scroll box
-          // starts below the status bar, which the iOS app draws over the page: cards scrolling up
-          // stop at its edge, and the wash (fixed to the whole window) shows behind the clock.
-          scan
-            ? 'overflow-hidden'
-            : 'mt-[env(safe-area-inset-top)] overflow-auto overscroll-contain'
-        )}
-      >
-        <ArtWashContext.Provider value={washStore.set}>
-          <MainScrollContext.Provider value={scroll}>
-            <PageSwitch
-              pages={pages}
-              scan={
-                <ScannerScreen
-                  engineFactory={engineFactory}
-                  onClose={() => go('dashboard')}
-                  onOpenSettings={() => go('settings')}
+      <div ref={setArea} className="@container/page flex min-h-0 flex-1 flex-col">
+        <main
+          ref={mainRef}
+          data-main-scroll
+          className={cn(
+            'min-h-0 flex-1',
+            // The scanner is full screen and pads for the notch itself. Elsewhere the scroll box
+            // starts below the status bar, which the iOS app draws over the page: cards scrolling up
+            // stop at its edge, and the wash (fixed to the whole window) shows behind the clock.
+            scan
+              ? 'overflow-hidden'
+              : 'mt-[env(safe-area-inset-top)] overflow-auto overscroll-contain'
+          )}
+        >
+          <ArtWashContext.Provider value={washStore.set}>
+            <MainScrollContext.Provider value={scroll}>
+              <PageAreaContext.Provider value={area}>
+                <PageSwitch
+                  pages={pages}
+                  scan={
+                    <ScannerScreen
+                      engineFactory={engineFactory}
+                      onClose={() => go('dashboard')}
+                      onOpenSettings={() => go('settings')}
+                    />
+                  }
+                  settings={<Settings onContribute={(g) => void openContribute(g)} />}
                 />
-              }
-              settings={<Settings onContribute={(g) => void openContribute(g)} />}
-            />
-          </MainScrollContext.Provider>
-        </ArtWashContext.Provider>
-      </main>
+              </PageAreaContext.Provider>
+            </MainScrollContext.Provider>
+          </ArtWashContext.Provider>
+        </main>
+      </div>
 
       {contribute !== null && (
         <div className="fixed inset-0 z-50 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">

@@ -369,7 +369,7 @@ export function SetChecklist({
 
   if (data === null) {
     return (
-      <div className="space-y-4 p-8 max-md:p-4">
+      <div className="space-y-4 p-8 page-sm:p-4">
         <BackButton onBack={onBack} />
         <p className="py-16 text-center text-lg font-medium">
           This set is no longer in the card data
@@ -379,7 +379,7 @@ export function SetChecklist({
   }
   if (!data) {
     return (
-      <div className="space-y-4 p-8 max-md:p-4">
+      <div className="space-y-4 p-8 page-sm:p-4">
         <BackButton onBack={onBack} />
         {checklist.isPending && <CardGridSkeleton label="Loading the set" count={18} />}
       </div>
@@ -444,7 +444,7 @@ export function SetChecklist({
   return (
     <TooltipProvider>
       <div className="flex items-start">
-        <div className="min-w-0 flex-1 space-y-4 p-8 max-md:p-4">
+        <div className="min-w-0 flex-1 space-y-4 p-8 page-sm:p-4">
           <PageHeader>
             {friend && friendHeader}
             <div className="flex flex-wrap items-center gap-2">
@@ -463,7 +463,7 @@ export function SetChecklist({
             </div>
             <div className="flex flex-wrap items-end gap-3 border-b border-white/[0.08]">
               <UnderlineTabs label="Show" value={filter} options={FILTERS} onChange={setFilter} />
-              <div className="ml-auto flex flex-wrap items-center gap-3 pb-2 max-md:gap-2">
+              <div className="ml-auto flex flex-wrap items-center gap-3 pb-2 page-sm:gap-2">
                 {bulk && (
                   <span className="text-sm text-muted-foreground">Changes save as you click.</span>
                 )}
@@ -600,7 +600,7 @@ export function SetChecklist({
           ) : (
             <ul
               ref={tilesEndRef}
-              className="grid grid-cols-[repeat(auto-fill,minmax(calc(7.5rem*var(--card-scale,1)),1fr))] gap-3 max-md:grid-cols-3 max-md:gap-1.5"
+              className="grid grid-cols-[repeat(auto-fill,minmax(calc(7.5rem*var(--card-scale,1)),1fr))] gap-3 page-sm:grid-cols-3 page-sm:gap-1.5"
             >
               {shownTiles.map((t) => {
                 const owned = t.owned > 0

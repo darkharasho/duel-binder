@@ -133,7 +133,7 @@ export function GradedPage({
   ]
 
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader
         title={friend ? undefined : 'Graded'}
         stats={slabs.length > 0 ? stats : undefined}
@@ -178,7 +178,7 @@ export function GradedPage({
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">No graded cards match</p>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-6 max-md:grid-cols-2">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-6 page-sm:grid-cols-2">
           {shown.map((s) => (
             <li key={s.uid}>
               <button

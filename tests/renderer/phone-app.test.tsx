@@ -87,6 +87,16 @@ describe('phone app', () => {
     )
   })
 
+  it('lays pages out by the box around main, inside the strip down the side', async () => {
+    const store = fakeStore()
+    installPhoneApi(store)
+    renderApp(store)
+    await screen.findByRole('navigation', { name: 'Tabs' })
+    const area = screen.getByRole('main').parentElement
+    expect(area).toHaveClass('@container/page')
+    expect(area?.parentElement).toHaveAttribute('data-phone-shell')
+  })
+
   it('shows the unsupported screen when the data worker fails to open', async () => {
     const listeners: ((e: MessageEvent) => void)[] = []
     const worker: WorkerLike = {

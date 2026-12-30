@@ -114,12 +114,12 @@ export function StartHere({ onNavigate, onSearch, blurb }: Props): React.JSX.Ele
   }
 
   return (
-    <section aria-labelledby="start-here" className="mx-auto max-w-4xl pt-10 pb-6 max-md:pt-4">
+    <section aria-labelledby="start-here" className="mx-auto max-w-4xl pt-10 pb-6 page-sm:pt-4">
       <div className="flex flex-col items-center text-center">
         <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
           {def.name}
         </p>
-        <h2 id="start-here" className="mt-2 text-3xl font-semibold tracking-tight max-md:text-2xl">
+        <h2 id="start-here" className="mt-2 text-3xl font-semibold tracking-tight page-sm:text-2xl">
           What&apos;s in your binder?
         </h2>
         <p className="mt-2 max-w-md text-sm text-muted-foreground">{blurb}</p>
@@ -180,7 +180,7 @@ export function StartHere({ onNavigate, onSearch, blurb }: Props): React.JSX.Ele
             <div
               aria-busy
               aria-label="Loading sets"
-              className="grid grid-cols-4 gap-5 max-md:grid-cols-2"
+              className="grid grid-cols-4 gap-5 page-sm:grid-cols-2"
             >
               {Array.from({ length: RECENT }, (_, i) => (
                 <div key={i}>
@@ -191,7 +191,7 @@ export function StartHere({ onNavigate, onSearch, blurb }: Props): React.JSX.Ele
               ))}
             </div>
           ) : (
-            <ul className="grid grid-cols-4 gap-5 max-md:grid-cols-2">
+            <ul className="grid grid-cols-4 gap-5 page-sm:grid-cols-2">
               {recent.map((s) => (
                 <RecentSet
                   key={`${s.language}:${s.setName}`}

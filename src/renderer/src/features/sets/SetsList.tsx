@@ -94,7 +94,7 @@ function ListItem({ s, mode, onOpen }: ItemProps): React.JSX.Element {
         data-started={started}
         onClick={() => onOpen(s.setName, s.language)}
         className={cn(
-          'flex w-full items-center gap-4 px-1 py-2.5 text-left max-md:gap-3 transition-colors hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:outline-ring',
+          'flex w-full items-center gap-4 px-1 py-2.5 text-left page-sm:gap-3 transition-colors hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:outline-ring',
           !started && 'text-muted-foreground'
         )}
       >
@@ -121,14 +121,14 @@ function ListItem({ s, mode, onOpen }: ItemProps): React.JSX.Element {
             {s.tcgDate && ` · ${formatMonthYear(s.tcgDate)}`}
           </div>
         </div>
-        <div className="w-32 shrink-0 max-md:w-14">
+        <div className="w-32 shrink-0 page-sm:w-14">
           {started ? (
             <SetProgress progress={p} className="h-[3px]" />
           ) : (
             <span className="text-xs">Not started</span>
           )}
         </div>
-        <span className="w-24 shrink-0 text-right font-mono text-[13px] max-md:w-auto max-md:text-xs">
+        <span className="w-24 shrink-0 text-right font-mono text-[13px] page-sm:w-auto page-sm:text-xs">
           {started ? `${p.owned} / ${p.total}` : `— / ${p.total}`}
           {p.complete && (
             <span aria-label="Complete" className="ml-1 text-complete">
@@ -191,7 +191,7 @@ export const SetsList = memo(function SetsList({
           <section key={name} aria-label={name}>
             <h2
               className={cn(
-                '-mx-8 flex items-baseline gap-2 border-b border-white/[0.06] px-8 py-2 max-md:-mx-4 max-md:px-4',
+                '-mx-8 flex items-baseline gap-2 border-b border-white/[0.06] px-8 py-2 page-sm:-mx-4 page-sm:px-4',
                 view === 'grid' && 'mb-4'
               )}
             >

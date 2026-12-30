@@ -277,7 +277,7 @@ export function CollectionPage({
   return (
     <TooltipProvider>
       <div className="flex items-start">
-        <div className="min-w-0 flex-1 space-y-4 p-8 max-md:p-4">
+        <div className="min-w-0 flex-1 space-y-4 p-8 page-sm:p-4">
           <PageHeader
             title={!inFriendHeader && !friend ? 'Collection' : undefined}
             stats={
@@ -300,7 +300,7 @@ export function CollectionPage({
               )
             )}
             {!inFriendHeader && (
-              <header className="flex flex-wrap items-end justify-between gap-2 max-md:flex-col max-md:items-start">
+              <header className="flex flex-wrap items-end justify-between gap-2 page-sm:flex-col page-sm:items-start">
                 <div>{entryCount}</div>
               </header>
             )}

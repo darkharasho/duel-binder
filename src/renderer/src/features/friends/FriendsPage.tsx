@@ -112,7 +112,7 @@ export function FriendsPage(): React.JSX.Element {
 
   if (!available) {
     return (
-      <div className="space-y-4 p-8 max-md:p-4">
+      <div className="space-y-4 p-8 page-sm:p-4">
         {header}
         <EmptyHero
           id="friends-signed-out"
@@ -168,7 +168,7 @@ export function FriendsPage(): React.JSX.Element {
     </section>
   )
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       {header}
       {!phone && formAtTop && <AddFriendForm />}
       {overview.isError && (
@@ -194,7 +194,7 @@ export function FriendsPage(): React.JSX.Element {
           <h2 className="text-sm font-semibold">Requests</h2>
           <ul className="space-y-2">
             {data.incoming.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 max-md:flex-wrap">
+              <li key={r.id} className="flex items-center gap-3 page-sm:flex-wrap">
                 <FriendAvatar user={r} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{r.displayName ?? r.username}</div>
@@ -242,7 +242,7 @@ export function FriendsPage(): React.JSX.Element {
             )}
             <ul className="space-y-2">
               {data.friends.map((f) => (
-                <li key={f.id} className="flex items-center gap-3 max-md:flex-wrap">
+                <li key={f.id} className="flex items-center gap-3 page-sm:flex-wrap">
                   <button
                     type="button"
                     onClick={() => setViewing(f)}

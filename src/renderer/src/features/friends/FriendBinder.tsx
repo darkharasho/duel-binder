@@ -121,7 +121,7 @@ function FriendSessions({
 }): React.JSX.Element {
   const [open, setOpen] = useState<ScanSessionCard | null>(null)
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>{header}</PageHeader>
       <SessionFeed sessions={sessions} owner={false} variant="desktop" onOpenCard={setOpen} />
       {open && <TileSheet friend={friend} card={open} onClose={() => setOpen(null)} />}

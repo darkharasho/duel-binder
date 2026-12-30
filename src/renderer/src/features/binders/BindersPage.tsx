@@ -23,7 +23,7 @@ import { GOAL_LABEL, binderProgress, languagesLabel } from './binderProgress'
 
 /** The list's layout: binders stood side by side like a shelf. */
 export const SHELF =
-  'grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-8 gap-y-10 max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-8'
+  'grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-8 gap-y-10 page-sm:grid-cols-2 page-sm:gap-x-4 page-sm:gap-y-8'
 
 export function Row({ b, onOpen }: { b: BinderSummary; onOpen: () => void }): React.JSX.Element {
   const hasGoal = b.goal !== 'none'
@@ -128,7 +128,7 @@ function Open({
     }
   }
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       {q.data ? (
         <BinderView
           detail={q.data}
@@ -173,7 +173,7 @@ function NoBinders({ onNew }: { onNew: () => void }): React.JSX.Element {
       </div>
       <ul
         aria-label="Binder ideas"
-        className="mx-auto mt-14 grid max-w-2xl grid-cols-3 gap-8 max-md:gap-4"
+        className="mx-auto mt-14 grid max-w-2xl grid-cols-3 gap-8 page-sm:gap-4"
       >
         {EXAMPLES.map((e) => (
           <li key={e.name} className="min-w-0">
@@ -231,7 +231,7 @@ export function BindersPage(): React.JSX.Element {
   const binders = list.data ?? []
   const empty = list.isSuccess && binders.length === 0
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>
         <div className="flex items-center justify-between gap-3">
           <h1 className={PAGE_TITLE}>Binders</h1>

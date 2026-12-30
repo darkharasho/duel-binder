@@ -15,7 +15,7 @@ export function CardSizePicker(): React.JSX.Element {
       aria-label="Card size"
       value={size}
       onValueChange={(next) => next && setSize(next as CardSize)}
-      className="shrink-0 max-md:hidden @max-[43rem]:hidden"
+      className="shrink-0 page-sm:hidden @max-[43rem]:hidden"
     >
       {CARD_SIZES.map((s) => (
         <ToggleGroupItem key={s.value} value={s.value} aria-label={s.name} title={s.name}>

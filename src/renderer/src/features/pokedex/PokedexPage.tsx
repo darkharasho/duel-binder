@@ -54,7 +54,7 @@ export function PokedexPage(): React.JSX.Element {
   const close = (): void => setOpen((o) => (o?.card ? { dexNo: o.dexNo } : null))
 
   return (
-    <div className="space-y-5 p-8 max-md:p-4">
+    <div className="space-y-5 p-8 page-sm:p-4">
       <PageHeader>
         <div className="space-y-2">
           <div>

@@ -19,7 +19,7 @@ import { ImportDialog, type ImportResult } from './ImportDialog'
 import { NewDeckDialog } from './NewDeckDialog'
 import { localToday, useRulesPack } from './useRulesPack'
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4 max-md:grid-cols-1'
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4 page-sm:grid-cols-1'
 
 /** The current game's decks; opening one shows it. With `friendId`, that friend's, read-only. */
 export function DecksPage({
@@ -79,7 +79,7 @@ export function DecksPage({
   if (uid) return <DeckPage uid={uid} friendId={friendId} onBack={() => setUid(null)} />
   const empty = list.isSuccess && decks.length === 0
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>
         {friendHeader}
         <div className="flex items-center justify-between gap-3">

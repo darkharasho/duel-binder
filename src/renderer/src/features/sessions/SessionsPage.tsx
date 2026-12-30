@@ -62,7 +62,7 @@ export function SessionsPage({ onNavigate }: { onNavigate?: NavigateFn } = {}): 
   useArtWash(washCards ?? null, { strength: 0.5 })
   const empty = sessions.isSuccess && sessions.data.length === 0
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>
         <h1 className={PAGE_TITLE}>Sessions</h1>
         {!empty && <p className="text-sm">Cards you added from the scanner</p>}

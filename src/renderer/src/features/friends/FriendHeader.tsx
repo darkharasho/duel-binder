@@ -55,7 +55,7 @@ export function FriendHeader({
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" className="-ml-2 shrink-0" onClick={onBack}>
           <ArrowLeft />
-          <span className="max-md:sr-only">All friends</span>
+          <span className="page-sm:sr-only">All friends</span>
         </Button>
         <FriendAvatar user={friend} className="size-9 text-base" />
         <div className="min-w-0">

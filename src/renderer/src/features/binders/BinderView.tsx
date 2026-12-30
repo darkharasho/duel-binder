@@ -166,11 +166,11 @@ export function BinderView({
   const nameLine = (
     <div data-pin className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {back}
-      <h2 className="min-w-0 max-w-[40%] shrink-0 truncate text-xl font-semibold max-md:max-w-[75%]">
+      <h2 className="min-w-0 max-w-[40%] shrink-0 truncate text-xl font-semibold page-sm:max-w-[75%]">
         {detail.name}
       </h2>
       {/* On a phone the rules wrap to their own line under the name. */}
-      <div className="order-last flex w-full flex-wrap gap-2 md:order-none md:w-auto md:min-w-0 md:flex-1">
+      <div className="order-last flex w-full flex-wrap gap-2 not-page-sm:order-none not-page-sm:w-auto not-page-sm:min-w-0 not-page-sm:flex-1">
         {chips}
       </div>
       {!readOnly &&

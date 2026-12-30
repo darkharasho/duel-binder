@@ -4,6 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Page layout follows the page area, not the window: the container named `page` on the box around
+ * <main> in both shells. The desktop sidebar is 200 px, so these are windows of 768, 1024 and
+ * 1280 px there. Dialogs, sheets and popovers are outside the container: use sm:, md:... in those.
+ */
+@custom-variant page-sm (@container page (width < 568px));
+@custom-variant page-lg (@container page (width >= 824px));
+@custom-variant page-xl (@container page (width >= 1080px));
+
 :root {
   /* One dark "catalogue" palette: warm off-white on near-black; colour comes from card art. */
   --radius: 0.5rem;

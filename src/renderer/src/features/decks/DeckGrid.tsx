@@ -117,7 +117,7 @@ export function DeckGrid({
                   'grid gap-1.5',
                   phone
                     ? 'grid-cols-5'
-                    : 'grid-cols-5 sm:grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))]'
+                    : 'grid-cols-5 @min-[440px]/page:grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))]'
                 )}
               >
                 {entries.map((e) => (

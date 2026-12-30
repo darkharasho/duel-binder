@@ -61,13 +61,14 @@ export interface PageStat {
 }
 
 /**
- * A page's header, first in a `p-8` page (`max-md:p-4` under 768 px). It has no box: the page's art
- * wash shows through. On desktop the title scrolls away but a child marked `data-pin` (the
- * FilterBar marks itself) stays pinned at the top; while held, a copy of the wash (fixed to the
- * window, see `.pin-fade` in index.css) sits behind it so cards scrolling under stay out of the way.
- * On the phone it all scrolls away. `title` is the big condensed heading (96 px, 56 px under
- * 1100 px); `stats` sit right-aligned beside it, a mono value over a mono label. Pages that draw
- * their own heading pass it as children. The phone's game switch is in its More sheet.
+ * A page's header, first in a `p-8` page (`page-sm:p-4` when the page area is narrow). It has no
+ * box: the page's art wash shows through. On desktop the title scrolls away but a child marked
+ * `data-pin` (the FilterBar marks itself) stays pinned at the top; while held, a copy of the wash
+ * (fixed to the window, see `.pin-fade` in index.css) sits behind it so cards scrolling under stay
+ * out of the way. On the phone it all scrolls away. `title` is the big condensed heading (96 px,
+ * 56 px in a page area under 900 px); `stats` sit right-aligned beside it, a mono value over a
+ * mono label. Pages that draw their own heading pass it as children. The phone's game switch is in
+ * its More sheet.
  */
 export function PageHeader({
   className,

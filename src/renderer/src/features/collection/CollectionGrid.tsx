@@ -34,7 +34,7 @@ export function CollectionGrid({
   return (
     <ul
       ref={endRef}
-      className="grid grid-cols-[repeat(auto-fill,minmax(calc(150px*var(--card-scale,1)),1fr))] gap-x-4 gap-y-6 max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-4"
+      className="grid grid-cols-[repeat(auto-fill,minmax(calc(150px*var(--card-scale,1)),1fr))] gap-x-4 gap-y-6 page-sm:grid-cols-3 page-sm:gap-x-2 page-sm:gap-y-4"
       aria-label="Collection grid"
     >
       {shown.map((e) => (

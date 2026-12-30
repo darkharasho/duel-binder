@@ -216,8 +216,8 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
   }
 
   return (
-    <div className="flex flex-col gap-4 md:flex-row md:items-start">
-      <div className="space-y-3 md:sticky md:top-4 md:w-72 md:shrink-0">
+    <div className="flex flex-col gap-4 not-page-sm:flex-row not-page-sm:items-start">
+      <div className="space-y-3 not-page-sm:sticky not-page-sm:top-4 not-page-sm:w-72 not-page-sm:shrink-0">
         <SearchInput
           label="Type a card number or name"
           placeholder="Search this set by number, name or code"

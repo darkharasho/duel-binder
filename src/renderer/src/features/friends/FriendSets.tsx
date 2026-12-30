@@ -57,7 +57,7 @@ export function FriendSets({
     )
   }
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>
         {header}
         {started.length > 0 && (

@@ -1,8 +1,12 @@
 import { useCallback, useState, useSyncExternalStore } from 'react'
+import { usePageWide } from './usePageWide'
 
 const KEY = 'filters.panelOpen'
-/** From here up the panel sits beside the page; below, it's a bottom sheet (phones, narrow windows). */
-const WIDE = '(min-width: 1024px)'
+/**
+ * From this window width up (see usePageWide) the panel sits beside the page; below, it's a bottom
+ * sheet (phones, narrow windows).
+ */
+const WIDE = 1024
 
 // Set only when localStorage rejects a write, so the choice still holds for the session.
 let memoryFallback: boolean | null = null
@@ -32,13 +36,6 @@ function writeOpen(open: boolean): void {
   listeners.forEach((cb) => cb())
 }
 
-const readWide = (): boolean => window.matchMedia?.(WIDE).matches ?? true
-const subscribeWide = (cb: () => void): (() => void) => {
-  const query = window.matchMedia?.(WIDE)
-  query?.addEventListener?.('change', cb)
-  return () => query?.removeEventListener?.('change', cb)
-}
-
 /**
  * Whether a page's filter panel is open and how it shows. The side panel stays open from page to
  * page and between runs; a bottom sheet is opened each time and belongs to its page.
@@ -48,7 +45,7 @@ export function useFilterPanel(): {
   open: boolean
   setOpen: (open: boolean) => void
 } {
-  const wide = useSyncExternalStore(subscribeWide, readWide)
+  const wide = usePageWide(WIDE)
   const sideOpen = useSyncExternalStore(subscribeOpen, readOpen)
   const [sheetOpen, setSheetOpen] = useState(false)
   const setOpen = useCallback(

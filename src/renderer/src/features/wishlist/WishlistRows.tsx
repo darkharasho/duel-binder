@@ -65,7 +65,7 @@ function WantStepper({
     <div
       role="group"
       aria-label={`Copies wanted of ${label}`}
-      className="flex items-center gap-1 max-md:mr-auto max-md:pl-[3.75rem]"
+      className="flex items-center gap-1 page-sm:mr-auto page-sm:pl-[3.75rem]"
     >
       <span className="mr-1 text-xs text-muted-foreground">Want</span>
       <Button
@@ -118,11 +118,11 @@ export function WishlistRows({
         const label = `${item.card.name} ${p.setCode} ${p.setRarity}`
         const friends = owners?.get(item.pkey)
         return (
-          <li key={item.pkey} className="flex items-center gap-3 py-2.5 max-md:flex-wrap">
+          <li key={item.pkey} className="flex items-center gap-3 py-2.5 page-sm:flex-wrap">
             <button
               type="button"
               onClick={() => onOpen(item)}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring max-md:basis-full"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring page-sm:basis-full"
             >
               <CardArt
                 imageId={item.imageId}

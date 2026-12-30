@@ -276,7 +276,7 @@
 }
 
 /* Pockets are smaller on a phone. */
-@media (max-width: 767px) {
+@container page (width < 568px) {
   .binder-page {
     padding: 6px;
   }

@@ -82,7 +82,7 @@ function TileSkeleton(): React.JSX.Element {
 
 /** The grid the card pages share (Collection, Browse), filled with shimmering tiles. */
 export const CARD_GRID =
-  'grid grid-cols-[repeat(auto-fill,minmax(calc(150px*var(--card-scale,1)),1fr))] gap-x-4 gap-y-6 max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-4'
+  'grid grid-cols-[repeat(auto-fill,minmax(calc(150px*var(--card-scale,1)),1fr))] gap-x-4 gap-y-6 page-sm:grid-cols-3 page-sm:gap-x-2 page-sm:gap-y-4'
 
 /** A grid of tile shapes standing in for a page's cards while they load. */
 export function CardGridSkeleton({

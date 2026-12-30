@@ -75,14 +75,14 @@ const Tile = memo(function Tile({
 }): React.JSX.Element {
   const caught = tile.copies > 0
   return (
-    <li className="lazy-item [--lazy-h:128px] max-md:[--lazy-h:85px]">
+    <li className="lazy-item [--lazy-h:128px] page-sm:[--lazy-h:85px]">
       <button
         type="button"
         data-caught={caught}
         onClick={() => onOpen(tile.dexNo)}
         className="relative flex aspect-square w-full flex-col items-center justify-center rounded-md p-1.5 text-center outline-none transition-colors duration-150 hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <DexSprite dexNo={tile.dexNo} caught={caught} className="size-16 max-md:size-12" />
+        <DexSprite dexNo={tile.dexNo} caught={caught} className="size-16 page-sm:size-12" />
         <span
           data-dex-name
           className={cn('w-full truncate text-xs font-medium', !caught && 'font-normal')}
@@ -133,7 +133,7 @@ export function PokedexGrid({
               </div>
               <DexBar caught={p.caught} total={p.total} className="h-0.5" />
             </div>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2 max-md:grid-cols-4 max-md:gap-1.5">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2 page-sm:grid-cols-4 page-sm:gap-1.5">
               {genTiles.map((t) => (
                 <Tile key={t.dexNo} tile={t} onOpen={onOpen} />
               ))}

@@ -223,7 +223,7 @@ export function BrowsePage({ onAddCard }: Props): React.JSX.Element {
 
   return (
     <div className="flex items-start">
-      <div className="min-w-0 flex-1 space-y-5 p-8 max-md:p-4">
+      <div className="min-w-0 flex-1 space-y-5 p-8 page-sm:p-4">
         <PageHeader
           title="Browse"
           stats={
@@ -292,11 +292,11 @@ export function BrowsePage({ onAddCard }: Props): React.JSX.Element {
             )}
           </div>
         ) : pages.isPending ? (
-          <CardGridSkeleton className="grid grid-cols-[repeat(auto-fill,minmax(calc(140px*var(--card-scale,1)),1fr))] gap-x-4 gap-y-6 max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-4" />
+          <CardGridSkeleton className="grid grid-cols-[repeat(auto-fill,minmax(calc(140px*var(--card-scale,1)),1fr))] gap-x-4 gap-y-6 page-sm:grid-cols-3 page-sm:gap-x-2 page-sm:gap-y-4" />
         ) : (
           <ul
             aria-label="All cards"
-            className="grid grid-cols-[repeat(auto-fill,minmax(calc(140px*var(--card-scale,1)),1fr))] gap-x-4 gap-y-6 max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-4"
+            className="grid grid-cols-[repeat(auto-fill,minmax(calc(140px*var(--card-scale,1)),1fr))] gap-x-4 gap-y-6 page-sm:grid-cols-3 page-sm:gap-x-2 page-sm:gap-y-4"
           >
             {cards.map((c) => (
               <li

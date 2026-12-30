@@ -255,7 +255,7 @@ export function SetsPage({
       )}
       <div hidden={openSet !== null}>
         <div className="flex items-start">
-          <div className="min-w-0 flex-1 space-y-4 p-8 max-md:p-4">
+          <div className="min-w-0 flex-1 space-y-4 p-8 page-sm:p-4">
             <PageHeader
               title="Sets"
               stats={

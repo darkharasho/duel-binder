@@ -30,6 +30,6 @@ export const NUMBERED_TILE_HEART = 'col-start-1 row-start-2 mr-1.5 self-center j
 /** A tile heart button's look and reach (see FavouriteHeart); `data-on` keeps it shown. */
 export const HEART_BUTTON = [
   'relative z-10 grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-opacity hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-  "after:absolute after:-inset-1 after:content-[''] max-md:after:-inset-2.5 [@media(pointer:coarse)]:after:-inset-2.5",
-  'opacity-0 focus-visible:opacity-100 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 data-[on=true]:opacity-100 max-md:opacity-100 [@media(pointer:coarse)]:opacity-100'
+  "after:absolute after:-inset-1 after:content-[''] page-sm:after:-inset-2.5 [@media(pointer:coarse)]:after:-inset-2.5",
+  'opacity-0 focus-visible:opacity-100 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 data-[on=true]:opacity-100 page-sm:opacity-100 [@media(pointer:coarse)]:opacity-100'
 ].join(' ')

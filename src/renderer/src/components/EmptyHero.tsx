@@ -27,13 +27,13 @@ export function EmptyHero({
   return (
     <section
       aria-labelledby={id}
-      className={cn('mx-auto max-w-4xl pt-10 pb-6 max-md:pt-4', className)}
+      className={cn('mx-auto max-w-4xl pt-10 pb-6 page-sm:pt-4', className)}
     >
       <div className="flex flex-col items-center text-center">
         <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
           {eyebrow ?? def.name}
         </p>
-        <h2 id={id} className="mt-2 text-3xl font-semibold tracking-tight max-md:text-2xl">
+        <h2 id={id} className="mt-2 text-3xl font-semibold tracking-tight page-sm:text-2xl">
           {title}
         </h2>
         <p className="mt-2 max-w-md text-sm text-muted-foreground">{blurb}</p>
@@ -50,18 +50,18 @@ export function EmptySteps({
   steps: readonly { icon: LucideIcon; title: string; text: string }[]
 }): React.JSX.Element {
   return (
-    <ol className="mt-14 grid grid-cols-3 gap-5 max-md:grid-cols-1 max-md:gap-3">
+    <ol className="mt-14 grid grid-cols-3 gap-5 page-sm:grid-cols-1 page-sm:gap-3">
       {steps.map(({ icon: Icon, title, text }, i) => (
-        <li key={title} className="max-md:flex max-md:items-start max-md:gap-4">
-          <div className="flex items-center gap-3 max-md:shrink-0">
+        <li key={title} className="page-sm:flex page-sm:items-start page-sm:gap-4">
+          <div className="flex items-center gap-3 page-sm:shrink-0">
             <span className="grid size-9 place-items-center rounded-full bg-chip">
               <Icon aria-hidden className="size-[18px] text-foreground/80" />
             </span>
-            <span className="font-mono text-xs text-muted-foreground max-md:hidden">
+            <span className="font-mono text-xs text-muted-foreground page-sm:hidden">
               {String(i + 1).padStart(2, '0')}
             </span>
           </div>
-          <div className="mt-4 max-md:mt-0">
+          <div className="mt-4 page-sm:mt-0">
             <p className="text-sm font-semibold">{title}</p>
             <p className="mt-1 text-sm text-muted-foreground">{text}</p>
           </div>

@@ -125,17 +125,17 @@ function RecentlyAdded({
   onOpen: (entry: EntryView) => void
 }): React.JSX.Element {
   return (
-    <section className="lg:col-span-2 xl:col-span-1">
+    <section className="page-lg:col-span-2 page-xl:col-span-1">
       <h2 className="mb-3 text-sm font-semibold">Recently added</h2>
       {entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">No data yet</p>
       ) : (
         <ul
           aria-label="Recently added"
-          className="-mx-1.5 grid gap-x-6 lg:grid-cols-2 xl:grid-cols-1 max-md:flex max-md:snap-x max-md:gap-x-2 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:pb-1"
+          className="-mx-1.5 grid gap-x-6 page-lg:grid-cols-2 page-xl:grid-cols-1 page-sm:flex page-sm:snap-x page-sm:gap-x-2 page-sm:overflow-x-auto page-sm:overscroll-x-contain page-sm:pb-1"
         >
           {entries.map((e) => (
-            <li key={e.id} className="min-w-0 max-md:w-56 max-md:shrink-0 max-md:snap-start">
+            <li key={e.id} className="min-w-0 page-sm:w-56 page-sm:shrink-0 page-sm:snap-start">
               <button
                 type="button"
                 onClick={() => onOpen(e)}
@@ -176,7 +176,7 @@ const titleCase = (s: string): string =>
     .join(' ')
 
 /** A stat on one line; under 768 px, a tile in a 2-column grid. */
-const statTile = 'flex gap-1.5 max-md:flex-wrap'
+const statTile = 'flex gap-1.5 page-sm:flex-wrap'
 
 const STALE_MS = 24 * 60 * 60 * 1000
 const isStale = (iso: string | null): boolean => {
@@ -278,12 +278,12 @@ export function MostValuable({
       </div>
       {/* One row of as many as fit, stretched to the full width; the rest sit in zero-height rows, clipped.
           On a phone, all ten in a row that swipes sideways, edge to edge. */}
-      <ul className="-mx-1 grid auto-rows-[0] grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] grid-rows-[auto] gap-x-2 overflow-hidden max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:scroll-px-3 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-3 max-md:[scrollbar-width:none]">
+      <ul className="-mx-1 grid auto-rows-[0] grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] grid-rows-[auto] gap-x-2 overflow-hidden page-sm:-mx-4 page-sm:flex page-sm:snap-x page-sm:snap-mandatory page-sm:scroll-px-3 page-sm:overflow-x-auto page-sm:overscroll-x-contain page-sm:px-3 page-sm:[scrollbar-width:none]">
         {top.slice(0, 10).map((item) =>
           'slab' in item ? (
             <li
               key={`slab-${item.slab.uid}`}
-              className="min-w-0 max-md:w-28 max-md:shrink-0 max-md:snap-start"
+              className="min-w-0 page-sm:w-28 page-sm:shrink-0 page-sm:snap-start"
             >
               <button
                 type="button"
@@ -328,7 +328,7 @@ function EntryTile({
   onOpen: (entry: EntryView) => void
 }): React.JSX.Element {
   return (
-    <li className="min-w-0 max-md:w-28 max-md:shrink-0 max-md:snap-start">
+    <li className="min-w-0 page-sm:w-28 page-sm:shrink-0 page-sm:snap-start">
       <button
         type="button"
         onClick={() => onOpen(e)}
@@ -370,7 +370,7 @@ export function Breakdowns({
 }): React.JSX.Element {
   const { def } = useGame()
   return (
-    <div className="grid gap-10 lg:grid-cols-2 xl:grid-cols-3 max-md:grid-cols-1">
+    <div className="grid gap-10 page-lg:grid-cols-2 page-xl:grid-cols-3 page-sm:grid-cols-1">
       <Breakdown
         title={`By ${def.vocab.rarity.toLowerCase()}`}
         segments={stats.byRarity.map((r, i) => ({
@@ -412,14 +412,14 @@ function Content({
   const close = (): void => setOpen(null)
   return (
     <>
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid gap-x-12 gap-y-8 page-lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <header className="self-end">
           <p className="text-[13px] text-foreground">Your collection is worth</p>
-          <p className="mt-1 text-5xl font-semibold tracking-tight tabular-nums max-md:text-4xl">
+          <p className="mt-1 text-5xl font-semibold tracking-tight tabular-nums page-sm:text-4xl">
             {formatUsd(stats.totalValue)}
           </p>
           <PriceNotes stats={stats} />
-          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-foreground max-md:grid max-md:grid-cols-2 max-md:gap-2">
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-foreground page-sm:grid page-sm:grid-cols-2 page-sm:gap-2">
             <div className={statTile}>
               <span className="font-semibold text-foreground">{stats.totalCards}</span>
               <span>Total cards</span>
@@ -443,7 +443,7 @@ function Content({
                 </span>
               </button>
             )}
-            <div className={cn(statTile, 'items-baseline max-md:col-span-2')}>
+            <div className={cn(statTile, 'items-baseline page-sm:col-span-2')}>
               <span>Prices updated</span>
               <span>{formatRelative(stats.pricesUpdatedAt)}</span>
               {stale && (
@@ -501,7 +501,7 @@ function Content({
 function DashboardSkeleton(): React.JSX.Element {
   return (
     <div role="status" aria-label="Loading your collection" className="space-y-10">
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid gap-x-12 gap-y-8 page-lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="space-y-3 self-end">
           <Skeleton className="h-3.5 w-40" />
           <Skeleton className="h-12 w-56" />
@@ -509,7 +509,7 @@ function DashboardSkeleton(): React.JSX.Element {
         </div>
         <Skeleton className="h-40 w-full rounded-md" />
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-2 overflow-hidden max-md:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-2 overflow-hidden page-sm:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className="w-full" style={{ aspectRatio: '59 / 86' }} />
         ))}
@@ -529,7 +529,7 @@ export function DashboardPage({ onNavigate, onAddCard, onSearch }: Props): React
 
   return (
     <TooltipProvider>
-      <div className="max-w-[1800px] space-y-10 px-8 pb-10 pt-3 max-md:space-y-8 max-md:px-4">
+      <div className="max-w-[1800px] space-y-10 px-8 pb-10 pt-3 page-sm:space-y-8 page-sm:px-4">
         <h1 className="sr-only">Dashboard</h1>
         {data && data.totalCards === 0 ? (
           <StartHere

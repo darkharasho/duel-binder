@@ -4,6 +4,7 @@ import type { AdminPageTab } from '@/features/admin/adminTabs'
 import { pageInGame, useGame } from '@/lib/game'
 import { isWeb } from '@/lib/platform'
 import { track, trackOpen } from '@/lib/usage'
+import { PageAreaContext } from '@/lib/usePageWide'
 import { ArtWash } from './ArtWash'
 import { ArtWashContext, type WashState } from './artWashContext'
 import { MainScrollContext, type MainScroll } from './mainScroll'
@@ -60,6 +61,8 @@ export function AppShell({
     }),
     []
   )
+  // The box pages lay out by. Not <main> itself: its scrollbar would change the measure.
+  const [area, setArea] = useState<HTMLElement | null>(null)
   const [wash, setWash] = useState<WashState | null>(null)
   // Each page opens at its top, not wherever the previous page was scrolled to.
   useLayoutEffect(() => {
@@ -79,11 +82,13 @@ export function AppShell({
       {!isWeb() && <TitleBar />}
       <div className="flex min-h-0 flex-1">
         <Sidebar page={page} onNavigate={onNavigate} onAddCard={onAddCard} />
-        <div className="relative flex min-w-0 flex-1 flex-col">
+        <div ref={setArea} className="@container/page relative flex min-w-0 flex-1 flex-col">
           <SyncBanner />
           <main ref={mainRef} data-main-scroll className="min-h-0 flex-1 overflow-auto">
             <ArtWashContext.Provider value={setWash}>
-              <MainScrollContext.Provider value={scroll}>{children}</MainScrollContext.Provider>
+              <MainScrollContext.Provider value={scroll}>
+                <PageAreaContext.Provider value={area}>{children}</PageAreaContext.Provider>
+              </MainScrollContext.Provider>
             </ArtWashContext.Provider>
           </main>
           <ArtDownloads />

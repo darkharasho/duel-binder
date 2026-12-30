@@ -56,7 +56,7 @@ export function FriendDashboard({
 
   return (
     <TooltipProvider>
-      <div className="max-w-[1800px] space-y-8 p-8 max-md:p-4">
+      <div className="max-w-[1800px] space-y-8 p-8 page-sm:p-4">
         <PageHeader>{header}</PageHeader>
         {stats.isError && !data && (
           <div className="space-y-2">
@@ -75,7 +75,7 @@ export function FriendDashboard({
         {data && data.totalCards > 0 && (
           <>
             <section aria-label="Stats">
-              <div className="grid grid-cols-4 gap-6 max-md:grid-cols-2">
+              <div className="grid grid-cols-4 gap-6 page-sm:grid-cols-2">
                 <Stat label="Total value" value={formatUsd(data.totalValue)} />
                 <Stat label="Cards" value={data.totalCards.toLocaleString()} />
                 <Stat label="Unique" value={data.uniqueCards.toLocaleString()} />

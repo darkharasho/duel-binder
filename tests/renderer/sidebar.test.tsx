@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Sidebar } from '@/components/Sidebar'
+import { ContributeContext } from '@/features/training/contributeContext'
 import type { AccountStatus } from '@shared/types'
 import { createMockApi, renderWithProviders } from './mockApi'
 
@@ -23,17 +24,21 @@ const request = (id: number) => ({
   sentAt: '2026-12-01T00:00:00.000Z'
 })
 
-function renderSidebar(touch: boolean) {
+function renderSidebar(touch: boolean, platform: NodeJS.Platform | 'phone' = 'linux') {
   const onNavigate = vi.fn()
   const onAddCard = vi.fn()
   const api = createMockApi({
+    window: { platform },
     account: { status: async () => status },
     friends: {
       overview: async () => ({ friends: [], incoming: [request(2), request(3)], blocked: [] })
     }
   })
   renderWithProviders(
-    <Sidebar page="collection" onNavigate={onNavigate} onAddCard={onAddCard} touch={touch} />,
+    // A tester, so the Contribute photos row shows.
+    <ContributeContext.Provider value={{ testerGame: 'mtg', open: vi.fn() }}>
+      <Sidebar page="collection" onNavigate={onNavigate} onAddCard={onAddCard} touch={touch} />
+    </ContributeContext.Provider>,
     { api }
   )
   return { onNavigate, onAddCard }
@@ -44,7 +49,11 @@ async function rows(): Promise<HTMLElement[]> {
   const friends = await screen.findByRole('button', { name: 'Friends, 2 requests' })
   const nav = screen.getByRole('navigation', { name: 'Main' })
   expect(nav).toContainElement(friends)
-  return [...within(nav).getAllByRole('button'), screen.getByRole('button', { name: 'Settings' })]
+  return [
+    ...within(nav).getAllByRole('button'),
+    screen.getByRole('button', { name: 'Contribute photos' }),
+    screen.getByRole('button', { name: 'Settings' })
+  ]
 }
 
 afterEach(() => {
@@ -76,12 +85,21 @@ describe('Sidebar with touch', () => {
     expect(screen.queryByRole('button', { name: 'Admin' })).not.toBeInTheDocument()
   })
 
-  it('lists Scan and Sessions and navigates', async () => {
-    const { onNavigate } = renderSidebar(true)
+  it('lists Scan and Sessions on the phone, and navigates', async () => {
+    // A web build lists the scanner only because of touch.
+    const { onNavigate } = renderSidebar(true, 'phone')
     await rows()
     expect(screen.getByRole('button', { name: 'Sessions' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Scan' }))
     expect(onNavigate).toHaveBeenCalledWith('scan')
+  })
+})
+
+describe('Sidebar wordmark', () => {
+  it.each([true, false])('keeps its tight line height (touch: %s)', async (touch) => {
+    renderSidebar(touch)
+    await rows()
+    expect(screen.getByText('Duel Binder')).toHaveClass('leading-none')
   })
 })
 

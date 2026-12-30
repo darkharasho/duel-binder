@@ -55,8 +55,10 @@ export function Sidebar({
           />
           <span
             className={cn(
-              'whitespace-nowrap font-display leading-none',
-              touch ? 'text-[20px]' : 'text-[24px]'
+              'whitespace-nowrap font-display',
+              touch ? 'text-[20px]' : 'text-[24px]',
+              // After the size, or tailwind-merge drops it.
+              'leading-none'
             )}
           >
             Duel Binder

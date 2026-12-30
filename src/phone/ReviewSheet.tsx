@@ -323,7 +323,7 @@ export function ReviewSheet({
           'absolute z-30 flex flex-col rounded-t-[28px] bg-popover shadow-2xl animate-in slide-in-from-bottom duration-200',
           stream
             ? 'inset-x-0 bottom-0 h-[60%] landscape:inset-y-0 landscape:right-0 landscape:left-auto landscape:h-full landscape:w-[45%] landscape:rounded-l-[28px] landscape:rounded-tr-none landscape:border-l landscape:border-t-0 landscape:pt-[env(safe-area-inset-top)] landscape:pr-[max(0.75rem,env(safe-area-inset-right))]'
-            : 'inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+0.75rem)]'
+            : 'inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+0.75rem)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
         )}
       >
         <button

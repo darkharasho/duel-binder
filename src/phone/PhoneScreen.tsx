@@ -14,7 +14,7 @@ const BLOBS = [
  */
 export function PhoneScreen({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <main className="relative isolate flex min-h-dvh flex-col items-center overflow-hidden bg-background px-7 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] text-center text-foreground">
+    <main className="relative isolate flex min-h-dvh flex-col items-center overflow-hidden bg-background pl-[calc(1.75rem+env(safe-area-inset-left))] pr-[calc(1.75rem+env(safe-area-inset-right))] pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] text-center text-foreground">
       <div
         aria-hidden
         data-testid="phone-blobs"

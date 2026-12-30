@@ -107,7 +107,7 @@ function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[72%] flex-col rounded-[32px] bg-popover shadow-2xl animate-in slide-in-from-bottom duration-200"
+        className="absolute left-[calc(0.5rem+env(safe-area-inset-left))] right-[calc(0.5rem+env(safe-area-inset-right))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[72%] flex-col rounded-[32px] bg-popover shadow-2xl animate-in slide-in-from-bottom duration-200"
       >
         <header className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-4">
           <h2 className="truncate font-display text-[32px] leading-none">{title}</h2>
@@ -153,9 +153,7 @@ function Sheet({
                 }}
                 className={cn(
                   'flex min-h-16 cursor-pointer items-center gap-3.5 rounded-2xl px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:bg-chip-on active:text-chip-on-ink',
-                  picked
-                    ? 'bg-chip-on text-chip-on-ink'
-                    : 'bg-chip'
+                  picked ? 'bg-chip-on text-chip-on-ink' : 'bg-chip'
                 )}
               >
                 {o.badge && (

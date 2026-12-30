@@ -27,6 +27,9 @@ export const useTabsFrame = (): boolean => useContext(PhoneFrameContext) === 'ta
 /** The tabs of the group the page is in, for under its title. Null outside the tabs frame. */
 export const GroupTabsContext = createContext<React.ReactNode>(null)
 
+/** The switch to a page the rail has no icon for, for beside the game pill. Null in other frames. */
+export const PageToggleContext = createContext<React.ReactNode>(null)
+
 /** True where a page takes its phone layout: the phone app in any frame but the sidebar. */
 export function useCompactLayout(): boolean {
   const frame = useContext(PhoneFrameContext)

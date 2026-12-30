@@ -18,6 +18,7 @@ import type { Page } from '@/components/AppShell'
 import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { GameProvider } from '@/lib/game'
 import { PhoneFrameContext, type PhoneFrame } from '@/lib/phoneFrame'
+import type { GradedCopy } from '@shared/graded'
 import type { DataChannel } from '../../src/main/ipc/dataHandlers'
 import { App } from '../../src/phone/App'
 import type { PhoneStore } from '../../src/phone/data/store'
@@ -44,6 +45,52 @@ const ICONS = [
   'Friends',
   'Settings'
 ]
+
+const slab: GradedCopy = {
+  uid: 'g1',
+  game: 'ygo',
+  pkey: 'a',
+  company: 'PSA',
+  grade: '9',
+  label: '',
+  cert: '1234567',
+  subgrades: '',
+  value: 40,
+  paid: null,
+  notes: '',
+  card: {
+    id: 101,
+    name: 'Dark Magician',
+    type: 'Normal Monster',
+    frameType: 'normal',
+    race: 'Spellcaster',
+    attribute: 'DARK',
+    level: 7,
+    linkval: null,
+    atk: 2500,
+    def: 2100,
+    archetype: null,
+    desc: 'A wizard.',
+    tcgplayerPrice: 1
+  },
+  printing: {
+    id: 1,
+    cardId: 101,
+    setName: 'Legend of Blue Eyes',
+    setCode: 'LOB-EN005',
+    setRarity: 'Ultra Rare',
+    setRarityCode: '(UR)',
+    language: 'en',
+    setPrice: 10,
+    missingFromApi: false
+  },
+  imageId: 101,
+  folderUid: null,
+  printingScan: true,
+  rawPrice: 10,
+  market: null,
+  createdAt: '2026-01-01T00:00:00Z'
+}
 
 const nav = (): HTMLElement => screen.getByRole('navigation', { name: 'Main' })
 const icon = (name: string): HTMLElement => within(nav()).getByRole('button', { name })
@@ -398,7 +445,8 @@ describe('the rail frame', () => {
       'games:active': () => active,
       'games:setActive': (g: GameId) => void (active = g),
       'sets:list': () => [metalRaidersChecklist.set],
-      'sets:checklist': () => metalRaidersChecklist
+      'sets:checklist': () => metalRaidersChecklist,
+      'graded:list': () => [slab]
     }
     const store: PhoneStore = {
       ...base,
@@ -472,6 +520,120 @@ describe('the rail frame', () => {
     expect(search).toBeInTheDocument()
     setPhoneFrame('rail')
     expect(search).toBeInTheDocument()
+  })
+
+  describe('its page switches', () => {
+    const main = (): ReturnType<typeof within> => within(screen.getByRole('main'))
+    const title = (name: string): Promise<HTMLElement> =>
+      main().findByRole('heading', { name, level: 1 })
+    const part = (name: string): HTMLElement => main().getByRole('radio', { name })
+    const parts = (): (string | null)[] =>
+      main()
+        .queryAllByRole('radio')
+        .filter((b) => b.closest('[data-page-toggle]'))
+        .map((b) => b.textContent)
+    const open = async (name: string): Promise<void> => {
+      await screen.findByRole('navigation', { name: 'Main' })
+      await userEvent.click(icon(name))
+      await title(name)
+    }
+
+    it('the folded Duo reaches Graded from Collection and back', async () => {
+      renderApp()
+      await open('Collection')
+      expect(parts()).toEqual(['Cards', 'Graded'])
+      expect(part('Cards')).toBeChecked()
+      for (const name of ['Cards', 'Graded']) expect(part(name)).toHaveClass('h-[44px]')
+      await userEvent.click(part('Graded'))
+      expect(await title('Graded')).toBeInTheDocument()
+      expect(part('Graded')).toBeChecked()
+      // The tapped switch is gone with its page, so the new one takes the focus.
+      expect(part('Graded')).toHaveFocus()
+      expect(current()).toEqual(['Collection'])
+      // The part shown stays on.
+      await userEvent.click(part('Graded'))
+      expect(part('Graded')).toBeChecked()
+      await userEvent.click(part('Cards'))
+      expect(await title('Collection')).toBeInTheDocument()
+    })
+
+    it('offers the Pokédex on Sets for Pokémon only', async () => {
+      renderApp(['pkm', 'ygo'])
+      await open('Sets')
+      expect(parts()).toEqual(['Sets', 'Pokédex'])
+      // Beside the game pill.
+      const pill = main().getByRole('button', { name: /^Switch game/ })
+      expect(pill.nextElementSibling).toContainElement(part('Pokédex'))
+      await userEvent.click(part('Pokédex'))
+      expect(await title('Pokédex')).toBeInTheDocument()
+      expect(
+        main().getByRole('button', { name: /^Switch game/ }).nextElementSibling
+      ).toContainElement(part('Pokédex'))
+      expect(current()).toEqual(['Sets'])
+      // Yu-Gi-Oh! has no Pokédex, so the page goes too.
+      await userEvent.click(main().getByRole('button', { name: /^Switch game/ }))
+      await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Yu-Gi-Oh!' }))
+      expect(await title('Dashboard')).toBeInTheDocument()
+      expect(current()).toEqual(['Dashboard'])
+      await open('Sets')
+      expect(parts()).toEqual([])
+    })
+
+    it.each(['Dashboard', 'Binders', 'Decks', 'Wishlist', 'Browse', 'Friends', 'Settings'])(
+      '%s has none',
+      async (name) => {
+        renderApp(['pkm'])
+        await open(name)
+        expect(parts()).toEqual([])
+      }
+    )
+
+    it('an open set has none', async () => {
+      renderApp(['pkm'])
+      await open('Sets')
+      await userEvent.click(await screen.findByRole('button', { name: /Metal Raiders/ }))
+      const search = await screen.findByRole('searchbox', { name: 'Search this set' })
+      const head = search.closest<HTMLElement>('[data-page-header]')!
+      expect(head.querySelector('[data-page-toggle]')).toBeNull()
+    })
+
+    it('unfolding on Graded keeps it open and marks its own sidebar row', async () => {
+      renderApp()
+      await open('Collection')
+      await userEvent.click(part('Graded'))
+      const heading = await title('Graded')
+      setPhoneFrame('sidebar')
+      expect(heading).toBeInTheDocument()
+      expect(parts()).toEqual([])
+      expect(screen.getByRole('button', { name: 'Graded' })).toHaveAttribute('aria-current', 'page')
+      expect(screen.getByRole('button', { name: 'Collection' })).not.toHaveAttribute('aria-current')
+      setPhoneFrame('tabs')
+      expect(heading).toBeInTheDocument()
+      expect(parts()).toEqual([])
+      setPhoneFrame('rail')
+      expect(heading).toBeInTheDocument()
+      expect(part('Graded')).toBeChecked()
+    })
+
+    it.each([
+      ['Collection', 'Graded', 'Search graded cards'],
+      ['Sets', 'Pokédex', 'Search Pokédex']
+    ])('folding while typing on %s, %s keeps the text and the place', async (from, to, label) => {
+      renderApp(['pkm'])
+      await open(from)
+      await userEvent.click(part(to))
+      const search = await screen.findByRole('searchbox', { name: label })
+      await userEvent.type(search, 'a')
+      const page = screen.getByRole('main')
+      page.scrollTop = 40
+      for (const frame of ['sidebar', 'rail', 'tabs', 'rail'] as const) {
+        setPhoneFrame(frame)
+        expect(search).toBeInTheDocument()
+        expect(search).toHaveValue('a')
+        expect(search).toHaveFocus()
+        expect(page.scrollTop).toBe(40)
+      }
+    })
   })
 
   it('scrolls the last row clear of the home indicator', async () => {

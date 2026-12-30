@@ -12,7 +12,7 @@ import { api, mutationInvalidationKeys } from '@/lib/api'
 import { useFriendsOverview } from '@/lib/friends'
 import { GameProvider, pageInGame, useGame } from '@/lib/game'
 import type { GameId } from '@shared/games'
-import { GroupTabsContext, PhoneFrameContext } from '@/lib/phoneFrame'
+import { GroupTabsContext, PageToggleContext, PhoneFrameContext } from '@/lib/phoneFrame'
 import { PageAreaContext } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
 import { closeOpenInPage, useBackHandler } from './backButton'
@@ -31,6 +31,7 @@ import { AccountButton } from './nav/AccountButton'
 import { BottomTabs } from './nav/BottomTabs'
 import { groupOf, type TabGroup } from './nav/groups'
 import { GroupTabs } from './nav/GroupTabs'
+import { PageToggle } from './nav/PageToggle'
 import { Rail } from './nav/Rail'
 import { useKeepPlace } from './useKeepPlace'
 import { usePhoneFrame } from './usePhoneFrame'
@@ -119,6 +120,7 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   const frame = usePhoneFrame()
   const sidebar = frame === 'sidebar'
   const tabbed = frame === 'tabs'
+  const rail = frame === 'rail'
   // Noted in every frame, so a phone unfolded and folded again still has it.
   const [last, setLast] = useState<Partial<Record<TabGroup, Page>>>({})
   const group = groupOf(page)
@@ -167,6 +169,10 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
     () =>
       tabbed && group ? <GroupTabs group={group} page={page} onNavigate={onNavigate} /> : null,
     [tabbed, group, page, onNavigate]
+  )
+  const pageToggle = useMemo(
+    () => (rail ? <PageToggle page={page} onNavigate={onNavigate} def={def} /> : null),
+    [rail, page, onNavigate, def]
   )
   // Android's back from any other page (the scanner included) goes Home; from Home it leaves.
   useBackHandler(page !== 'dashboard', () => onNavigate('dashboard'))
@@ -235,28 +241,30 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
               <MainScrollContext.Provider value={scroll}>
                 <PageAreaContext.Provider value={area}>
                   <GroupTabsContext.Provider value={groupTabs}>
-                    <PageSwitch
-                      pages={pages}
-                      // Only what the frame's own navigation leaves out.
-                      account={
-                        tabbed && (
-                          <AccountButton user={user} onOpen={() => onNavigate('settings')} />
-                        )
-                      }
-                      onOpenSessions={
-                        !sidebar && pageInGame('sessions', def)
-                          ? () => onNavigate('sessions')
-                          : undefined
-                      }
-                      scan={
-                        <ScannerScreen
-                          engineFactory={engineFactory}
-                          onClose={() => onNavigate('dashboard')}
-                          onOpenSettings={() => onNavigate('settings')}
-                        />
-                      }
-                      settings={<Settings onContribute={(g) => void openContribute(g)} />}
-                    />
+                    <PageToggleContext.Provider value={pageToggle}>
+                      <PageSwitch
+                        pages={pages}
+                        // Only what the frame's own navigation leaves out.
+                        account={
+                          tabbed && (
+                            <AccountButton user={user} onOpen={() => onNavigate('settings')} />
+                          )
+                        }
+                        onOpenSessions={
+                          !sidebar && pageInGame('sessions', def)
+                            ? () => onNavigate('sessions')
+                            : undefined
+                        }
+                        scan={
+                          <ScannerScreen
+                            engineFactory={engineFactory}
+                            onClose={() => onNavigate('dashboard')}
+                            onOpenSettings={() => onNavigate('settings')}
+                          />
+                        }
+                        settings={<Settings onContribute={(g) => void openContribute(g)} />}
+                      />
+                    </PageToggleContext.Provider>
                   </GroupTabsContext.Provider>
                 </PageAreaContext.Provider>
               </MainScrollContext.Provider>

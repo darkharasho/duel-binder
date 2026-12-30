@@ -26,6 +26,8 @@ import { ReportDialog } from './ReportDialog'
  * beside it go under it. `friend` is a friend's name with the picture in the same box.
  */
 const PHONE_ROW = {
+  // Room between rows for the finger-sized areas of a wrapped row's buttons and the next name.
+  list: 'space-y-2.5',
   row: 'flex-wrap gap-y-2.5',
   name: 'basis-[140px]',
   friend: 'basis-[184px] touch-target',
@@ -34,7 +36,14 @@ const PHONE_ROW = {
   button: 'touch-target'
 }
 /** Elsewhere the row is one line, and the buttons' group isn't a box of its own. */
-const ROW: typeof PHONE_ROW = { row: '', name: '', friend: '', buttons: 'contents', button: '' }
+const ROW: typeof PHONE_ROW = {
+  list: 'space-y-2',
+  row: '',
+  name: '',
+  friend: '',
+  buttons: 'contents',
+  button: ''
+}
 
 type Confirming = { id: number; action: 'unfriend' | 'block' }
 
@@ -175,7 +184,7 @@ export function FriendsPage(): React.JSX.Element {
   const sent = outgoing.length > 0 && (
     <section aria-label="Sent requests" className="space-y-2">
       <h2 className="text-sm font-semibold">Sent</h2>
-      <ul className="space-y-2">
+      <ul className={look.list}>
         {outgoing.map((r) => (
           <li key={r.id} className={cn('flex items-center gap-3', look.row)}>
             <FriendAvatar user={r} />
@@ -229,7 +238,7 @@ export function FriendsPage(): React.JSX.Element {
       {data && data.incoming.length > 0 && (
         <section aria-label="Friend requests" className="space-y-2">
           <h2 className="text-sm font-semibold">Requests</h2>
-          <ul className="space-y-2">
+          <ul className={look.list}>
             {data.incoming.map((r) => (
               <li key={r.id} className={cn('flex items-center gap-3 page-sm:flex-wrap', look.row)}>
                 <FriendAvatar user={r} />
@@ -281,7 +290,7 @@ export function FriendsPage(): React.JSX.Element {
             {(data.incoming.length > 0 || outgoing.length > 0 || data.blocked.length > 0) && (
               <h2 className="text-sm font-semibold">Friends</h2>
             )}
-            <ul className="space-y-2">
+            <ul className={look.list}>
               {data.friends.map((f) => (
                 <li
                   key={f.id}
@@ -346,7 +355,7 @@ export function FriendsPage(): React.JSX.Element {
       {data && data.blocked.length > 0 && (
         <section aria-label="Blocked" className="space-y-2">
           <h2 className="text-sm font-semibold">Blocked</h2>
-          <ul className="space-y-2">
+          <ul className={look.list}>
             {data.blocked.map((b) => (
               <li key={b.id} className={cn('flex items-center gap-3', look.row)}>
                 <FriendAvatar user={b} />

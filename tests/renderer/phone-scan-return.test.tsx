@@ -204,6 +204,33 @@ describe('closing Scan', () => {
     }
   )
 
+  it('the frosted glass behind the pinned search is there at once, not faded in again', async () => {
+    // jsdom lays nothing out: the row has a box while it isn't hidden, at the top of the page.
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return (this.closest('[style*="display: none"]') ? [] : [{}]) as unknown as DOMRectList
+    })
+    await open('sidebar')
+    const search = await searched('sidebar')
+    const header = search.closest('[data-page-header]')!
+    fireEvent.scroll(screen.getByRole('main'))
+    expect(header).toHaveAttribute('data-pinned')
+    await scan()
+    const letGo = vi.fn()
+    const watch = new MutationObserver(letGo)
+    watch.observe(header, { attributeFilter: ['data-pinned'] })
+    await close()
+    kept(search)
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    watch.disconnect()
+    expect(letGo).not.toHaveBeenCalled()
+    // Still let go of at the top.
+    screen.getByRole('main').scrollTop = 0
+    fireEvent.scroll(screen.getByRole('main'))
+    expect(header).not.toHaveAttribute('data-pinned')
+  })
+
   it("Android's back from Scan does the same, then Home, then leaves", async () => {
     await open()
     const search = await searched()

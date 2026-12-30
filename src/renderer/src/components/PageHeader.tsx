@@ -48,18 +48,23 @@ function usePin(
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     const scroller = el.closest('[data-main-scroll]')
-    const onScroll = (): void => {
+    const isHeld = (): boolean => {
       const row = pin()
       // A page kept mounted but hidden (the Sets list under an open set) has no boxes: never held.
-      if (!row || !scroller || row.getClientRects().length === 0) return setPinned(false)
+      if (!row || !scroller || row.getClientRects().length === 0) return false
       const scrollerTop = scroller.getBoundingClientRect().top
       const fromTop = row.getBoundingClientRect().top - scrollerTop
-      const held = scroller.scrollTop > 0 && fromTop <= PIN_GAP + 0.5
-      setPinned(held)
+      return scroller.scrollTop > 0 && fromTop <= PIN_GAP + 0.5
     }
-    onScroll()
+    const onScroll = (): void => setPinned(isHeld())
+    // Closing Scan shows the page again, and the shell then scrolls it back to where it was. So a
+    // row held before is let go of only after that, or what's behind it would fade in again.
+    let later = 0
+    if (isHeld()) setPinned(true)
+    else later = requestAnimationFrame(onScroll)
     scroller?.addEventListener('scroll', onScroll, { passive: true })
     return () => {
+      cancelAnimationFrame(later)
       ro.disconnect()
       scroller?.removeEventListener('scroll', onScroll)
     }

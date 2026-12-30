@@ -314,6 +314,9 @@ describe('friends page', () => {
       expect(group.classList.contains('gap-y-3')).toBe(platform === 'phone')
       // Between the 36 px name, reaching 4 past its box, and buttons under it: 10.
       expect(group.closest('li')!.classList.contains('gap-y-2.5')).toBe(platform === 'phone')
+      // The same between a wrapped row's last buttons (6 past) and the next row's name (4 past).
+      for (const li of screen.getAllByRole('listitem'))
+        expect(li.parentElement).toHaveClass(platform === 'phone' ? 'space-y-2.5' : 'space-y-2')
       await userEvent.click(screen.getByRole('button', { name: 'Unfriend' }))
       expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
       check()

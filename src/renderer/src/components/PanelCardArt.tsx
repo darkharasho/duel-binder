@@ -120,7 +120,11 @@ export function PanelCardArt({
       )}
       <div
         style={aspectVar}
-        className="relative flex items-center justify-center gap-3 min-[900px]:hidden"
+        className={cn(
+          'relative flex items-center justify-center gap-3',
+          // The phone has no large card beside the panel, so an open iPhone Duo (951 px) keeps this one.
+          !phone && 'min-[900px]:hidden'
+        )}
       >
         {arrows && <NavArrow dir="prev" step={arrows.prev} />}
         {/* The phone's card floats over a soft, blurred glow of its own art. */}

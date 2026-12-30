@@ -95,15 +95,19 @@ function useHold(): {
 /**
  * A closed folding iPhone's navigation: a slim pill of icons in the strip under the clock, in the
  * desktop sidebar's order, with Scan at the bottom. Sized in px, so large text can't push icons
- * out; in a short window the icons scroll and Scan stays put.
+ * out; in a short window the icons scroll and Scan stays put. The lit icon goes back to its page's
+ * list.
  */
 export function Rail({
   page,
   onNavigate,
+  onReturn,
   requests
 }: {
   page: Page
   onNavigate: (page: Page) => void
+  /** The lit icon was tapped. */
+  onReturn: () => void
   /** Friend requests waiting. */
   requests: number
 }): React.JSX.Element {
@@ -150,7 +154,7 @@ export function Rail({
                     }
                     aria-current={current === p ? 'page' : undefined}
                     className="relative flex min-h-[40px] shrink-0 grow items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                    {...holdable(label, () => onNavigate(p))}
+                    {...holdable(label, () => (current === p ? onReturn() : onNavigate(p)))}
                   >
                     {current === p && (
                       <span

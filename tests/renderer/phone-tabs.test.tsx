@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { Me } from '@shared/cloud'
 import { GAMES, type GameId } from '@shared/games'
 import type { DeckDetail } from '@shared/decks/types'
-import type { BinderDetail, BinderSummary } from '@shared/types'
+import type { BinderDetail, BinderSummary, Friend } from '@shared/types'
 import { handleBack } from '@/lib/backStack'
 import type { PhoneFrame } from '@/lib/phoneFrame'
 import type { DataChannel } from '../../src/main/ipc/dataHandlers'
@@ -60,6 +60,15 @@ const deck: DeckDetail = {
   printingArt: {}
 }
 
+const bob: Friend = {
+  id: 7,
+  username: 'bob',
+  displayName: 'Bob',
+  avatarUrl: null,
+  cardCount: 2,
+  updatedAt: null
+}
+
 const bar = (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Tabs' })
 const tab = (name: string | RegExp): HTMLElement =>
   within(screen.getByRole('navigation', { name: 'Tabs' })).getByRole('button', { name })
@@ -88,8 +97,15 @@ function renderApp({
   games = ['ygo'],
   user = SETO,
   frame = 'tabs',
-  requests = 0
-}: { games?: GameId[]; user?: Me; frame?: PhoneFrame; requests?: number } = {}): void {
+  requests = 0,
+  friends = []
+}: {
+  games?: GameId[]
+  user?: Me
+  frame?: PhoneFrame
+  requests?: number
+  friends?: Friend[]
+} = {}): void {
   let active: GameId = games[0]
   const base = fakeStore({}, { account: { state: 'signed-in', user } })
   const answers: Record<string, (...args: never[]) => unknown> = {
@@ -114,9 +130,11 @@ function renderApp({
     invoke: vi.fn(async (channel: DataChannel, args: unknown[]) =>
       answers[channel] ? answers[channel](...(args as never[])) : base.invoke(channel, args)
     ) as PhoneStore['invoke'],
-    portal: vi.fn(async (channel: string) =>
-      channel === 'friends:overview' ? { friends: [], incoming, blocked: [] } : []
-    ) as PhoneStore['portal']
+    portal: vi.fn(async (channel: string) => {
+      if (channel === 'friends:overview') return { friends, incoming, blocked: [] }
+      if (channel === 'friends:decks') return { decks: [deck], cardFacts: {} }
+      return channel === 'friends:deck' ? deck : []
+    }) as PhoneStore['portal']
   }
   setPhoneFrame(frame)
   installPhoneApi(store)
@@ -348,29 +366,6 @@ describe('the tabs frame', () => {
     expect(document.body).toHaveFocus()
   })
 
-  it.each([
-    ['Catalog', 'Sets', /Metal Raiders/],
-    ['My cards', 'Binders', /Dragons/],
-    ['My cards', 'Decks', /Control/]
-  ])('the lit %s tab goes back to the list of %s, then to its top', async (lit, list, item) => {
-    renderApp()
-    await bar()
-    await userEvent.click(tab(lit))
-    await userEvent.click(pageTab(list))
-    await userEvent.click(await main().findByRole('button', { name: item }))
-    await waitFor(() => expect(main().queryByRole('heading', { name: list, level: 1 })).toBeNull())
-    await userEvent.click(tab(lit))
-    expect(await title(list)).toBeInTheDocument()
-    expect(marked(group(lit))).toEqual([list])
-    const row = group(lit)
-    const page = screen.getByRole('main')
-    page.scrollTop = 400
-    await userEvent.click(tab(lit))
-    expect(page.scrollTop).toBe(0)
-    // The same page, not a new one.
-    expect(group(lit)).toBe(row)
-  })
-
   it('the lit tab keeps what is typed on the list', async () => {
     renderApp()
     await bar()
@@ -473,6 +468,72 @@ describe('the tabs frame', () => {
       expect(page.scrollTop).toBe(40)
     }
     expect(marked(group('My cards'))).toEqual(['Collection'])
+  })
+})
+
+describe.each(['tabs', 'rail', 'sidebar'] as const)('the lit icon in the %s frame', (frame) => {
+  /** Taps a page's icon, or its tab and then its page tab. */
+  const go = async (group: string, page: string): Promise<void> => {
+    if (frame !== 'tabs') return userEvent.click(icon(page))
+    await userEvent.click(tab(group))
+    if (group !== page) await userEvent.click(pageTab(page))
+  }
+  const icon = (name: string): HTMLElement =>
+    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  const lit = (group: string, page: string): HTMLElement =>
+    frame === 'tabs' ? tab(group) : icon(page)
+  const start = async (): Promise<void> => {
+    renderApp({ frame, friends: [bob] })
+    await screen.findByRole('navigation', { name: frame === 'tabs' ? 'Tabs' : 'Main' })
+  }
+
+  it.each([
+    ['Catalog', 'Sets', /Metal Raiders/],
+    ['My cards', 'Binders', /Dragons/],
+    ['My cards', 'Decks', /Control/]
+  ])('%s: goes back to the list of %s, then to its top', async (group, page, item) => {
+    await start()
+    await go(group, page)
+    await userEvent.click(await main().findByRole('button', { name: item }))
+    await waitFor(() => expect(main().queryByRole('heading', { name: page, level: 1 })).toBeNull())
+    await userEvent.click(lit(group, page))
+    const heading = await title(page)
+    screen.getByRole('main').scrollTop = 400
+    await userEvent.click(lit(group, page))
+    expect(screen.getByRole('main').scrollTop).toBe(0)
+    // The same page, not a new one.
+    expect(heading).toBeInTheDocument()
+  })
+
+  it("one tap leaves a friend's open deck for the friends list, and the next keeps the list", async () => {
+    await start()
+    await go('Friends', 'Friends')
+    await userEvent.click(await main().findByRole('button', { name: /Bob/ }))
+    await userEvent.click(await main().findByRole('radio', { name: 'Decks' }))
+    await userEvent.click(await main().findByRole('button', { name: /Control/ }))
+    await main().findByRole('heading', { name: 'Control' })
+    await userEvent.click(lit('Friends', 'Friends'))
+    const heading = await title('Friends')
+    expect(main().getByRole('button', { name: /Bob/ })).toBeInTheDocument()
+    await userEvent.type(main().getByRole('textbox'), 'ali')
+    screen.getByRole('main').scrollTop = 400
+    await userEvent.click(lit('Friends', 'Friends'))
+    expect(screen.getByRole('main').scrollTop).toBe(0)
+    expect(heading).toBeInTheDocument()
+    expect(main().getByRole('textbox')).toHaveValue('ali')
+  })
+
+  it('keeps a half-typed binder', async () => {
+    await start()
+    await go('My cards', 'Binders')
+    await userEvent.click(await main().findByRole('button', { name: 'New binder' }))
+    const name = await main().findByRole('textbox', { name: 'Name' })
+    await userEvent.type(name, 'Drag')
+    screen.getByRole('main').scrollTop = 400
+    await userEvent.click(lit('My cards', 'Binders'))
+    expect(screen.getByRole('main').scrollTop).toBe(0)
+    expect(name).toBeInTheDocument()
+    expect(name).toHaveValue('Drag')
   })
 })
 

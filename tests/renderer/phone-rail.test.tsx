@@ -120,7 +120,7 @@ async function renderRail({
   const onNavigate = vi.fn()
   renderWithProviders(
     <GameProvider>
-      <Rail page={page} onNavigate={onNavigate} requests={requests} />
+      <Rail page={page} onNavigate={onNavigate} onReturn={() => {}} requests={requests} />
     </GameProvider>,
     {
       api: createMockApi({

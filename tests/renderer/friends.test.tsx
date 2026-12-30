@@ -285,6 +285,39 @@ describe('friends page', () => {
     }
   )
 
+  it.each(['phone', 'web'] as const)(
+    'its buttons take a finger, on the phone only (%s)',
+    async (platform) => {
+      const api = make(
+        {
+          friends: [bob],
+          incoming: [alice(3)],
+          outgoing: [{ ...alice(4), username: 'carl', displayName: 'Carl' }],
+          blocked: [{ ...alice(5), username: 'dan', displayName: 'Dan' }]
+        },
+        { window: { platform } }
+      )
+      renderWithProviders(<FriendsPage />, { api })
+      await screen.findByText('Alice')
+      const check = (): void => {
+        for (const button of screen
+          .getAllByRole('listitem')
+          .flatMap((li) => within(li).getAllByRole('button')))
+          expect([button.textContent, button.classList.contains('touch-target')]).toEqual([
+            button.textContent,
+            platform === 'phone'
+          ])
+      }
+      check()
+      const group = screen.getAllByRole('button', { name: 'Report' })[0].parentElement!
+      // Two lines of 32 px buttons, each reaching 6 px past its box, need 12 between them.
+      expect(group.classList.contains('gap-y-3')).toBe(platform === 'phone')
+      await userEvent.click(screen.getByRole('button', { name: 'Unfriend' }))
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
+      check()
+    }
+  )
+
   it('accepts and ignores incoming requests, then refetches', async () => {
     const user = userEvent.setup()
     const api = make({

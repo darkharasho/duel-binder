@@ -174,6 +174,11 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
     () => (rail ? <PageToggle page={page} onNavigate={onNavigate} def={def} /> : null),
     [rail, page, onNavigate, def]
   )
+  // The lit tab or icon: out of an open set, binder, deck or friend, else to the top. Nothing opens
+  // anew, so what's typed stays.
+  const onReturn = (): void => {
+    if (!closeOpenInPage()) scroll.set(0)
+  }
   // Android's back from any other page (the scanner included) goes Home; from Home it leaves.
   useBackHandler(page !== 'dashboard', () => onNavigate('dashboard'))
 
@@ -215,7 +220,12 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
         <ShellWash store={washStore} enabled={!scan} />
         {beside && sidebar && (
           <div className="absolute inset-y-0 left-[env(safe-area-inset-left)] flex pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
-            <Sidebar page={page} onNavigate={onNavigate} onAddCard={() => pages.openAdd()} touch />
+            <Sidebar
+              page={page}
+              onNavigate={(p, opts) => (p === page ? onReturn() : onNavigate(p, opts))}
+              onAddCard={() => pages.openAdd()}
+              touch
+            />
           </div>
         )}
         <div ref={setArea} className="@container/page flex min-h-0 flex-1 flex-col">
@@ -304,17 +314,16 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
           <BottomTabs
             page={page}
             onNavigate={onNavigate}
-            // Out of an open set, binder, deck or friend, else to the top.
-            onReturn={() => {
-              if (!closeOpenInPage()) scroll.set(0)
-            }}
+            onReturn={onReturn}
             last={last}
             requests={requests}
           />
         )}
 
         {/* In the strip under the clock, clear of the page. */}
-        {beside && !sidebar && <Rail page={page} onNavigate={onNavigate} requests={requests} />}
+        {beside && !sidebar && (
+          <Rail page={page} onNavigate={onNavigate} onReturn={onReturn} requests={requests} />
+        )}
 
         <PagesAddCard pages={pages} />
       </div>

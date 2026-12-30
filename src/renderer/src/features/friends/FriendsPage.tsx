@@ -28,11 +28,13 @@ import { ReportDialog } from './ReportDialog'
 const PHONE_ROW = {
   row: 'flex-wrap gap-y-2',
   name: 'basis-[140px]',
-  friend: 'basis-[184px]',
-  buttons: 'flex flex-wrap items-center gap-2'
+  friend: 'basis-[184px] touch-target',
+  // Room between two lines of buttons for each one's finger-sized area.
+  buttons: 'flex flex-wrap items-center gap-x-2 gap-y-3',
+  button: 'touch-target'
 }
 /** Elsewhere the row is one line, and the buttons' group isn't a box of its own. */
-const ROW = { row: '', name: '', friend: '', buttons: 'contents' }
+const ROW: typeof PHONE_ROW = { row: '', name: '', friend: '', buttons: 'contents', button: '' }
 
 type Confirming = { id: number; action: 'unfriend' | 'block' }
 
@@ -95,6 +97,7 @@ export function FriendsPage(): React.JSX.Element {
       </span>
       <Button
         size="sm"
+        className={look.button}
         variant="destructive"
         onClick={() => {
           setConfirming(null)
@@ -103,7 +106,12 @@ export function FriendsPage(): React.JSX.Element {
       >
         Confirm
       </Button>
-      <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>
+      <Button
+        size="sm"
+        className={look.button}
+        variant="outline"
+        onClick={() => setConfirming(null)}
+      >
         Cancel
       </Button>
     </>
@@ -111,6 +119,7 @@ export function FriendsPage(): React.JSX.Element {
   const blockButton = (user: FriendUser): React.JSX.Element => (
     <Button
       size="sm"
+      className={look.button}
       variant="ghost"
       disabled={act.isPending}
       onClick={() => setConfirming({ id: user.id, action: 'block' })}
@@ -119,7 +128,12 @@ export function FriendsPage(): React.JSX.Element {
     </Button>
   )
   const reportButton = (user: FriendUser, blocked = false): React.JSX.Element => (
-    <Button size="sm" variant="ghost" onClick={() => setReporting({ user, blocked })}>
+    <Button
+      size="sm"
+      className={look.button}
+      variant="ghost"
+      onClick={() => setReporting({ user, blocked })}
+    >
       Report
     </Button>
   )
@@ -174,6 +188,7 @@ export function FriendsPage(): React.JSX.Element {
             <div className={look.buttons}>
               <Button
                 size="sm"
+                className={look.button}
                 variant="outline"
                 disabled={act.isPending}
                 onClick={() => act.mutate(() => api.friends.cancel(r.id))}
@@ -198,7 +213,7 @@ export function FriendsPage(): React.JSX.Element {
           <p role="alert" className="text-sm text-muted-foreground">
             {friendsErrorMessage(overview.error)}
           </p>
-          <Button variant="outline" onClick={() => void overview.refetch()}>
+          <Button variant="outline" className={look.button} onClick={() => void overview.refetch()}>
             Retry
           </Button>
         </div>
@@ -229,6 +244,7 @@ export function FriendsPage(): React.JSX.Element {
                     <>
                       <Button
                         size="sm"
+                        className={look.button}
                         disabled={act.isPending}
                         onClick={() => act.mutate(() => api.friends.accept(r.id))}
                       >
@@ -236,6 +252,7 @@ export function FriendsPage(): React.JSX.Element {
                       </Button>
                       <Button
                         size="sm"
+                        className={look.button}
                         variant="outline"
                         disabled={act.isPending}
                         onClick={() => act.mutate(() => api.friends.ignore(r.id))}
@@ -308,6 +325,7 @@ export function FriendsPage(): React.JSX.Element {
                       <>
                         <Button
                           size="sm"
+                          className={look.button}
                           variant="outline"
                           onClick={() => setConfirming({ id: f.id, action: 'unfriend' })}
                         >
@@ -339,6 +357,7 @@ export function FriendsPage(): React.JSX.Element {
                 <div className={look.buttons}>
                   <Button
                     size="sm"
+                    className={look.button}
                     variant="outline"
                     disabled={act.isPending}
                     onClick={() => act.mutate(() => api.friends.unblock(b.id))}

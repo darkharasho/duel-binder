@@ -28,7 +28,8 @@ const TABS = (['home', 'cards', 'scanner', 'catalog', 'social'] as const).map(ta
 
 /**
  * A regular phone's navigation: five tabs along the bottom, with Scan raised. My cards and Catalog
- * open on the page last used in them, and the lit tab goes back to its page's list. The scanner is full screen, so the bar hides there.
+ * open on the page last used in them, and the lit tab goes back to its page's list. The scanner is
+ * full screen, so the bar hides there.
  */
 export function BottomTabs({
   page,

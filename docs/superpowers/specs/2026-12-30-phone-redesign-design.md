@@ -59,7 +59,9 @@ Measured on the owner's iPhone Duo (iOS 27.2.1), in points:
 | Open | 951 × 669 | 0, 84, 34, 0 |
 | Unfolded with the app running (simulator only) | 669 × 951 | not measured |
 
-The clock and battery take about x 22–69 from the right edge and y 20–108. The height rule keeps a
+The clock and battery take about x 22–69 from the right edge and y 20–108, but iOS keeps taps in the
+strip further down: on the open phone a button at y 128–172 got none, and one at 178–222 and every one
+below it did. Folded is still to be measured. The height rule keeps a
 regular phone on its side out of the sidebar. If the rail doesn't fit between the clock and the home
 indicator, its list scrolls and Scan stays put.
 
@@ -83,8 +85,7 @@ frame: the page stays mounted and only the frame around it changes.
 
 ### Rail
 
-- A slim pill in the strip, starting below the clock and battery (never above y = 125) and ending above
-  the home indicator.
+- A slim pill in the strip, starting at y = 178 and ending above the home indicator: about 466 tall.
 - Icons only, about 26, in rows at least 40 high: Home, Collection, Binders, Decks, Wishlist; Sets,
   Browse; Friends, Settings; then Scan as a white round button at the bottom.
 - The current page has a dot and a bolder icon. Friends shows the request count. Every icon has its
@@ -121,8 +122,8 @@ was opened from, with its scroll and filters restored rather than kept running b
 
 - Web code only, no native changes, so it can reach App Store installs as a live update.
 - It ships after the App Store launch; the review video shows today's layout.
-- iOS must pass taps in the strip to the app. Being measured on the owner's Duo. If parts of the strip
-  don't work, the rail moves just left of it and the wash fills the strip.
+- iOS passes the strip's taps to the app from y = 178 down (measured open; to be confirmed folded before
+  the rail is built). Nothing tappable goes above that.
 - Android's back button still closes what's open, then goes Home, then leaves, except on Scan (above).
 - Taps in sheets rely on `src/phone/tapMoves.ts` (PR #418).
 

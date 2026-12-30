@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useKeepPlace } from '../../src/phone/useKeepPlace'
 
 /**
@@ -11,8 +11,16 @@ const layout = { width: 667, columns: 5, rowHeight: 200, pinned: 0 }
 let scrollTop = 0
 const observers = new Set<() => void>()
 
-const itemCount = (): number => document.querySelectorAll('main li').length
-const listHeight = (): number => Math.ceil(itemCount() / layout.columns) * layout.rowHeight
+/** The cards of the long list that take up room. Read once a render: jsdom is slow to ask. */
+let laidOut: Map<Element, number> | null = null
+const cards = (): Map<Element, number> =>
+  (laidOut ??= new Map(
+    [...document.querySelectorAll('main [data-long] li:not([hidden])')].map((li, i) => [li, i])
+  ))
+/** The dashboard's one row of tiles above the long list, where a test has it. */
+const rowAbove = (): number => (document.querySelector('[data-row]') ? layout.rowHeight : 0)
+const listHeight = (): number =>
+  rowAbove() + Math.ceil(cards().size / layout.columns) * layout.rowHeight
 const box = (top: number, height: number): DOMRect =>
   ({ top, height, bottom: top + height }) as DOMRect
 
@@ -34,7 +42,7 @@ function fold(to: Partial<typeof layout>): void {
 
 /** The first card at least half in view, and how far its top is from the top of the page. */
 function topCard(): string {
-  const first = [...document.querySelectorAll('main li')].find((li) => {
+  const first = [...cards().keys()].find((li) => {
     const r = li.getBoundingClientRect()
     return r.top + r.height / 2 > layout.pinned
   })!
@@ -45,23 +53,49 @@ function List({
   items,
   keyed = true,
   view = 'grid',
-  page = 'sets'
+  page = 'sets',
+  hides = () => false,
+  row = false,
+  column = false
 }: {
   items: number[]
   keyed?: boolean
   /** Another view mounts every row anew, as the grid and list of sets do. */
   view?: string
   page?: string
+  /** Cards kept mounted but hidden, as Bulk add's search does. */
+  hides?: (i: number) => boolean
+  /** A row of five tiles first, with five more in rows of no height. */
+  row?: boolean
+  /** A list first that stays in view in a wide page, and sits at the top of a narrow one. */
+  column?: boolean
 }): React.JSX.Element {
   const main = useRef<HTMLElement>(null)
+  useLayoutEffect(() => void (laidOut = null))
   useKeepPlace(main, page)
   return (
     <main ref={main}>
       {layout.pinned > 0 && <div data-page-header data-pinned />}
       <ul hidden />
-      <ul>
+      {column && (
+        <div data-keep-place="off">
+          <ul data-column>
+            <li>added</li>
+          </ul>
+        </div>
+      )}
+      {row && (
+        <ul data-row>
+          {range(10).map((i) => (
+            <li key={i} data-flat={i >= 5 || undefined} />
+          ))}
+        </ul>
+      )}
+      <ul data-long>
         {items.map((i) => (
-          <li key={`${view}${i}`}>{keyed ? <button data-nav-key={i}>{i}</button> : i}</li>
+          <li key={`${view}${i}`} hidden={hides(i)}>
+            {keyed ? <button data-nav-key={i}>{i}</button> : i}
+          </li>
         ))}
       </ul>
     </main>
@@ -73,6 +107,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   Object.assign(layout, { width: 667, columns: 5, rowHeight: 200, pinned: 0 })
   scrollTop = 0
+  laidOut = null
   observers.clear()
   vi.stubGlobal(
     'ResizeObserver',
@@ -95,14 +130,18 @@ beforeEach(() => {
     this: HTMLElement
   ) {
     if (this.tagName === 'MAIN') return box(0, VIEW)
-    // Only the list in view has a height; the other is kept mounted but hidden.
-    if (this.tagName === 'UL' && !this.hidden)
-      return box(-document.querySelector('main')!.scrollTop, listHeight())
+    // The top of the page's content.
+    const start = -document.querySelector('main')!.scrollTop
+    const { row, long } = this.dataset
+    if (row !== undefined || this.parentElement?.dataset.row !== undefined)
+      return this.dataset.flat ? box(start + layout.rowHeight, 0) : box(start, layout.rowHeight)
+    if (this.closest('[data-column]')) return box(layout.columns === 5 ? 16 : start, 40)
+    if (long !== undefined) return box(start + rowAbove(), listHeight() - rowAbove())
     if (this.dataset.pinned !== undefined) return box(0, layout.pinned)
-    const i = [...document.querySelectorAll('main li')].indexOf(this)
-    if (i === -1) return box(0, 0)
-    const top = Math.floor(i / layout.columns) * layout.rowHeight
-    return box(top - document.querySelector('main')!.scrollTop, layout.rowHeight)
+    const i = cards().get(this)
+    if (i === undefined) return box(0, 0)
+    const top = rowAbove() + Math.floor(i / layout.columns) * layout.rowHeight
+    return box(start + top, layout.rowHeight)
   })
 })
 afterEach(() => {
@@ -281,6 +320,55 @@ describe('folding in a long list', () => {
       expect(main.scrollTop).toBe(1000)
     }
   )
+
+  it('passes over tiles in rows of no height, for the next list', () => {
+    render(<List items={range(300)} row />)
+    // A quarter of the row of tiles still shows, over the long list's first cards.
+    scrollTo(150)
+    expect(topCard()).toBe('0 at 50')
+    fold(FOLDED)
+    frames()
+    expect(topCard()).toBe('0 at 65')
+    fold(OPEN)
+    frames()
+    expect(topCard()).toBe('0 at 50')
+  })
+
+  it('passes over a list that stays put beside the page', () => {
+    render(<List items={range(300)} column />)
+    scrollTo(4000)
+    fold(FOLDED)
+    frames()
+    expect(topCard()).toBe('99 at 0')
+    fold(OPEN)
+    frames()
+    expect(topCard()).toBe('100 at 0')
+  })
+
+  it.each([
+    ['most', (i: number) => i % 7 !== 0],
+    ['a few', (i: number) => i % 7 === 0],
+    ['the first half', (i: number) => i < 150]
+  ])('finds the card at the top with %s of them hidden', (_name, hides) => {
+    render(<List items={range(600)} hides={hides} />)
+    scrollTo(1000)
+    const card = screen.getByText(parseInt(topCard())).closest('li')!
+    fold(FOLDED)
+    frames()
+    // The very card, wherever in its row it now is.
+    expect(card.getBoundingClientRect().top).toBe(0)
+  })
+
+  it('leaves the page where it is while the card held is hidden', () => {
+    layout.pinned = 80
+    const view = render(<List items={range(300)} />)
+    scrollTo(3920)
+    fold({ ...FOLDED, columns: 5 })
+    const at = screen.getByRole('main').scrollTop
+    act(() => view.rerender(<List items={range(300)} hides={(i) => i === 100} />))
+    frames()
+    expect(screen.getByRole('main').scrollTop).toBe(at)
+  })
 
   it('stays at the top of a page', () => {
     render(<List items={range(300)} />)

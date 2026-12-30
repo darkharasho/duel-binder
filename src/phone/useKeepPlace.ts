@@ -25,24 +25,35 @@ function viewTop(main: HTMLElement): number {
   return pinned ? pinned.getBoundingClientRect().bottom : main.getBoundingClientRect().top
 }
 
-/** The first list item at least half in view. None at the top of a page, which stays at its top. */
+/** The first of a list's items at least half in view. */
+function topItem(items: Element[], top: number): Element | undefined {
+  const inView = (r: DOMRect): boolean => r.height > 0 && r.top + r.height / 2 > top
+  // By halves, as this runs mid-scroll and a list can be thousands long.
+  let low = 0
+  let high = items.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    const r = items[mid].getBoundingClientRect()
+    // Hidden, or in a row of no height, it doesn't say which way to go: look at each instead.
+    if (r.height === 0) return items.find((item) => inView(item.getBoundingClientRect()))
+    if (inView(r)) high = mid
+    else low = mid + 1
+  }
+  return items[low]
+}
+
+/**
+ * The place at the top of the page. None at the very top, which stays there. A list that stays put
+ * beside the page is marked `data-keep-place="off"`.
+ */
 function placeOf(main: HTMLElement): Place | null {
   if (main.scrollTop <= 0) return null
   const top = viewTop(main)
   for (const list of main.querySelectorAll('ul')) {
     // Above the view, or kept mounted but hidden.
     if (list.getBoundingClientRect().bottom <= top) continue
-    // By halves, as this runs mid-scroll and a list can be thousands long.
-    const items = list.children
-    let low = 0
-    let high = items.length
-    while (low < high) {
-      const mid = (low + high) >> 1
-      const r = items[mid].getBoundingClientRect()
-      if (r.top + r.height / 2 > top) high = mid
-      else low = mid + 1
-    }
-    const item = items[low]
+    if (list.closest('[data-keep-place="off"]')) continue
+    const item = topItem([...list.children], top)
     if (!item) continue
     const r = item.getBoundingClientRect()
     const key = item.querySelector<HTMLElement>('[data-nav-key]')?.dataset.navKey
@@ -109,8 +120,9 @@ export function useKeepPlace(ref: React.RefObject<HTMLElement | null>, page: str
       if (item) {
         held.item = item
         const r = item.getBoundingClientRect()
-        const off = r.top - viewTop(main) - held.at * r.height
-        if (Math.abs(off) >= 1) main.scrollTop += off
+        // Hidden since, it has no place to go by.
+        const off = r.height > 0 ? r.top - viewTop(main) - held.at * r.height : 0
+        if (Number.isFinite(off) && Math.abs(off) >= 1) main.scrollTop += off
         if (age >= HOLD_MS) release()
       } else if (held.key === undefined || age >= WAIT_MS) release()
       // The end of the list, so it grows.

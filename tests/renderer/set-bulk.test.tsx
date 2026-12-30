@@ -421,6 +421,9 @@ describe('SetChecklist bulk mode', () => {
     expect(adjust).toHaveBeenCalledWith('Metal Raiders', 'en', PRINTING.beta, 1)
     expect(bulkBox()).toHaveValue('')
     const list = screen.getByRole('list', { name: 'Just added' })
+    // It stays beside the tiles, so a fold keeps a tile's place and not its.
+    expect(list.closest('[data-keep-place="off"]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-keep-place="off"] ul')).toHaveLength(1)
     expect(
       within(list).getByRole('button', { name: 'Undo Beta Knight Common' })
     ).toBeInTheDocument()

@@ -217,7 +217,11 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
 
   return (
     <div className="flex flex-col gap-4 not-page-sm:flex-row not-page-sm:items-start">
-      <div className="space-y-3 not-page-sm:sticky not-page-sm:top-4 not-page-sm:w-72 not-page-sm:shrink-0">
+      {/* It stays put beside the tiles, so the phone keeps a tile's place through a fold, not its. */}
+      <div
+        data-keep-place="off"
+        className="space-y-3 not-page-sm:sticky not-page-sm:top-4 not-page-sm:w-72 not-page-sm:shrink-0"
+      >
         <SearchInput
           label="Type a card number or name"
           placeholder="Search this set by number, name or code"

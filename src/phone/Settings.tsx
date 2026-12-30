@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { GamePill } from '@/components/GameSwitch'
 import { Button } from '@/components/ui/button'
@@ -30,7 +30,7 @@ import type { CardChoice, MergePreview, SignInProvider } from '@shared/account'
 import { MergeDialog } from '@/features/account/MergeDialog'
 import { api } from '@/lib/api'
 import { useGame } from '@/lib/game'
-import { PhoneFrameContext } from '@/lib/phoneFrame'
+import { useRailFrame } from '@/lib/phoneFrame'
 import { contributeGame } from '@/features/training/contributeContext'
 import { APP_PLATFORM, isNativeApp } from '@/lib/portal'
 import type { GameId } from '@shared/games'
@@ -218,7 +218,7 @@ export function Settings({
     }
   }
 
-  const rail = useContext(PhoneFrameContext) === 'rail'
+  const rail = useRailFrame()
   const problems = sync.data?.problems ?? 0
   const age = cardDataAge(catalog.data?.lastSyncAt ?? null)
 

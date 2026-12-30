@@ -3,10 +3,12 @@
 @import '../renderer/src/index.css';
 @source "../renderer/src";
 
-/* On a narrow window sonner's toasts are as wide as the window whatever their right offset, which
+/* On a narrow window sonner's toasts are as wide as the window whatever their right offset, and
+   take the wide window's one, which
    would put them over a closed folding iPhone's rail. They fit between the offsets instead. */
 @media (max-width: 600px) {
-  .toaster[data-sonner-toaster] {
+  .toaster[data-sonner-toaster][data-x-position] {
+    right: var(--mobile-offset-right);
     width: auto;
   }
   .toaster[data-sonner-toaster] [data-sonner-toast] {

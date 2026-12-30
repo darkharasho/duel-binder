@@ -33,6 +33,7 @@ import {
   TILE_NAME
 } from '@/components/tileLayout'
 import { useArtWash } from '@/components/artWashContext'
+import { GamePill } from '@/components/GameSwitch'
 import { LanguageTag } from '@/components/LanguageTag'
 import { PageHeader } from '@/components/PageHeader'
 import { listNav } from '@/components/panelNav'
@@ -62,7 +63,7 @@ import { RarityWishHeart } from '@/components/RarityWishHeart'
 import type { ActiveChip } from '@/lib/filters'
 import { byGame } from '@shared/games'
 import { useGame } from '@/lib/game'
-import { useCompactLayout } from '@/lib/phoneFrame'
+import { useCompactLayout, useRailFrame } from '@/lib/phoneFrame'
 import { isPhone, isWeb } from '@/lib/platform'
 import { createSerialQueue } from '@/lib/serialQueue'
 import { useFilterPanel } from '@/lib/useFilterPanel'
@@ -211,6 +212,7 @@ export function SetChecklist({
   const [bulk, setBulk] = useState(false)
   // The phone's compact layout has the count mode and bulk add in a "⋯" menu, to fit the width.
   const compact = useCompactLayout()
+  const rail = useRailFrame()
   const touch = isPhone() ? 'touch-target' : undefined
   // Card ids shown in bulk mode, frozen so saves never re-filter a card away mid-click.
   const [frozen, setFrozen] = useState<{
@@ -450,11 +452,17 @@ export function SetChecklist({
     <TooltipProvider>
       <div className="flex items-start">
         <div className="min-w-0 flex-1 space-y-4 p-8 page-sm:p-4">
-          <PageHeader>
+          <PageHeader pill={false}>
             {friend && friendHeader}
             <div className="flex flex-wrap items-center gap-2">
               <BackButton onBack={onBack} />
-              <Title className="flex min-w-0 items-center gap-2 text-xl font-semibold">
+              {/* In the rail frame the name has a line to itself, over All sets and the game. */}
+              <Title
+                className={cn(
+                  'flex min-w-0 items-center gap-2 text-xl font-semibold',
+                  rail && 'order-first basis-full'
+                )}
+              >
                 <span className="truncate">
                   {englishSetName(data.set.setName, data.set.setCode)}
                 </span>
@@ -465,6 +473,7 @@ export function SetChecklist({
                   </span>
                 )}
               </Title>
+              {rail && <GamePill />}
             </div>
             <div className="flex flex-wrap items-end gap-3 border-b border-white/[0.08]">
               <UnderlineTabs label="Show" value={filter} options={FILTERS} onChange={setFilter} />

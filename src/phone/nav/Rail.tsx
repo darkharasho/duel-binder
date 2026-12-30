@@ -30,41 +30,57 @@ function useHold(): {
   holdable: (label: string, open: () => void) => React.ComponentProps<'button'>
 } {
   const [held, setHeld] = useState<Held | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const start = useRef<{ x: number; y: number } | null>(null)
+  const holding = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const forgetting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // The finger on an icon. Others are ignored until it's gone.
+  const finger = useRef<{ id: number; x: number; y: number } | null>(null)
   // The name was shown, so the click that may follow isn't a tap.
   const skipClick = useRef(false)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(
+    () => () => {
+      clearTimeout(holding.current)
+      clearTimeout(forgetting.current)
+    },
+    []
+  )
 
-  const end = (): void => {
-    clearTimeout(timer.current)
-    start.current = null
+  const stop = (): void => {
+    clearTimeout(holding.current)
     setHeld(null)
+  }
+  const gone = (e: React.PointerEvent): void => {
+    if (finger.current?.id !== e.pointerId) return
+    finger.current = null
+    stop()
+    // No click may follow, as after a scroll or a long hold on iOS; a later one is a new tap.
+    clearTimeout(forgetting.current)
+    forgetting.current = setTimeout(() => (skipClick.current = false), CLICK_MS)
   }
   const holdable = (label: string, open: () => void): React.ComponentProps<'button'> => ({
     onPointerDown: (e) => {
-      end()
+      // A first finger means any before it has gone, whatever was heard of it.
+      if (finger.current && finger.current.id !== e.pointerId && !e.isPrimary) return
+      stop()
+      clearTimeout(forgetting.current)
       skipClick.current = false
+      finger.current = null
       if (e.button !== 0) return
       const button = e.currentTarget
-      start.current = { x: e.clientX, y: e.clientY }
-      timer.current = setTimeout(() => {
+      finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      holding.current = setTimeout(() => {
         skipClick.current = true
         const r = button.getBoundingClientRect()
         setHeld({ label, top: r.top + r.height / 2 - RAIL_TOP })
       }, HOLD_MS)
     },
     onPointerMove: (e) => {
-      const from = start.current
-      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > HOLD_DRIFT) end()
+      const from = finger.current
+      if (from?.id !== e.pointerId) return
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > HOLD_DRIFT) stop()
     },
-    onPointerUp: () => {
-      end()
-      // iOS may send no click after a long hold; a later one is a new tap.
-      timer.current = setTimeout(() => (skipClick.current = false), CLICK_MS)
-    },
-    onPointerCancel: end,
-    onPointerLeave: end,
+    onPointerUp: gone,
+    onPointerCancel: gone,
+    onPointerLeave: gone,
     // Android's long press would open its own menu.
     onContextMenu: (e) => e.preventDefault(),
     onClick: () => {
@@ -108,10 +124,15 @@ export function Rail({
       style={{ top: `${RAIL_TOP}px` }}
       className="fixed right-0 bottom-[max(12px,env(safe-area-inset-bottom))] flex w-[env(safe-area-inset-right)] flex-col items-center select-none [-webkit-touch-callout:none]"
     >
-      <div className="flex max-h-full w-[56px] flex-col items-center rounded-full bg-black/25 p-[4px]">
+      <div className="flex h-full w-[56px] flex-col items-center rounded-full bg-black/25 p-[4px]">
         <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain rounded-t-full [scrollbar-width:none]">
           {rows.map((row, i) => (
-            <div key={row[0].page} className="flex flex-col">
+            // Grows by its rows, so every row gets the same share of the spare room.
+            <div
+              key={row[0].page}
+              style={{ flexGrow: row.length }}
+              className="flex shrink-0 flex-col"
+            >
               {i > 0 && (
                 <div role="separator" className="mx-auto my-[3px] h-px w-[20px] bg-foreground/30" />
               )}
@@ -127,7 +148,7 @@ export function Rail({
                         : label
                     }
                     aria-current={current === p ? 'page' : undefined}
-                    className="relative flex h-[40px] shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    className="relative flex min-h-[40px] shrink-0 grow items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     {...holdable(label, () => onNavigate(p))}
                   >
                     {current === p && (

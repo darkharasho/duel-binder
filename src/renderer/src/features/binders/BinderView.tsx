@@ -5,6 +5,7 @@ import type { BinderCard, BinderDetail } from '@shared/types'
 import { normalizeRules, type BinderRule } from '@shared/binders'
 import { useArtWash } from '@/components/artWashContext'
 import { CardSheet } from '@/components/CardSheet'
+import { GamePill } from '@/components/GameSwitch'
 import { PageHeader } from '@/components/PageHeader'
 import { binderScanFor } from '@/components/scanFor'
 import { UnderlineTabs } from '@/components/UnderlineTabs'
@@ -15,6 +16,8 @@ import { SortControl } from '@/components/SortControl'
 import { api, queryKeys } from '@/lib/api'
 import { formatUsd } from '@/lib/format'
 import { useGame } from '@/lib/game'
+import { useRailFrame } from '@/lib/phoneFrame'
+import { cn } from '@/lib/utils'
 import { isWeb } from '@/lib/platform'
 import { BinderGrid } from './BinderGrid'
 import { BinderPlaceholdersButton } from './BinderPlaceholders'
@@ -106,6 +109,8 @@ export function BinderView({
       .then(() => setChosen(null))
       .catch(() => saveBinderOrder(detail.uid, o))
   }
+  // A friend's binder sits under their header, which has the pill.
+  const rail = useRailFrame() && titleBar
   const progress = binderProgress(detail)
   const hasGoal = detail.goal !== 'none'
   const sorted = useMemo(
@@ -166,9 +171,16 @@ export function BinderView({
   const nameLine = (
     <div data-pin className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {back}
-      <h2 className="min-w-0 max-w-[40%] shrink-0 truncate text-xl font-semibold page-sm:max-w-[75%]">
+      <h2
+        className={cn(
+          'min-w-0 truncate text-xl font-semibold',
+          // In the rail frame the name has a line to itself, over Binders and the game.
+          rail ? 'order-first basis-full' : 'max-w-[40%] shrink-0 page-sm:max-w-[75%]'
+        )}
+      >
         {detail.name}
       </h2>
+      {rail && <GamePill />}
       {/* On a phone the rules wrap to their own line under the name. */}
       <div className="order-last flex w-full flex-wrap gap-2 not-page-sm:order-none not-page-sm:w-auto not-page-sm:min-w-0 not-page-sm:flex-1">
         {chips}
@@ -191,7 +203,7 @@ export function BinderView({
 
   return (
     <div className="space-y-3">
-      {titleBar ? <PageHeader>{nameLine}</PageHeader> : nameLine}
+      {titleBar ? <PageHeader pill={false}>{nameLine}</PageHeader> : nameLine}
       {detail.tooBroad ? (
         <p className="text-sm text-muted-foreground">
           This rule matches too many cards to track.

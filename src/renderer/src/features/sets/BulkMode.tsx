@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import type { ChecklistCard } from '@shared/types'
 import { SearchInput } from '@/components/SearchInput'
 import { isPhone } from '@/lib/platform'
+import { usePageWide } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
 import { BulkTile } from './BulkTile'
 import { JustAdded, type AddedItem } from './JustAdded'
@@ -218,8 +219,9 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
   }
 
   // An open iPhone Duo's page is too narrow for tiles beside the search, so in the phone app the
-  // column waits for a wider one.
+  // column waits for a wider one: page-lg, asked here too.
   const phone = isPhone()
+  const beside = usePageWide(1024)
   return (
     <div
       className={cn(
@@ -250,7 +252,19 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
           debounceMs={0}
           onKeyDown={onKeyDown}
         />
-        <JustAdded items={added} onUndo={undo} />
+        {phone && !beside ? (
+          // One row, there from the start: a list growing here would move the tiles from under the
+          // finger.
+          <div data-newest-add className="flex h-14 flex-col justify-center">
+            {added.length > 0 ? (
+              <JustAdded items={added.slice(-1)} onUndo={undo} />
+            ) : (
+              <p className="text-xs text-muted-foreground">The last card you add shows here.</p>
+            )}
+          </div>
+        ) : (
+          <JustAdded items={added} onUndo={undo} />
+        )}
       </div>
       <div className="min-w-0 flex-1 space-y-4">
         {tiles.length === 0 && query.trim() !== '' && (

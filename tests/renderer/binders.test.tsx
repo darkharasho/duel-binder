@@ -4,6 +4,8 @@ import type { BinderCard, BinderDetail, BinderSummary, CardRow, WishlistItem } f
 import { BindersPage } from '@/features/binders/BindersPage'
 import { BinderView } from '@/features/binders/BinderView'
 import { binderColour } from '@/features/binders/binderColour'
+import { GameProvider } from '@/lib/game'
+import { PhoneFrameContext } from '@/lib/phoneFrame'
 import { resetArtPrefetch } from '@/lib/artPrefetch'
 import { createMockApi, renderWithProviders } from './mockApi'
 import { handleBack, useBackHandler } from '../../src/phone/backButton'
@@ -45,6 +47,33 @@ const detail = (over: Partial<BinderDetail> = {}): BinderDetail => ({
 
 afterEach(() => {
   window.api = undefined as never
+})
+
+describe('an open binder in the rail frame', () => {
+  it("has the game pill beside Back, under the binder's name", async () => {
+    const view = (frame: 'rail' | 'tabs'): React.JSX.Element => (
+      <GameProvider>
+        <PhoneFrameContext.Provider value={frame}>
+          <BinderView detail={detail()} titleBar back={<button>Binders</button>} />
+        </PhoneFrameContext.Provider>
+      </GameProvider>
+    )
+    const { rerender } = renderWithProviders(view('rail'), {
+      api: createMockApi({
+        window: { platform: 'phone' },
+        games: { available: async () => ['ygo', 'pkm'], active: async () => 'ygo' }
+      })
+    })
+    const pill = await screen.findByRole('button', { name: /^Switch game/ })
+    const name = screen.getByRole('heading', { name: 'Blue-Eyes' })
+    expect(name).toHaveClass('order-first', 'basis-full', 'truncate')
+    expect(pill.parentElement).toBe(name.parentElement)
+    expect(name.parentElement).toContainElement(screen.getByRole('button', { name: 'Binders' }))
+    rerender(view('tabs'))
+    expect(name).toBeInTheDocument()
+    expect(name).not.toHaveClass('order-first')
+    expect(screen.queryByRole('button', { name: /^Switch game/ })).not.toBeInTheDocument()
+  })
 })
 
 describe('the binders page', () => {

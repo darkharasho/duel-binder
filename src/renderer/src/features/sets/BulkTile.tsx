@@ -126,7 +126,7 @@ export const BulkTile = memo(function BulkTile({
             <SelectTrigger
               size="sm"
               aria-label={`Set code for ${label}`}
-              className="h-7 w-full px-2 text-xs"
+              className={cn('w-full px-2 text-xs', phone ? 'data-[size=sm]:h-[44px]' : 'h-7')}
             >
               <CodeValue rarity={rarity} printingId={printingId} setName={setName} />
             </SelectTrigger>

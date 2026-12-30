@@ -8,6 +8,8 @@ import {
   within
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { GAMES, type GameId } from '@shared/games'
@@ -128,18 +130,27 @@ describe('the rail', () => {
     expect(list).not.toContainElement(icon('Scan'))
     expect(icon('Scan')).toHaveClass('shrink-0', 'size-[48px]')
     // Not in rem: large text must not push icons out.
-    for (const name of ICONS) expect(icon(name)).toHaveClass('h-[40px]')
+    for (const name of ICONS) expect(icon(name)).toHaveClass('min-h-[40px]', 'grow', 'shrink-0')
+  })
+
+  it('fills the strip, its rows sharing the spare room', async () => {
+    await renderRail()
+    expect(nav().firstElementChild).toHaveClass('h-full')
+    // Each group grows by its number of rows, so all rows come out the same height.
+    const groups = icon('Dashboard').parentElement!.parentElement!.children
+    expect([...groups].map((g) => (g as HTMLElement).style.flexGrow)).toEqual(['5', '2', '2'])
   })
 })
 
 describe('holding an icon', () => {
   const hold = (el: HTMLElement, ms: number): void => {
-    fireEvent.pointerDown(el, { button: 0, clientX: 420, clientY: 300 })
+    fireEvent.pointerDown(el, { button: 0, pointerId: 1, clientX: 420, clientY: 300 })
     act(() => void vi.advanceTimersByTime(ms))
   }
   /** The finger lifts, and the browser's click follows. */
   const lift = (el: HTMLElement): void => {
-    fireEvent.pointerUp(el)
+    fireEvent.pointerUp(el, { pointerId: 1 })
+    fireEvent.pointerLeave(el, { pointerId: 1 })
     fireEvent.click(el, { detail: 1 })
   }
 
@@ -176,7 +187,8 @@ describe('holding an icon', () => {
     vi.useFakeTimers()
     hold(icon('Decks'), 500)
     // Lifted, but iOS sends no click after a long hold.
-    fireEvent.pointerUp(icon('Decks'))
+    fireEvent.pointerUp(icon('Decks'), { pointerId: 1 })
+    fireEvent.pointerLeave(icon('Decks'), { pointerId: 1 })
     act(() => void vi.advanceTimersByTime(1000))
     fireEvent.click(icon('Decks'), { detail: 1 })
     expect(onNavigate).toHaveBeenCalledWith('decks')
@@ -188,16 +200,16 @@ describe('holding an icon', () => {
     const decks = icon('Decks')
     hold(decks, 300)
     // A still finger drifts a little.
-    fireEvent.pointerMove(decks, { clientX: 423, clientY: 302 })
+    fireEvent.pointerMove(decks, { pointerId: 1, clientX: 423, clientY: 302 })
     act(() => void vi.advanceTimersByTime(200))
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
-    fireEvent.pointerMove(decks, { clientX: 420, clientY: 330 })
+    fireEvent.pointerMove(decks, { pointerId: 1, clientX: 420, clientY: 330 })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     lift(decks)
     expect(onNavigate).not.toHaveBeenCalled()
 
     hold(decks, 300)
-    fireEvent.pointerMove(decks, { clientX: 420, clientY: 330 })
+    fireEvent.pointerMove(decks, { pointerId: 1, clientX: 420, clientY: 330 })
     act(() => void vi.advanceTimersByTime(1000))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
@@ -206,9 +218,40 @@ describe('holding an icon', () => {
     await renderRail()
     vi.useFakeTimers()
     hold(icon('Decks'), 300)
-    fireEvent.pointerCancel(icon('Decks'))
+    fireEvent.pointerCancel(icon('Decks'), { pointerId: 1 })
     act(() => void vi.advanceTimersByTime(1000))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it.each(['pointerCancel', 'pointerLeave'] as const)(
+    'a click after a hold ended by %s still opens',
+    async (type) => {
+      const onNavigate = await renderRail()
+      vi.useFakeTimers()
+      hold(icon('Decks'), 500)
+      fireEvent[type](icon('Decks'), { pointerId: 1 })
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+      act(() => void vi.advanceTimersByTime(1000))
+      fireEvent.click(icon('Decks'))
+      expect(onNavigate).toHaveBeenCalledWith('decks')
+    }
+  )
+
+  it('ignores another finger', async () => {
+    const onNavigate = await renderRail()
+    vi.useFakeTimers()
+    const decks = icon('Decks')
+    hold(decks, 300)
+    const other = { button: 0, pointerId: 2, clientX: 420, clientY: 500 }
+    fireEvent.pointerDown(icon('Friends'), other)
+    fireEvent.pointerMove(icon('Friends'), { ...other, clientY: 560 })
+    fireEvent.pointerUp(icon('Friends'), other)
+    act(() => void vi.advanceTimersByTime(200))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Decks')
+    fireEvent.pointerUp(icon('Friends'), other)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    lift(decks)
+    expect(onNavigate).not.toHaveBeenCalled()
   })
 
   it("brings up neither the system's menu nor its text selection", async () => {
@@ -379,8 +422,23 @@ describe('the rail frame', () => {
     await userEvent.click(icon('Sets'))
     await userEvent.click(await screen.findByRole('button', { name: /Metal Raiders/ }))
     await screen.findByRole('searchbox', { name: 'Search this set' })
-    const open = screen.getAllByRole('button', { name: /^Switch game/ })
-    expect(open.length).toBeGreaterThan(0)
+    const search = screen.getByRole('searchbox', { name: 'Search this set' })
+    const title = screen.getByRole('heading', { name: /Metal Raiders/, level: 1 })
+    const line = title.parentElement!
+    // Beside All sets, both under the title, which has a line to itself.
+    const switches = within(screen.getByRole('main'))
+      .getAllByRole('button', { name: /^Switch game/ })
+      .filter((b) => b.closest('[data-page-header]') === title.closest('[data-page-header]'))
+    expect(switches).toHaveLength(1)
+    expect(line).toContainElement(switches[0])
+    expect(within(line).getByRole('button', { name: 'All sets' })).toBeInTheDocument()
+    expect(title).toHaveClass('order-first', 'basis-full', 'min-w-0')
+    setPhoneFrame('sidebar')
+    expect(within(line).queryByRole('button', { name: /^Switch game/ })).not.toBeInTheDocument()
+    expect(title).not.toHaveClass('order-first')
+    expect(search).toBeInTheDocument()
+    setPhoneFrame('rail')
+    expect(search).toBeInTheDocument()
   })
 
   it('scrolls the last row clear of the home indicator', async () => {
@@ -402,6 +460,14 @@ describe('the rail frame', () => {
     expect(toaster.style.getPropertyValue('--mobile-offset-right')).toBe(
       'calc(1rem + env(safe-area-inset-right))'
     )
+  })
+
+  it('toasts on a narrow window keep to their own side offsets', () => {
+    const css = readFileSync(join(__dirname, '../../src/phone/phone.css'), 'utf8')
+    // More exact than sonner's [data-x-position=right] rule, which sets the wide window's offset.
+    const rule = /\.toaster\[data-sonner-toaster\]\[data-x-position\] \{([^}]*)\}/.exec(css)?.[1]
+    expect(rule).toContain('right: var(--mobile-offset-right);')
+    expect(rule).toContain('width: auto;')
   })
 
   it('goes while the scanner is open, and comes back after', async () => {

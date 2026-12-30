@@ -8,6 +8,7 @@ import type { ChecklistCard, SetSummary } from '@shared/types'
 import { SetChecklist } from '@/features/sets/SetChecklist'
 import { SetsPage } from '@/features/sets/SetsPage'
 import { queryKeys } from '@/lib/api'
+import { PageAreaContext } from '@/lib/usePageWide'
 import { createMockApi, renderWithProviders } from './mockApi'
 import { detailOf, metalRaidersChecklist, PRINTING } from './setFixtures'
 
@@ -58,7 +59,8 @@ function createAdjust(): {
 function setup(
   language: Language = 'en',
   onBack: () => void = () => {},
-  platform: string = 'linux'
+  platform: string = 'linux',
+  area: HTMLElement | null = null
 ): ReturnType<typeof createAdjust> & {
   checklist: ReturnType<typeof vi.fn>
   invalidate: ReturnType<typeof vi.spyOn>
@@ -72,14 +74,16 @@ function setup(
     cards: { get: async (id: number) => detailOf(id) }
   })
   const { client } = renderWithProviders(
-    <SetChecklist
-      setName="Metal Raiders"
-      language={language}
-      mode="cards"
-      onModeChange={() => {}}
-      onBack={onBack}
-      onAddMissing={() => {}}
-    />,
+    <PageAreaContext.Provider value={area}>
+      <SetChecklist
+        setName="Metal Raiders"
+        language={language}
+        mode="cards"
+        onModeChange={() => {}}
+        onBack={onBack}
+        onAddMissing={() => {}}
+      />
+    </PageAreaContext.Provider>,
     { api }
   )
   const invalidate = vi.spyOn(client, 'invalidateQueries')
@@ -113,6 +117,57 @@ describe('SetChecklist bulk mode', () => {
     expect(column.parentElement!.className).not.toContain('not-page-sm')
     await userEvent.click(within(tile).getByRole('button', { name: 'Add one Gamma Trap Rare' }))
     expect(screen.getByRole('button', { name: 'Undo Gamma Trap Rare' })).toHaveClass('touch-target')
+  })
+
+  /** A page area `width` px wide. */
+  const areaOf = (width: number): HTMLElement => {
+    const area = document.createElement('div')
+    area.getBoundingClientRect = () => ({ width }) as DOMRect
+    return area
+  }
+  const addTwo = async (): Promise<void> => {
+    await userEvent.click(await screen.findByRole('button', { name: 'More tools' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk add' }))
+    for (const name of ['Gamma Trap Rare', 'Beta Knight Common'])
+      await userEvent.click(screen.getByRole('button', { name: `Add one ${name}` }))
+  }
+
+  it('above the tiles only the newest add shows, in a slot there from the start', async () => {
+    setup('en', undefined, 'phone', areaOf(823))
+    await userEvent.click(await screen.findByRole('button', { name: 'More tools' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk add' }))
+    const column = bulkBox().closest('[data-keep-place="off"]')!
+    const slot = column.querySelector('[data-newest-add]')!
+    expect(slot).toHaveClass('h-14')
+    const above = column.childElementCount
+    for (const name of ['Gamma Trap Rare', 'Beta Knight Common']) {
+      await userEvent.click(screen.getByRole('button', { name: `Add one ${name}` }))
+      // One row in the same slot, however many were added, so the tiles stay under the finger.
+      expect(column.childElementCount).toBe(above)
+      expect(column.querySelector('[data-newest-add]')).toBe(slot)
+      const list = within(slot as HTMLElement).getByRole('list', { name: 'Just added' })
+      expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+      expect(within(list).getByRole('button', { name: `Undo ${name}` })).toBeInTheDocument()
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Undo Beta Knight Common' }))
+    expect(screen.getByRole('button', { name: 'Undo Gamma Trap Rare' })).toBeInTheDocument()
+  })
+
+  it('beside the tiles every add shows', async () => {
+    setup('en', undefined, 'phone', areaOf(824))
+    await addTwo()
+    expect(document.querySelector('[data-newest-add]')).toBeNull()
+    expect(
+      within(screen.getByRole('list', { name: 'Just added' })).getAllByRole('listitem')
+    ).toHaveLength(2)
+  })
+
+  it('the code picker is finger-sized in the phone app', async () => {
+    setup('en', undefined, 'phone')
+    await addTwo()
+    expect(
+      screen.getByRole('combobox', { name: 'Set code for Alpha Dragon Ultra Rare' })
+    ).toHaveClass('data-[size=sm]:h-[44px]')
   })
 
   it('on the desktop big tiles sit beside the search', async () => {

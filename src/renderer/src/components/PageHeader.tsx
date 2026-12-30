@@ -1,5 +1,5 @@
-import { Children, useContext, useLayoutEffect, useRef, useState } from 'react'
-import { PhoneFrameContext, useCompactLayout } from '@/lib/phoneFrame'
+import { Children, useLayoutEffect, useRef, useState } from 'react'
+import { useCompactLayout, useRailFrame } from '@/lib/phoneFrame'
 import { isPhone } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { GamePill } from './GameSwitch'
@@ -73,21 +73,24 @@ export interface PageStat {
  * 56 px in a page area under 900 px); `stats` sit right-aligned beside it, a mono value over a
  * mono label. Pages that draw their own heading pass it as the first child. In the phone's rail
  * frame the game switch is a pill under the title, before the stats; elsewhere it's never here:
- * it's in the sidebar, or the phone's More sheet.
+ * it's in the sidebar, or the phone's More sheet. A page that puts the pill in a row of its own
+ * passes `pill={false}`.
  */
 export function PageHeader({
   className,
   title,
   stats,
+  pill = true,
   children
 }: {
   className?: string
   title?: string
   stats?: PageStat[]
+  pill?: boolean
   children?: React.ReactNode
 }): React.JSX.Element {
   const compact = useCompactLayout()
-  const rail = useContext(PhoneFrameContext) === 'rail'
+  const rail = useRailFrame()
   const ref = useRef<HTMLDivElement>(null)
   const { top, pinned } = usePin(ref, !compact)
   const heading =
@@ -113,7 +116,7 @@ export function PageHeader({
             {title}
           </h1>
         )}
-        {rail && <GamePill />}
+        {rail && pill && <GamePill />}
         {stats && stats.length > 0 && (
           <dl
             className={cn(
@@ -140,7 +143,7 @@ export function PageHeader({
     ) : null
   // One keyed list in every frame, so neither a fold nor a child that comes or goes remounts others.
   const parts = Children.toArray(children)
-  if (rail && !heading) parts.splice(1, 0, <GamePill key="game" />)
+  if (rail && pill && !heading) parts.splice(1, 0, <GamePill key="game" />)
   const body = (
     <>
       {heading}

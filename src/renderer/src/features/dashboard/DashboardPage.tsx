@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { printingReverseLook } from '@shared/reverseHolo'
 import { useQuery } from '@tanstack/react-query'
 import type { CollectionStats, EntryView } from '@shared/types'
@@ -21,7 +21,7 @@ import { SlabArt } from '@/features/graded/SlabArt'
 import { api, queryKeys } from '@/lib/api'
 import { formatRelative, formatUsd } from '@/lib/format'
 import { useGame } from '@/lib/game'
-import { PhoneFrameContext } from '@/lib/phoneFrame'
+import { useRailFrame } from '@/lib/phoneFrame'
 import { rarityColors } from '@/lib/rarityColors'
 import { cn } from '@/lib/utils'
 import { StartHere } from './StartHere'
@@ -528,7 +528,7 @@ export function DashboardPage({ onNavigate, onAddCard, onSearch }: Props): React
     [data]
   )
   useArtWash(washCards ?? null)
-  const rail = useContext(PhoneFrameContext) === 'rail'
+  const rail = useRailFrame()
 
   return (
     <TooltipProvider>

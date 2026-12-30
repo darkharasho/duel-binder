@@ -17,6 +17,9 @@ export function pickFrame(width: number, height: number, insets: Insets): PhoneF
 /** The frame the phone shell is in. Null outside it: on the desktop, the web and in tests. */
 export const PhoneFrameContext = createContext<PhoneFrame | null>(null)
 
+/** True in the rail frame, where the game switch goes under a page's title. */
+export const useRailFrame = (): boolean => useContext(PhoneFrameContext) === 'rail'
+
 /** True where a page takes its phone layout: the phone app in any frame but the sidebar. */
 export function useCompactLayout(): boolean {
   const frame = useContext(PhoneFrameContext)

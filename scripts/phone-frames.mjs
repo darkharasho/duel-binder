@@ -11,7 +11,9 @@
  *   - a tap target is too small, or two overlap. The area counts, `touch-target` and all, not only
  *     the box that's drawn. What was already small on that page before the redesign is in OLDER:
  *     it's counted, and only fails if it gets smaller still. OVERLAPS does the same for two that
- *     already met.
+ *     already met;
+ *   - in the sidebar frame, an open card isn't whole, is under the panel beside it, or (in a window
+ *     taller than wide) leaves less than a quarter of the height for the details below it.
  *
  * To look at something else:
  *   --size=500x1000:0,84,34,0   this size (insets: top, right, bottom, left) in place of the
@@ -19,7 +21,7 @@
  *   --pages=collection,set      only these pages
  *   --text=130                  with text this size, in percent
  *   --root=../other-checkout    another checkout's app, such as one from before a change
- *   --verbose                   list what OLDER lets through
+ *   --verbose                   list what OLDER lets through, and how big the open card is
  */
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- plain JavaScript */
 import { spawn } from 'node:child_process'
@@ -40,7 +42,10 @@ const SIZES = [
   { name: '466x678', insets: [0, 84, 34, 0], frame: 'rail' }, // Duo folded
   { name: '393x852', insets: [59, 0, 34, 0], frame: 'tabs' }, // a regular iPhone
   { name: '320x568', insets: [0, 0, 0, 0], frame: 'tabs' }, // the smallest phone
-  { name: '800x1280', insets: [24, 0, 24, 0], frame: 'sidebar' } // an Android tablet
+  { name: '800x1280', insets: [24, 0, 24, 0], frame: 'sidebar' }, // an Android tablet
+  // The same on its side, for the card alone: Filters and a deck's Add cards sit beside the page
+  // there, with small controls that aren't in OLDER.
+  { name: '1280x800', insets: [24, 0, 24, 0], frame: 'sidebar', pages: ['card'] }
 ]
 
 /**
@@ -80,6 +85,9 @@ const PAGES = [
   // Last: it switches to Pokémon, which has the Pokédex.
   'pokedex'
 ]
+
+/** The pages with a card open. */
+const CARDS = new Set(['card'])
 
 const args = process.argv.slice(2)
 const flag = (name) =>
@@ -262,6 +270,11 @@ async function inElectron() {
       if (page !== 'scanner' && size.frame && found.frame !== size.frame)
         faults.push(`${where}: the frame is ${found.frame}, not ${size.frame}`)
       faults.push(...found.faults.map((f) => `${where}: ${f}`))
+      if (CARDS.has(page) && found.frame === 'sidebar') {
+        const card = await phone.checkCard()
+        faults.push(...card.faults.map((f) => `${where}: ${f}`))
+        if (args.includes('--verbose')) console.log(`card   ${where}: ${card.size}`)
+      }
       older += found.older.length
       if (args.includes('--verbose'))
         for (const o of found.older) console.log(`older  ${where}: ${o}`)
@@ -274,7 +287,13 @@ async function inElectron() {
     await openPhone(BrowserWindow, sizes[0]).then((p) => p.close())
     // Two windows to a size, each with half the pages.
     const halves = [0, 1].map((half) => pages.filter((_, i) => i % 2 === half))
-    await Promise.all(sizes.flatMap((size) => halves.map((mine) => mine.length && run(size, mine))))
+    await Promise.all(
+      sizes.flatMap((size) =>
+        halves
+          .map((half) => half.filter((page) => !size.pages || size.pages.includes(page)))
+          .map((mine) => mine.length && run(size, mine))
+      )
+    )
   } catch (e) {
     failed = e
   }
@@ -433,6 +452,7 @@ async function openPhone(BrowserWindow, { name, insets }) {
   return {
     go: (page) => (steps[page] ? steps[page]() : navigate(label(page))),
     check: (page) => inPage(check, STRIP_END, right, OLDER[page] ?? {}, OVERLAPS[page] ?? {}),
+    checkCard: () => inPage(checkCard, insets),
     /** Closes what a page left open. */
     reset: async () => {
       await inPage(closeAll)
@@ -632,6 +652,33 @@ async function closeAll() {
       )
     await new Promise((r) => setTimeout(r, 300))
   }
+}
+
+/** The open card in the sidebar frame: `{ size, faults }`. */
+function checkCard([top, , bottom, left]) {
+  const faults = []
+  const sheet = document.querySelector('[role=dialog][data-layout]')
+  const tall = innerHeight > innerWidth
+  const want = tall ? 'full-screen' : 'side-panel'
+  if (sheet?.dataset.layout !== want)
+    faults.push(`the card is ${sheet?.dataset.layout}, not ${want}`)
+  // The part that holds the card and doesn't tilt.
+  const card = document
+    .querySelector(tall ? '.card-drawer-art' : '[data-testid=card-float]')
+    ?.querySelector('[class*="[perspective:"]')
+  if (!card) return { size: 'none', faults: [...faults, 'no large card'] }
+  const r = card.getBoundingClientRect()
+  const size = `${Math.round(r.width)} x ${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`
+  const edge = tall ? innerWidth : sheet.getBoundingClientRect().left
+  if (r.left < left || r.top < top || r.bottom > innerHeight - bottom || r.width < 200)
+    faults.push(`the card isn't whole: ${size}`)
+  if (r.right > edge) faults.push(`the card goes ${Math.round(r.right - edge)} px under the panel`)
+  if (tall) {
+    const drawer = document.querySelector('[data-testid=card-drawer]').getBoundingClientRect().top
+    if (innerHeight - drawer < innerHeight / 4)
+      faults.push(`only ${Math.round(innerHeight - drawer)} px of the details show under the card`)
+  }
+  return { size, faults }
 }
 
 /** Looks for faults on the page as it stands: `{ frame, faults, older }`. */

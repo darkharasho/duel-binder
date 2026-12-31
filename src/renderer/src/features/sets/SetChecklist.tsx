@@ -546,6 +546,7 @@ export function SetChecklist({
               onToggleFilters={canFilter ? () => panel.setOpen(!panel.open) : undefined}
               sort={
                 <SortControl
+                  crowded={!compact && !bulk}
                   options={sorts}
                   value={sort.by}
                   dir={sort.dir}

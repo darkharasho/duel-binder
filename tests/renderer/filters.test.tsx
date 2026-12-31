@@ -185,6 +185,29 @@ describe('SortControl', () => {
   })
 })
 
+describe('SortControl in a crowded bar', () => {
+  const options = sortOptions([{ value: 'name', label: 'Name', kind: 'text', dir: 'asc' }])
+  const classes = (platform: string, crowded: boolean): string => {
+    window.api = { window: { platform } } as never
+    const { unmount } = render(
+      <SortControl crowded={crowded} options={options} value="name" dir="asc" onChange={vi.fn()} />
+    )
+    const { className } = screen.getByRole('combobox', { name: 'Sort by' })
+    unmount()
+    return className
+  }
+  afterEach(() => {
+    window.api = undefined as never
+  })
+
+  it('is an icon up to a wider bar on the phone, and as ever elsewhere', () => {
+    expect(classes('phone', true)).toContain('@max-[43rem]:w-9')
+    const plain = classes('phone', false)
+    expect(plain).not.toContain('43rem')
+    for (const platform of ['web', 'linux']) expect(classes(platform, true)).toBe(plain)
+  })
+})
+
 describe('filter helpers', () => {
   it('Race is a Browse facet, not a collection one', () => {
     expect(facetsFor(YGO).map((f) => f.key)).not.toContain('races')

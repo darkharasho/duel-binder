@@ -23,13 +23,16 @@ export function FoundBurst({
   price,
   stream = false,
   bubble = true,
-  phone = false
+  phone = false,
+  belowBattle = false
 }: {
   name: string
   price: number | null | undefined
   stream?: boolean
   bubble?: boolean
   phone?: boolean
+  /** Under a rip battle's scoreboard in the scan window. */
+  belowBattle?: boolean
 }): React.JSX.Element {
   return (
     <div
@@ -66,7 +69,7 @@ export function FoundBurst({
               ? phone
                 ? // Below the clock and the stream's count pills, and clear of the notch sideways.
                   'top-[calc(env(safe-area-inset-top)+3.5rem)] px-[4vw] landscape:pl-[max(4vw,env(safe-area-inset-left))] landscape:pr-[max(4vw,env(safe-area-inset-right))]'
-                : 'top-[4vw] px-[4vw]'
+                : cn('px-[4vw]', belowBattle ? 'top-[9vw]' : 'top-[4vw]')
               : 'bottom-12 px-4'
           )}
         >

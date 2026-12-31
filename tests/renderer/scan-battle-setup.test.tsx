@@ -131,7 +131,7 @@ describe('the rip battle setup', () => {
     }
     await userEvent.click(dialog.getByRole('checkbox', { name: 'Ultra Rare is a hit' }))
     expect(dialog.getByRole('checkbox', { name: 'Ultra Rare is a hit' })).not.toBeChecked()
-    await userEvent.click(dialog.getByRole('button', { name: 'Reset points' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Reset' }))
     expect(dialog.getByLabelText('Points for Ultra Rare')).toHaveValue(5)
     expect(dialog.getByRole('checkbox', { name: 'Ultra Rare is a hit' })).toBeChecked()
   })

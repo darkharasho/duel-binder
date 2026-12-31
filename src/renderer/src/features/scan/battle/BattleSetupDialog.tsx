@@ -136,7 +136,7 @@ export function BattleSetupDialog({
             >
               {form}
             </TabsContent>
-            <TabsContent value="cards" className="min-h-0 overflow-y-auto">
+            <TabsContent value="cards" className="min-h-0 overflow-y-auto pt-2">
               <BattleCards />
             </TabsContent>
           </Tabs>
@@ -387,7 +387,7 @@ function SetupForm({ onDone }: { onDone: () => void }): React.JSX.Element {
         />
         {rules.count === 'hits' && (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-            <span className="w-10 text-muted-foreground">Hits</span>
+            <span className="w-14 text-muted-foreground">Hits</span>
             <span className="flex items-center gap-2">
               <Checkbox
                 aria-label="A price or more"

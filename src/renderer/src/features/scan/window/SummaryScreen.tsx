@@ -10,6 +10,8 @@ import { countText, scoreText } from './battleText'
 
 /** Row height is in vh, so this many always fit whatever size the window is. */
 export const PAGE_ROWS = 9
+/** Rows given up to a rip battle's result above the list. */
+const RESULT_ROWS = 2
 export const PAGE_MS = 7000
 export const SUMMARY_OUT_MS = 300
 
@@ -104,7 +106,14 @@ function Pulled({ card, place }: { card: ScanSummaryCard; place: number }): Reac
  * The session's top pulls, as the highlights picture stands them: the hit in the middle, the
  * 2nd to its left and the 3rd to its right. A lone hit stands as it always did.
  */
-function Podium({ top }: { top: ScanSummaryCard[] }): React.JSX.Element {
+function Podium({
+  top,
+  tight
+}: {
+  top: ScanSummaryCard[]
+  /** Smaller, under a rip battle's result, so the pulls' prices stay on screen. */
+  tight: boolean
+}): React.JSX.Element {
   // Left to right: 2nd, 1st, 3rd.
   const order = top.length === 1 ? [0] : top.length === 2 ? [1, 0] : [1, 0, 2]
   return (
@@ -114,10 +123,10 @@ function Podium({ top }: { top: ScanSummaryCard[] }): React.JSX.Element {
       className={cn(
         'flex shrink-0 items-start gap-[1.2vw] portrait:self-center',
         top.length === 1
-          ? 'w-[min(30vw,40vh)] portrait:w-[min(30vw,13vh)]'
+          ? cn(tight ? 'w-[min(30vw,31vh)]' : 'w-[min(30vw,40vh)]', 'portrait:w-[min(30vw,13vh)]')
           : top.length === 2
-            ? 'w-[min(44vw,60vh)] portrait:w-[min(60vw,26vh)]'
-            : 'w-[min(54vw,74vh)] portrait:w-[min(80vw,34vh)]'
+            ? cn(tight ? 'w-[min(44vw,47vh)]' : 'w-[min(44vw,60vh)]', 'portrait:w-[min(60vw,26vh)]')
+            : cn(tight ? 'w-[min(54vw,58vh)]' : 'w-[min(54vw,74vh)]', 'portrait:w-[min(80vw,34vh)]')
       )}
     >
       {order.map((i) => (
@@ -188,9 +197,11 @@ export function SummaryScreen({
   const { value, cards, hits, unpriced, hit, list } = summary
   // A main window from before the podium sends the hit alone.
   const top = summary.top ?? (hit ? [hit] : [])
-  const pages = Math.max(1, Math.ceil(list.length / pageRows))
-  const page = usePage(pages)
   const result = battle?.sides.some((s) => s.score > 0) ? battle : null
+  // The result takes room from the list.
+  const rows = result ? Math.max(1, pageRows - RESULT_ROWS) : pageRows
+  const pages = Math.max(1, Math.ceil(list.length / rows))
+  const page = usePage(pages)
   return (
     <div
       role="status"
@@ -226,13 +237,13 @@ export function SummaryScreen({
             <Stat value={hits} label={hits === 1 ? 'hit' : 'hits'} />
           </div>
           <div className="mt-[2.5vh] flex min-h-0 flex-1 gap-[3vw] portrait:flex-col portrait:gap-[2vh]">
-            {top.length > 0 && <Podium top={top} />}
+            {top.length > 0 && <Podium top={top} tight={result !== null} />}
             <section
               aria-label="Every card"
               className="min-w-0 flex-1 animate-in fade-in slide-in-from-right-[2vw] duration-700 motion-reduce:animate-none"
             >
               <ol>
-                {list.slice(page * pageRows, (page + 1) * pageRows).map((c) => (
+                {list.slice(page * rows, (page + 1) * rows).map((c) => (
                   <Row key={c.key} card={c} />
                 ))}
               </ol>

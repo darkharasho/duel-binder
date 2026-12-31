@@ -334,4 +334,27 @@ describe('the rip battle on the summary', () => {
     renderWithProviders(<SummaryScreen summary={sessionSummary([], 20)} battle={board(0)} />)
     expect(screen.getByText('No cards yet')).toBeInTheDocument()
   })
+
+  it('lists fewer cards to a page, so the last ones stay on screen', () => {
+    window.api = createMockApi() as typeof window.api
+    const rows = Array.from({ length: 9 }, (_, i) => ({ ...row(25), key: `r${i}` }))
+    const battle = {
+      score: 'price' as const,
+      count: 'hits' as const,
+      active: null,
+      chase: null,
+      over: false,
+      rev: 1,
+      sides: [side('A', 9, 1, null), side('B', 0, 0, null)],
+      leader: 'A'
+    }
+    const { unmount } = renderWithProviders(<SummaryScreen summary={sessionSummary(rows, 20)} />)
+    const listed = (): number =>
+      within(screen.getByRole('region', { name: 'Every card' })).getAllByRole('listitem').length
+    expect(listed()).toBe(9)
+    unmount()
+    renderWithProviders(<SummaryScreen summary={sessionSummary(rows, 20)} battle={battle} />)
+    expect(listed()).toBe(7)
+    expect(screen.getByText(/Page 1 of 2/)).toBeInTheDocument()
+  })
 })

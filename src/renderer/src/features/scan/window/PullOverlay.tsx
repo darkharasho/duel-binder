@@ -253,7 +253,14 @@ export function PullOverlay({
       ) : (
         <Bar pull={shown} scanned={count} phone={phone} />
       )}
-      <FoundBurst name={shown.name} price={shown.price} stream phone={phone} bubble={!shown.hit} />
+      <FoundBurst
+        name={shown.name}
+        price={shown.price}
+        stream
+        phone={phone}
+        bubble={!shown.hit}
+        belowBattle={belowBattle}
+      />
     </div>
   )
 }

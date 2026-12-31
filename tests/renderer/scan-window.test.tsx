@@ -1173,6 +1173,13 @@ describe('PullOverlay for Pokémon pulls', () => {
     expect(phone).not.toContain('top-[4vw]')
   })
 
+  it('puts the found bubble under a rip battle’s scoreboard', () => {
+    const { container } = renderWithProviders(<PullOverlay pull={pull()} belowBattle />)
+    const bubble = container.querySelector('[data-found-burst] > .inset-x-0.flex')!
+    expect(bubble.className).toContain('top-[9vw]')
+    expect(bubble.className).not.toContain('top-[4vw]')
+  })
+
   it('keeps the phone hit moment under the clock', () => {
     renderWithProviders(<PullOverlay pull={pull({ hit: true, price: 90 })} phone />)
     expect(screen.getByLabelText('Hit').className).toContain('env(safe-area-inset-top)')

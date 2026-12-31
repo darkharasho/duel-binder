@@ -30,7 +30,7 @@ export function RarityTable({
         {hits && <span className="w-8 text-center">Hit</span>}
         {points && <span className="w-20">Points</span>}
         <Button variant="ghost" size="xs" onClick={() => onChange(defaultRarities(game))}>
-          Reset points
+          Reset
         </Button>
       </div>
       <ul className="px-3 py-1">

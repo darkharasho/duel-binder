@@ -124,6 +124,91 @@ describe('usePageWide', () => {
   })
 })
 
+describe('open filters when the page widens or narrows', () => {
+  const filters = (platform: string, active = true) => {
+    window.api = { window: { platform } } as never
+    const box = document.createElement('div')
+    return renderHook((on: boolean) => useFilterPanel(on), {
+      initialProps: active,
+      wrapper: ({ children }) => (
+        <PageAreaContext.Provider value={box}>{children}</PageAreaContext.Provider>
+      )
+    }).result
+  }
+  afterEach(() => {
+    window.api = undefined as never
+  })
+
+  it('stay open on the phone, both ways', () => {
+    area = 600
+    const panel = filters('phone')
+    act(() => panel.current.setOpen(true))
+    resizeTo(1080)
+    expect(panel.current).toMatchObject({ wide: true, open: true })
+    resizeTo(600)
+    expect(panel.current).toMatchObject({ wide: false, open: true })
+  })
+
+  it('stay closed once closed on the other side', () => {
+    area = 1080
+    const panel = filters('phone')
+    act(() => panel.current.setOpen(true))
+    resizeTo(600)
+    act(() => panel.current.setOpen(false))
+    resizeTo(1080)
+    expect(panel.current.open).toBe(false)
+  })
+
+  it('a sheet opened and closed leaves the side panel as it was', () => {
+    localStorage.setItem('filters.panelOpen', 'open')
+    area = 600
+    const panel = filters('phone')
+    expect(panel.current.open).toBe(false)
+    act(() => panel.current.setOpen(true))
+    act(() => panel.current.setOpen(false))
+    resizeTo(1080)
+    expect(panel.current.open).toBe(true)
+  })
+
+  it('open no sheet for a page that is hidden', () => {
+    area = 1080
+    localStorage.setItem('filters.panelOpen', 'open')
+    const panel = filters('phone', false)
+    resizeTo(600)
+    expect(panel.current.open).toBe(false)
+  })
+
+  it('open no sheet over a card', () => {
+    area = 1080
+    localStorage.setItem('filters.panelOpen', 'open')
+    const panel = filters('phone')
+    const card = document.body.appendChild(document.createElement('div'))
+    card.setAttribute('role', 'dialog')
+    card.dataset.state = 'open'
+    resizeTo(600)
+    card.remove()
+    expect(panel.current.open).toBe(false)
+    resizeTo(1080)
+    expect(panel.current.open).toBe(true)
+  })
+
+  it.each(['web', 'linux'])('are kept apart elsewhere (%s)', (platform) => {
+    area = 600
+    const panel = filters(platform)
+    act(() => panel.current.setOpen(true))
+    resizeTo(1080)
+    expect(panel.current.open).toBe(false)
+    resizeTo(600)
+    expect(panel.current.open).toBe(true)
+    resizeTo(1080)
+    act(() => panel.current.setOpen(true))
+    resizeTo(600)
+    act(() => panel.current.setOpen(false))
+    resizeTo(1080)
+    expect(panel.current.open).toBe(true)
+  })
+})
+
 describe('the page area', () => {
   it('is the box around main in the desktop shell, not main itself', async () => {
     area = 824

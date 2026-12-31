@@ -74,9 +74,13 @@ export function closeOpenInPage(): boolean {
 const OPEN_DIALOG =
   '[role="dialog"][data-state="open"], [role="dialog"][aria-modal="true"], [role="menu"][data-state="open"]'
 
+/** Whether a dialog, sheet or menu is open. */
+export const dialogOpen = (): boolean =>
+  typeof document !== 'undefined' && document.querySelector(OPEN_DIALOG) !== null
+
 /** Closes the dialog, sheet or menu on top. False when none is open. */
 export function closeDialog(): boolean {
-  if (typeof document === 'undefined' || !document.querySelector(OPEN_DIALOG)) return false
+  if (!dialogOpen()) return false
   const target = document.activeElement ?? document.body
   target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   return true

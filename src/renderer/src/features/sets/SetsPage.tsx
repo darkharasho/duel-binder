@@ -114,7 +114,6 @@ export function SetsPage({
   // The page remounts on a game switch (PageSwitch), so the types are read for the game shown.
   const { game } = useGame()
   const [types, setTypes] = useState<SetType[]>(() => readTypes(game))
-  const panel = useFilterPanel()
   const [upcomingOpen, setUpcomingOpenState] = useState(readUpcomingOpen)
   const [q, setQ] = useState('')
   // Collapsing the banner while a search forces it open lasts until the search changes.
@@ -123,6 +122,7 @@ export function SetsPage({
   const [openSet, setOpenSetState] = useState<{ setName: string; language: Language } | null>(
     initialSet ?? null
   )
+  const panel = useFilterPanel(openSet === null)
   const main = useMainScroll()
   // Where the list was scrolled when a set was opened, restored on the way back.
   const listScroll = useRef<number | null>(null)

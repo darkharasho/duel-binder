@@ -185,7 +185,6 @@ export function SetChecklist({
   friendHeader
 }: SetChecklistProps): React.JSX.Element {
   const { game } = useGame()
-  const panel = useFilterPanel()
   const [filter, setFilter] = useState<TileFilter>('all')
   const [q, setQ] = useState('')
   const [pickedRarities, setPickedRarities] = useState<string[]>([])
@@ -210,6 +209,7 @@ export function SetChecklist({
     [wishlist.data]
   )
   const [bulk, setBulk] = useState(false)
+  const panel = useFilterPanel(!bulk)
   // The phone's compact layout has the count mode and bulk add in a "⋯" menu, to fit the width.
   const compact = useCompactLayout()
   const rail = useRailFrame()

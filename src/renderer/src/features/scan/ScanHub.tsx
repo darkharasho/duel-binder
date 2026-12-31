@@ -275,7 +275,7 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
     },
     [setListPrinting, listCopiesOf]
   )
-  const { battle, pulled, banked, clearing } = useBattle(game, listSession.rows)
+  const { battle, pulled, banked, clearing } = useBattle(game, listSession.latestRows)
   // The battle keeps the cards that leave the list for the collection.
   const { takeOne: takeListOne, clear: clearList, onSaved } = listSession
   useEffect(() => onSaved(banked), [onSaved, banked])

@@ -96,6 +96,8 @@ export function useScanSession(
   folderUid: string | null = null
 ): {
   rows: ScanRow[]
+  /** Every game's rows as of now, ahead of `rows` while a change waits to be drawn. */
+  latestRows(): ScanRow[]
   total: number
   committing: boolean
   /** Hears each row a commit saves: its key and the copies saved. Returns the unsubscribe. */
@@ -181,6 +183,8 @@ export function useScanSession(
     },
     [update]
   )
+
+  const latestRows = useCallback(() => ref.current, [])
 
   const copiesOf = useCallback((d: ScanDraft) => copiesOnList(ref.current, d), [])
 
@@ -426,6 +430,7 @@ export function useScanSession(
   const total = rows.reduce((n, r) => n + r.quantity, 0)
   return {
     rows,
+    latestRows,
     total,
     committing,
     onSaved,

@@ -125,6 +125,8 @@ export interface BattleBoard {
   chase: { key: string; need: number } | null
   /** Ended: the scoreboard is down and only the summary shows it. */
   over: boolean
+  /** The battle's own, so another one's scores aren't taken for pulls. */
+  id: string
   /** Changes when the streamer, not a pull, changed the score. */
   rev: number
 }

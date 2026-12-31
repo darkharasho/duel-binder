@@ -35,6 +35,7 @@ export interface BattleEntry extends LogRow {
 
 /** A battle and every card it holds: what the scoreboard is worked out from. */
 export interface BattleState {
+  id: string
   game: GameId
   setup: BattleSetup
   over: boolean
@@ -74,7 +75,10 @@ export function startBattle(
   const had = new Set(prev ? [...prev.past, ...prev.entries.map((e) => e.key)] : [])
   const past = rows.map((r) => r.key).filter((k) => fresh || had.has(k))
   const skip = new Set(past)
+  const rev = (prev?.rev ?? 0) + 1
   return {
+    // Each start raises rev, so no two of a game's battles share one.
+    id: `${game}-${rev}`,
     game,
     setup,
     over: false,
@@ -84,7 +88,7 @@ export function startBattle(
         ? rows.filter((r) => !skip.has(r.key)).map((r) => entryOf(r, null))
         : [],
     past,
-    rev: (prev?.rev ?? 0) + 1
+    rev
   }
 }
 
@@ -180,7 +184,9 @@ export function moveFrom(
   const entries = moved.entries.map((e, i) =>
     !e.out && (e.at > at || (e.at === at && i > from)) ? { ...e, side: to } : e
   )
-  const joined = rows.filter((r) => !known.has(r.key) && r.at > at).map((r) => entryOf(r, to))
+  // An ended battle takes no more cards.
+  const later = s.over ? [] : rows
+  const joined = later.filter((r) => !known.has(r.key) && r.at > at).map((r) => entryOf(r, to))
   return { ...moved, entries: [...entries, ...joined], active: to }
 }
 
@@ -205,6 +211,9 @@ export const editBattle = (
 })
 
 export const endBattle = (s: BattleState): BattleState => (s.over ? s : { ...s, over: true })
+
+/** Takes an ended battle up again, as it was. */
+export const resumeBattle = (s: BattleState): BattleState => (s.over ? { ...s, over: false } : s)
 
 /** Puts an ended battle away. */
 export const dismissBattle = (s: BattleState): BattleState =>
@@ -265,6 +274,7 @@ export function boardOf(s: BattleState): BattleBoard {
           }
         : null,
     over: s.over,
+    id: s.id,
     rev: s.rev
   }
 }
@@ -296,10 +306,12 @@ export function parseBattle(v: unknown, game: GameId): BattleState | null {
   if (!isObject(v) || v.game !== game) return null
   const setup = parseSetup(v.setup, game)
   if (!setup || setupError(setup) || !setup.sides.some((x) => x.id === v.active)) return null
-  if (typeof v.over !== 'boolean' || typeof v.rev !== 'number') return null
+  if (typeof v.id !== 'string' || typeof v.over !== 'boolean' || typeof v.rev !== 'number')
+    return null
   if (!Array.isArray(v.entries) || !v.entries.every((e) => isEntry(e, game))) return null
   if (!Array.isArray(v.past) || !v.past.every((k) => typeof k === 'string')) return null
   return {
+    id: v.id,
     game,
     setup,
     over: v.over,

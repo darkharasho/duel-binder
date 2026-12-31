@@ -15,6 +15,7 @@ import {
   moveCard,
   moveFrom,
   pullCard,
+  resumeBattle,
   startBattle,
   swapTo,
   syncRows,
@@ -32,6 +33,8 @@ export interface HubBattle {
   /** The same battle again, from zero. */
   restart(): void
   end(): void
+  /** Takes an ended battle up again. */
+  resume(): void
   /** Puts an ended battle and its result away. */
   dismiss(): void
   /** Says which side is ripping. */
@@ -51,11 +54,12 @@ type Battles = Record<GameId, BattleState | null>
 /**
  * Keeps each game's rip battle: a log of the cards pulled and their sides that follows the scan
  * list while they are on it, and keeps them once they're added to the collection. `game` is the
- * one shown and `rows` its list; the other games' battles wait, untouched.
+ * one shown; the other games' battles wait, untouched. `latestRows` gives the list as it is now:
+ * the drawn one can be behind a pull just counted, which would look like a card taken off.
  */
 export function useBattle(
   game: GameId,
-  rows: ScanRow[]
+  latestRows: () => ScanRow[]
 ): {
   battle: HubBattle
   /** A draft just counted, as the list row `key`. */
@@ -71,10 +75,8 @@ export function useBattle(
   // The latest, at once: pulls and swaps arriving together keep their order.
   const latest = useRef(battles)
   const gameRef = useRef(game)
-  const rowsRef = useRef(rows)
   useEffect(() => {
     gameRef.current = game
-    rowsRef.current = rows
   })
 
   const put = useCallback((g: GameId, next: BattleState | null): void => {
@@ -91,9 +93,14 @@ export function useBattle(
     [put]
   )
 
-  // Every render: the list is a new array each time, and an unchanged one changes nothing here.
+  const listOf = useCallback(
+    (g: GameId): ScanRow[] => latestRows().filter((r) => (r.game ?? 'ygo') === g),
+    [latestRows]
+  )
+
+  // Every render, as the list changes with no other sign; an unchanged one changes nothing here.
   useEffect(() => {
-    change(game, (s) => syncRows(s, rows.map(logRow)))
+    change(game, (s) => syncRows(s, listOf(game).map(logRow)))
   })
 
   const pulled = useCallback(
@@ -118,11 +125,11 @@ export function useBattle(
     const begin = (setup: BattleSetup, fresh: boolean): void => {
       const g = gameRef.current
       writeSetup(g, setup)
-      put(g, startBattle(g, setup, rowsRef.current.map(logRow), latest.current[g], fresh))
+      put(g, startBattle(g, setup, listOf(g).map(logRow), latest.current[g], fresh))
     }
     /** A card by its list row, or by its entry once it has left the list. */
     const card = (s: BattleState, key: string, id: string): LogRow | undefined => {
-      const row = rowsRef.current.find((r) => r.key === key)
+      const row = listOf(s.game).find((r) => r.key === key)
       return s.entries.find((e) => e.id === id) ?? (row && logRow(row))
     }
     return {
@@ -132,6 +139,7 @@ export function useBattle(
         if (s) begin(s.setup, true)
       },
       end: () => change(gameRef.current, endBattle),
+      resume: () => change(gameRef.current, resumeBattle),
       dismiss: () => change(gameRef.current, dismissBattle),
       swap: (side) => change(gameRef.current, (s) => swapTo(s, side)),
       edit: (rules, names) => {
@@ -148,11 +156,11 @@ export function useBattle(
         change(gameRef.current, (s) => {
           const c = card(s, key, id)
           return c
-            ? moveFrom(s, { key: c.key, at: c.at, row: c.row }, id, to, rowsRef.current.map(logRow))
+            ? moveFrom(s, { key: c.key, at: c.at, row: c.row }, id, to, listOf(s.game).map(logRow))
             : s
         })
     }
-  }, [change, put])
+  }, [change, put, listOf])
 
   const state = battles[game]?.dismissed ? null : battles[game]
   const battle = useMemo(

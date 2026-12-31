@@ -17,9 +17,12 @@ export function useSideKeys(count: number, onPick: (index: number) => void): voi
       if (index >= count) return
       if (e.target instanceof Element && e.target.closest(TYPING)) return
       if (document.querySelector(OVER_THE_PAGE)) return
+      // A focused dropdown would take the key as well, and pick something of its own.
+      e.preventDefault()
+      e.stopPropagation()
       pick.current(index)
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [count])
 }

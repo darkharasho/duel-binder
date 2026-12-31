@@ -632,6 +632,7 @@ describe('Scan window', () => {
       active: null,
       chase: null,
       over: false,
+      id: 'one',
       rev: 1
     }
     act(() => bridge.emit({ kind: 'battle', battle }))
@@ -655,6 +656,7 @@ describe('Scan window', () => {
       active: 's1' as string | null,
       chase: null,
       over: false,
+      id: 'one',
       rev: 1
     }
     const picked = (): unknown[] => bridge.sent.filter((m) => m.kind === 'side')

@@ -75,14 +75,19 @@ export function BattleControls(): React.JSX.Element | null {
       {board.over && <span className="text-sm text-muted-foreground">Rip battle over</span>}
       <span className="ml-auto flex items-center gap-2">
         {board.over ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            title="Take the result off the summary screen"
-            onClick={battle.dismiss}
-          >
-            Dismiss
-          </Button>
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Take the result off the summary screen"
+              onClick={battle.dismiss}
+            >
+              Dismiss
+            </Button>
+            <Button variant="outline" size="sm" onClick={battle.resume}>
+              Resume
+            </Button>
+          </>
         ) : (
           <Button variant="outline" size="sm" onClick={battle.end}>
             End battle

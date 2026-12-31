@@ -259,6 +259,7 @@ describe('the rip battle on the summary', () => {
       active: null,
       chase: null,
       over: false,
+      id: 'one',
       rev: 1,
       sides: [
         side('Black Bolt', 198.1, 4, 'Zekrom ex'),
@@ -280,6 +281,7 @@ describe('the rip battle on the summary', () => {
       active: null,
       chase: null,
       over: false,
+      id: 'one',
       rev: 1,
       sides: [side('A', 30, 1, 'X'), side('B', 30, 2, 'Y')],
       leader: null
@@ -300,6 +302,7 @@ describe('the rip battle on the summary', () => {
           active: null,
           chase: null,
           over: false,
+          id: 'one',
           rev: 1,
           sides: [side('A', 0, 0, null), side('B', 0, 0, null)],
           leader: null
@@ -320,6 +323,7 @@ describe('the rip battle on the summary', () => {
       active: null,
       chase: null,
       over: true,
+      id: 'one',
       rev: 1,
       sides: [side('Left half', score, 2, null), side('Right half', 0, 0, null)],
       leader: score ? 'Left half' : null
@@ -344,6 +348,7 @@ describe('the rip battle on the summary', () => {
       active: null,
       chase: null,
       over: false,
+      id: 'one',
       rev: 1,
       sides: [side('A', 9, 1, null), side('B', 0, 0, null)],
       leader: 'A'

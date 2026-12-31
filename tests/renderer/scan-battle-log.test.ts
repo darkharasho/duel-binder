@@ -11,6 +11,7 @@ import {
   moveFrom,
   parseBattle,
   pullCard,
+  resumeBattle,
   sideOf,
   startBattle,
   swapTo,
@@ -207,6 +208,20 @@ describe('an ended battle', () => {
     expect(scores(syncRows(bankCopies(s, 'c1', 1), []))).toEqual([10, 0])
   })
 
+  it('moves only its own cards when a late swap is put right', () => {
+    const s = endBattle(pullCard(pullCard(start(), card('c1', 5)), card('c2', 7)))
+    const rows = [card('c1', 5), card('c2', 7), card('c3', 200)]
+    expect(scores(moveFrom(s, rows[0], 'c1', 's2', rows))).toEqual([0, 12])
+  })
+
+  it('can be taken up again where it was', () => {
+    const s = endBattle(pullCard(swapTo(start(), 's2'), card('c1')))
+    const on = resumeBattle(s)
+    expect(boardOf(on)).toMatchObject({ over: false, active: 's2' })
+    expect(scores(pullCard(on, card('c2')))).toEqual([0, 20])
+    expect(resumeBattle(on)).toBe(on)
+  })
+
   it('keeps its result when the list is cleared', () => {
     const s = endBattle(pullCard(start(), card('c1')))
     expect(scores(syncRows(bankAll(s), []))).toEqual([10, 0])
@@ -214,6 +229,17 @@ describe('an ended battle', () => {
 })
 
 describe('boardOf', () => {
+  it('tells one battle from the next, and from another game’s', () => {
+    const a = start()
+    const ids = [
+      boardOf(a).id,
+      boardOf(startBattle('pkm', manual(), [], a, true)).id,
+      boardOf(startBattle('ygo', manual(), [], null, false)).id
+    ]
+    expect(new Set(ids).size).toBe(3)
+    expect(boardOf(moveCard(pullCard(a, card('c1')), card('c1'), 'c1', 's2')).id).toBe(ids[0])
+  })
+
   it('counts to the cent, so a tie is a tie', () => {
     let s = pullCard(pullCard(start(), card('c1', 0.1)), card('c2', 0.2))
     s = pullCard(swapTo(s, 's2'), card('c3', 0.3))

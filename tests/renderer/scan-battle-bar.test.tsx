@@ -25,6 +25,7 @@ const battle = (
   active: null,
   chase: null,
   over: false,
+  id: 'one',
   rev: 1,
   ...o
 })
@@ -212,6 +213,23 @@ describe('BattleBar', () => {
     expect(screen.getByText('7 cards')).toBeInTheDocument()
     expect(screen.getByText('2 IN A ROW')).toBeInTheDocument()
     expect(screen.queryByText(/HIT|hit/)).toBeNull()
+  })
+
+  it('starts a new battle without the last one’s streak or fanfare', () => {
+    const at = (n: number, o = {}): BattleBoard =>
+      battle([side('A', n * 10, n), side('B', 0, 0)], n ? 'A' : null, 'price', o)
+    const { rerender } = render(<BattleBar battle={at(1)} />)
+    for (const n of [2, 3]) rerender(<BattleBar battle={at(n)} />)
+    expect(screen.getByText(/2 HIT/)).toBeInTheDocument()
+    rerender(<BattleBar battle={at(0, { id: 'two' })} />)
+    expect(screen.queryByText(/HIT/)).toBeNull()
+    rerender(<BattleBar battle={at(1, { id: 'two' })} />)
+    expect(screen.getByText('+$10.00')).toBeInTheDocument()
+    expect(screen.queryByText(/HIT/)).toBeNull()
+    // Another game's battle, with more on it already.
+    rerender(<BattleBar battle={at(2, { id: 'three', active: 'B' })} />)
+    expect(screen.queryByText(/^\+/)).toBeNull()
+    expect(screen.queryByTestId('swap-flash')).toBeNull()
   })
 
   it('changes quietly when the streamer moved a card', () => {

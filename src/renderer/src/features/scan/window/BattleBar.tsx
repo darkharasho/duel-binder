@@ -51,6 +51,13 @@ function useBattleEvents(battle: BattleBoard | null): Shown | null {
       streak.current = { key: null, n: 0 }
       return
     }
+    if (prev.current !== null && prev.current.id !== battle.id) {
+      // Another battle: what the last one was celebrating is over.
+      prev.current = null
+      streak.current = { key: null, n: 0 }
+      clearTimeout(timer.current)
+      setShown(null)
+    }
     const e = battleEvent(prev.current, battle, streak.current)
     const swapped = prev.current && prev.current.active !== battle.active ? battle.active : null
     prev.current = battle

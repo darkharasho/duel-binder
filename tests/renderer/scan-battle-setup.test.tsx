@@ -230,6 +230,31 @@ describe('the rip battle controls', () => {
     expect(active()).toBe('s1')
   })
 
+  it('swaps from a focused dropdown without changing it', async () => {
+    await start()
+    const changed = vi.fn()
+    const box = document.createElement('button')
+    box.setAttribute('role', 'combobox')
+    box.addEventListener('keydown', changed)
+    document.body.append(box)
+    fireEvent.keyDown(box, { key: '2' })
+    expect(active()).toBe('s2')
+    expect(changed).not.toHaveBeenCalled()
+    fireEvent.keyDown(box, { key: '3' })
+    expect(changed).toHaveBeenCalledTimes(1)
+    box.remove()
+  })
+
+  it('takes up a battle ended by mistake', async () => {
+    await start()
+    pull()
+    await userEvent.click(screen.getByRole('button', { name: 'End battle' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(active()).toBe('s1')
+    pull()
+    expect(hub.battle.board?.sides[0].hits).toBe(2)
+  })
+
   it('has no side buttons for a battle by set or an ended one', async () => {
     await start()
     await userEvent.click(screen.getByRole('button', { name: 'End battle' }))

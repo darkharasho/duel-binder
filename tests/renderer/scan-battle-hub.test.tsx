@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { act, screen, waitFor } from '@testing-library/react'
 import { ScanHubProvider, useScanHub } from '@/features/scan/ScanHub'
 import type { ScanDraft } from '@/features/scan/resolve'
@@ -44,9 +45,16 @@ const draft = (game: GameId = 'pkm', o: Partial<ScanDraft> = {}): ScanDraft =>
   }) as ScanDraft
 
 let hub: ReturnType<typeof useScanHub>
+/** Runs once, after the next render is on screen but before its effects have run. */
+let betweenRenderAndEffects: (() => void) | null = null
 function Probe(): React.JSX.Element {
   // eslint-disable-next-line react-hooks/globals -- the tests drive the hub directly
   hub = useScanHub()
+  useLayoutEffect(() => {
+    const run = betweenRenderAndEffects
+    betweenRenderAndEffects = null
+    run?.()
+  })
   return <p>{hub.session.rows.length} rows</p>
 }
 
@@ -123,6 +131,15 @@ describe('the rip battle in the hub', () => {
     h.emit({ kind: 'side', index: 5 })
     expect(h.battles().at(-1)?.battle?.active).toBe('s2')
     expect(hub.session.rows).toHaveLength(4)
+  })
+
+  it('keeps a pull that lands just as the page redraws for something else', async () => {
+    const h = await begin()
+    h.emit(pull())
+    betweenRenderAndEffects = () => hub.count(draft())
+    act(() => hub.setSettings({ zoom: 2 }))
+    expect(hub.session.rows).toHaveLength(2)
+    expect(h.sent()).toEqual([8, 0])
   })
 
   it('follows a corrected and a removed card', async () => {

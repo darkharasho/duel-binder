@@ -150,6 +150,8 @@ Rarity              Hit   Points
 - **End battle** takes the scoreboard down and keeps the result for the summary screen's winner
   banner until the next battle starts. **New battle** starts the same setup from zero. Both are on
   the scan page; New battle asks first if there's a score.
+- An ended battle shows **Resume**, for one ended by mistake, and **Dismiss**, which takes its result
+  off the summary; its cards still aren't counted again by a later battle.
 - An ended battle takes no new cards. Corrections, single removals and moves still reach its result;
   clearing the list doesn't.
 - The summary banner works as today, with side names, during or after a battle. The rest of the

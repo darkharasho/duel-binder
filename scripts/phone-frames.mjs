@@ -13,7 +13,10 @@
  *     it's counted, and only fails if it gets smaller still. OVERLAPS does the same for two that
  *     already met;
  *   - in the sidebar frame, an open card isn't whole, is under the panel beside it, or (in a window
- *     taller than wide) leaves less than a quarter of the height for the details below it.
+ *     taller than wide) leaves less than a quarter of the height for the details below it;
+ *   - its flip button is hard to hit, or doesn't turn it over;
+ *   - a card floating beside its details moves when the keyboard opens, closes when it's tapped,
+ *     doesn't close when the page beside it is, or takes touches while a menu is open.
  *
  * To look at something else:
  *   --size=500x1000:0,84,34,0   this size (insets: top, right, bottom, left) in place of the
@@ -45,7 +48,7 @@ const SIZES = [
   { name: '800x1280', insets: [24, 0, 24, 0], frame: 'sidebar' }, // an Android tablet
   // The same on its side, for the card alone: Filters and a deck's Add cards sit beside the page
   // there, with small controls that aren't in OLDER.
-  { name: '1280x800', insets: [24, 0, 24, 0], frame: 'sidebar', pages: ['card'] }
+  { name: '1280x800', insets: [24, 0, 24, 0], frame: 'sidebar', pages: ['card', 'flip-card'] }
 ]
 
 /**
@@ -66,6 +69,7 @@ const PAGES = [
   'collection',
   'filters',
   'card',
+  'flip-card',
   'graded',
   'binders',
   'binder',
@@ -87,7 +91,7 @@ const PAGES = [
 ]
 
 /** The pages with a card open. */
-const CARDS = new Set(['card'])
+const CARDS = new Set(['card', 'flip-card'])
 
 const args = process.argv.slice(2)
 const flag = (name) =>
@@ -274,6 +278,7 @@ async function inElectron() {
         const card = await phone.checkCard()
         faults.push(...card.faults.map((f) => `${where}: ${f}`))
         if (args.includes('--verbose')) console.log(`card   ${where}: ${card.size}`)
+        faults.push(...(await phone.touchCard(page)).map((f) => `${where}: ${f}`))
       }
       older += found.older.length
       if (args.includes('--verbose'))
@@ -390,6 +395,80 @@ async function openPhone(BrowserWindow, { name, insets }) {
     await tap('nav[aria-label=Tabs]', group || label)
     return group && tap(`main nav[aria-label="${group}"]`, label)
   }
+  /** Taps a point with a finger, or drags from it `by` px sideways. */
+  const touch = async ({ x, y }, by = 0) => {
+    const at = (type, dx) =>
+      cdp('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y }]
+      })
+    await at('touchStart', 0)
+    for (let i = 1; by && i <= 8; i++) await at('touchMove', (by * i) / 8)
+    await at('touchEnd', by)
+    await settle()
+  }
+  const resize = async (h) => {
+    await cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: h,
+      deviceScaleFactor: 1,
+      mobile: true
+    })
+    await settle()
+  }
+  /** Puts a finger on the open card, and beside it. Closes it. */
+  const touchCard = async (page) => {
+    const faults = []
+    let card = await inPage(openCard)
+    if (page === 'flip-card') {
+      if (!card.flip) return ['no flip button']
+      // The corners of a finger-sized square around it.
+      for (const [dx, dy] of [
+        [-21, -21],
+        [21, -21],
+        [-21, 21],
+        [21, 21]
+      ])
+        if (!(await inPage(isFlip, card.flip.x + dx, card.flip.y + dy)))
+          faults.push(`the flip button doesn't take a tap ${dx},${dy} from its middle`)
+      await touch(card.flip)
+      const flipped = await inPage(openCard)
+      if (!flipped) return [...faults, 'a tap on the flip button closes the card']
+      if (flipped.flip?.label === card.flip.label)
+        faults.push("a tap on the flip button doesn't flip")
+    }
+    if (!card.beside) return faults
+    // The keyboard, for the notes.
+    await inPage(typeNotes)
+    await resize(height - 280)
+    const small = await inPage(openCard)
+    if (small.box !== card.box)
+      faults.push(`the keyboard moves the card: ${card.box}, ${small.box}`)
+    await resize(height)
+    await touch(card.middle)
+    card = await inPage(openCard)
+    if (!card) return [...faults, 'a tap on the card closes it']
+    // With a menu open, a touch on the card can only close the menu.
+    for (const [what, at, by] of [
+      ['a swipe on the card', card.middle, -200],
+      ['a tap on the flip button', card.flip]
+    ]) {
+      if (!at) continue
+      await tap('[role=dialog]', 'Add to deck')
+      await inPage(waitFor, '[role=menu]')
+      await touch(at, by)
+      const now = await inPage(openCard)
+      if (!now) return [...faults, `${what} closes it, with a menu open`]
+      if (now.title !== card.title || now.flip?.label !== card.flip?.label)
+        faults.push(`${what} works through an open menu`)
+      if (await inPage(menuOpen)) await touch(card.beside)
+    }
+    // The first tap after a menu closes never closes the sheet, so that one is on the card.
+    await touch(card.middle)
+    await touch(card.beside)
+    if (await inPage(openCard)) faults.push("a tap beside the card doesn't close it")
+    return faults
+  }
   const steps = {
     filters: async () => {
       await navigate('Collection')
@@ -398,6 +477,10 @@ async function openPhone(BrowserWindow, { name, insets }) {
     card: async () => {
       await navigate('Collection')
       await tap('main ul', '')
+    },
+    'flip-card': async () => {
+      await inPage(twoFaces, true)
+      await steps.card()
     },
     binder: async () => {
       await navigate('Binders')
@@ -451,11 +534,14 @@ async function openPhone(BrowserWindow, { name, insets }) {
   const label = (page) => page[0].toUpperCase() + page.slice(1)
   return {
     go: (page) => (steps[page] ? steps[page]() : navigate(label(page))),
-    check: (page) => inPage(check, STRIP_END, right, OLDER[page] ?? {}, OVERLAPS[page] ?? {}),
+    check: (page) =>
+      inPage(check, STRIP_END, right, OLDER[page.replace('flip-', '')] ?? {}, OVERLAPS[page] ?? {}),
     checkCard: () => inPage(checkCard, insets),
+    touchCard,
     /** Closes what a page left open. */
     reset: async () => {
       await inPage(closeAll)
+      await inPage(twoFaces, false)
       await settle()
     },
     save: async (page) => {
@@ -633,6 +719,48 @@ function find(within, label) {
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
 }
 
+/** Gives every card a back to turn to, as some Magic cards have, or takes it away. */
+async function twoFaces(on) {
+  const { cards } = window.api
+  window.oneFace ??= cards.get
+  cards.get = on
+    ? async (id) => {
+        const detail = await window.oneFace(id)
+        const images = detail.images.map((i) => ({ ...i, backImageId: 10007 }))
+        return { ...detail, images }
+      }
+    : window.oneFace
+}
+
+/** The open card: where it is, where to touch it, and a point beside it if it floats. */
+function openCard() {
+  const sheet = document.querySelector('[role=dialog][data-layout]')
+  if (!sheet) return null
+  const floating = document.querySelector('[data-testid=card-float] [class*="[perspective:"]')
+  const card = floating ?? sheet.querySelector('.card-drawer-art [class*="[perspective:"]')
+  const r = card.getBoundingClientRect()
+  const flip = [...card.querySelectorAll('button')].find((b) => /face$/.test(b.ariaLabel))
+  const f = flip?.getBoundingClientRect()
+  return {
+    title: sheet.querySelector('h2')?.innerText,
+    box: [r.x, r.y, r.width, r.height].map(Math.round).join(),
+    middle: { x: r.x + r.width / 2, y: r.y + r.height / 2 },
+    flip: f && { x: f.x + f.width / 2, y: f.y + f.height / 2, label: flip.ariaLabel },
+    beside: floating && { x: r.x / 2, y: r.y + r.height / 2 }
+  }
+}
+
+const isFlip = (x, y) =>
+  /face$/.test(document.elementFromPoint(x, y)?.closest('button')?.ariaLabel ?? '')
+
+const menuOpen = () => document.querySelector('[role=menu][data-state=open]') !== null
+
+function typeNotes() {
+  const notes = document.querySelector('#entry-notes')
+  notes.scrollIntoView({ block: 'center' })
+  notes.focus()
+}
+
 async function switchGame(game) {
   await window.api.games.setActive(game)
   window.dataChanged()
@@ -776,6 +904,8 @@ function check(stripEnd, rightInset, known, overlaps) {
       (e) =>
         !e.disabled &&
         e.type !== 'hidden' &&
+        // Only for screen readers.
+        !(getComputedStyle(e).clipPath === 'inset(50%)' && e.matches('.sr-only')) &&
         // Tiles far down a long list aren't laid out until they're near, so have no true size.
         e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) &&
         getComputedStyle(e).pointerEvents !== 'none' &&

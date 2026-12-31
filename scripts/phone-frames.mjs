@@ -434,7 +434,7 @@ async function openPhone(BrowserWindow, { name, insets }) {
       await touch(card.flip)
       const flipped = await inPage(openCard)
       if (!flipped) return [...faults, 'a tap on the flip button closes the card']
-      if (flipped.flip?.label === card.flip.label)
+      if (flipped.flip?.label !== 'Show front face')
         faults.push("a tap on the flip button doesn't flip")
     }
     if (!card.beside) return faults

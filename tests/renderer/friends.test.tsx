@@ -229,7 +229,11 @@ describe('friends page', () => {
     await user.click(friendReport)
     let dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByLabelText('Harassment or spam'))
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Also block Bob' }))
+    const alsoBlock = within(dialog).getByRole('checkbox', { name: 'Also block Bob' })
+    // Beside its label, not in it: in a form, a tap would reach the label and tick it again on iPhone.
+    expect(alsoBlock.closest('label')).toBeNull()
+    await user.click(within(dialog).getByText('Also block Bob'))
+    expect(alsoBlock).not.toBeChecked()
     await user.click(within(dialog).getByRole('button', { name: 'Send report' }))
     expect(api.friends.report).toHaveBeenLastCalledWith(2, {
       reason: 'harassment',

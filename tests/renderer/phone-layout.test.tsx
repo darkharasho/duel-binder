@@ -106,6 +106,14 @@ describe('phone layout', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('keeps the card art on a phone as wide as an open iPhone Duo', async () => {
+    renderWithProviders(<CollectionPage />, { api: phoneApi() })
+    await userEvent.click(await screen.findByRole('button', { name: /^Dark Magician/ }))
+    const art = (await screen.findByTestId('card-glow')).parentElement
+    // Hidden from 900 px only where the large card shows beside the panel, which is the desktop.
+    expect(art).not.toHaveClass('min-[900px]:hidden')
+  })
+
   it('collection hides the table view toggle on the phone', async () => {
     // A table preference saved on a wide screen doesn't apply to the phone.
     localStorage.setItem('collection.view', 'table')

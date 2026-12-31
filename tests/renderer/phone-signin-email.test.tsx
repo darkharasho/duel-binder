@@ -31,6 +31,15 @@ describe('phone web sign-in email link', () => {
     expect(link.getAttribute('href')).toBe('/auth/email?next=scan')
   })
 
+  it('links the Terms and Privacy policy next to the sign-in buttons', async () => {
+    status(true)
+    render(<SignIn store={store} onSignedIn={() => {}} />)
+    const terms = await screen.findByRole('link', { name: 'Terms' })
+    expect(terms.getAttribute('href')).toBe('https://duelbinder.com/terms')
+    const privacy = screen.getByRole('link', { name: 'Privacy policy' })
+    expect(privacy.getAttribute('href')).toBe('https://duelbinder.com/privacy')
+  })
+
   it('hides it when disabled or when the status check fails', async () => {
     for (const s of [false, 'error'] as const) {
       status(s)

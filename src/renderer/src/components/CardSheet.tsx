@@ -169,7 +169,7 @@ export function CardSheet({
           // The sheet covers the page, so the page needn't be blurred behind it (iOS repaints that
           // blur every frame of the slide); and a quicker, eased-out slide feels lighter.
           overlayClassName="backdrop-blur-none"
-          className="inset-0 h-dvh data-[state=open]:duration-[240ms] data-[state=open]:ease-out w-full max-w-none touch-pan-y gap-0 overflow-x-hidden overflow-y-auto overscroll-y-none border-0 pb-[env(safe-area-inset-bottom)] sm:max-w-none"
+          className="inset-0 h-dvh data-[state=open]:duration-[240ms] data-[state=open]:ease-out w-full max-w-none touch-pan-y gap-0 overflow-x-hidden overflow-y-auto overscroll-y-none border-0 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:max-w-none"
         >
           <div
             data-scrolled={scrolled || undefined}

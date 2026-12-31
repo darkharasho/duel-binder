@@ -18,6 +18,7 @@ export const scanStillDownloading = (game: string): string =>
   `${game} cards are still downloading. Scanning works once they're in.`
 
 export const PRIVACY_URL = 'https://duelbinder.com/privacy'
+export const TERMS_URL = 'https://duelbinder.com/terms'
 
 /** "Card data from Oct 27", from the catalog's last update; null before the first. */
 export function cardDataAge(lastSyncAt: string | null): string | null {

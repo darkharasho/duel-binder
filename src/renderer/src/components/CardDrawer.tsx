@@ -91,8 +91,8 @@ export function CardDrawer({
         className={cn(
           'relative z-[5] min-h-[70dvh] rounded-t-[28px] border-t border-white/[0.1] bg-background/60 shadow-[0_-12px_40px_rgb(0_0_0/0.35)] backdrop-blur-2xl',
           // A gap under the art so the whole card floats clear of the drawer at rest; none when
-          // there's no art (still loading, or it sits beside the panel at 900px and wider).
-          art && 'mt-6 min-[900px]:mt-0'
+          // there's no art (still loading).
+          art && 'mt-6'
         )}
       >
         <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/25" />

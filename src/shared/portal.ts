@@ -15,6 +15,8 @@ export const PORTAL_CHANNELS = [
   'collection:add',
   'collection:update',
   'collection:remove',
+  'collection:size',
+  'collection:clear',
   'collection:facets',
   'friends:overview',
   'friends:request',

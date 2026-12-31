@@ -28,7 +28,7 @@ export function SessionsSheet({
       />
       <section
         aria-labelledby="phone-sessions-title"
-        className="absolute inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex flex-col rounded-t-[28px] bg-popover shadow-2xl animate-in slide-in-from-bottom duration-200"
+        className="absolute inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+0.75rem)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-30 flex flex-col rounded-t-[28px] bg-popover shadow-2xl animate-in slide-in-from-bottom duration-200"
       >
         <button
           type="button"
@@ -45,7 +45,12 @@ export function SessionsSheet({
         </header>
         <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-3 pb-6">
           {sessions.isSuccess && (
-            <SessionFeed sessions={sessions.data} owner variant="phone" onOpenCard={(card, s) => setOpen({ card, uid: s.uid })} />
+            <SessionFeed
+              sessions={sessions.data}
+              owner
+              variant="phone"
+              onOpenCard={(card, s) => setOpen({ card, uid: s.uid })}
+            />
           )}
         </div>
       </section>

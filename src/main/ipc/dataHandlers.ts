@@ -16,6 +16,7 @@ import {
   removeEntry,
   updateEntry
 } from '../repo/collection'
+import { clearCollection, collectionSize } from '../repo/clearCollection'
 import {
   adjustPrinting,
   getChecklist,
@@ -103,6 +104,8 @@ export const DATA_CHANNELS = [
   'collection:add',
   'collection:update',
   'collection:remove',
+  'collection:size',
+  'collection:clear',
   'collection:facets',
   'wishlist:list',
   'wishlist:forCard',
@@ -271,6 +274,8 @@ export function createDataHandlers({
       return collected(updateEntry(db, id, patch))
     },
     'collection:remove': async (id: number) => edited(snapshotAfter(removeEntry(db, id))),
+    'collection:size': async (game: unknown) => collectionSize(db, game),
+    'collection:clear': async (game: unknown) => edited(snapshotAfter(clearCollection(db, game))),
     'collection:facets': async () => getFacets(db),
     'wishlist:list': async () => listWishlist(db),
     'wishlist:forCard': async (cardId: number) => wishesForCard(db, cardId),

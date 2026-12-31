@@ -11,7 +11,7 @@ import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { SetProgress } from '@/features/sets/SetProgress'
 import { api, queryKeys } from '@/lib/api'
-import { useOpenInPage } from '@/lib/backStack'
+import { useBackHandler, useOpenInPage } from '@/lib/backStack'
 import { cn } from '@/lib/utils'
 import { EmptyHero } from '@/components/EmptyHero'
 import { BINDER_COLOURS, binderStyle } from './binderColour'
@@ -214,11 +214,14 @@ export function BindersPage(): React.JSX.Element {
     [uid, list.data]
   )
   useArtWash(washCards)
+  const cancel = (): void => setForm(null)
+  // Not useOpenInPage: the lit tab or icon keeps the form and what's typed in it.
+  useBackHandler(form !== null, cancel)
   if (form)
     return (
       <BinderForm
         binder={form === true ? undefined : form}
-        onCancel={() => setForm(null)}
+        onCancel={cancel}
         onDone={(saved) => {
           setForm(null)
           // A deleted binder goes back to the list; a saved one stays open.

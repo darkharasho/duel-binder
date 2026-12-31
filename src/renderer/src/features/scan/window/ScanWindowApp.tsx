@@ -27,6 +27,7 @@ import { BattleBar } from './BattleBar'
 import type { BattleBoard } from '@shared/battle'
 import { PullOverlay } from './PullOverlay'
 import { SummaryOverlay } from './SummaryScreen'
+import { useSideKeys } from '../battle/useSideKeys'
 import { useOverlay } from './useOverlay'
 
 const WINDOW_TITLE = 'Duel Binder — Scan'
@@ -283,6 +284,11 @@ export function ScanWindowApp({
       clearInterval(resend)
     }
   }, [outbox, rereads])
+
+  // The main window keeps the battle: a side key pressed here is passed on to it.
+  useSideKeys(battle && !battle.over && battle.active !== null ? battle.sides.length : 0, (index) =>
+    window.api.scanWindow.send({ kind: 'side', index })
+  )
 
   const black = <div className="absolute inset-0 bg-black" />
   if (settings === null) return black

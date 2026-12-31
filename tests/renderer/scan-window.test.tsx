@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { SetSummary } from '@shared/types'
 import type { ScanDraft } from '@shared/scan/types'
 import type { TiltModel } from '@shared/scan/tilt'
@@ -641,6 +641,32 @@ describe('Scan window', () => {
     expect(screen.queryByRole('status', { name: 'Rip battle' })).not.toBeInTheDocument()
     act(() => bridge.emit({ kind: 'battle', battle: null }))
     expect(screen.queryByRole('status', { name: 'Rip battle' })).not.toBeInTheDocument()
+  })
+
+  it('sends the side keys of a manual rip battle to the main window', async () => {
+    stubCamera()
+    await renderWindow(fakeEngine())
+    const side = (key: string) => ({ key, name: key, score: 0, hits: 0, best: null })
+    const battle = {
+      score: 'price' as const,
+      count: 'hits' as const,
+      sides: [side('s1'), side('s2')],
+      leader: null,
+      active: 's1' as string | null,
+      chase: null,
+      over: false,
+      rev: 1
+    }
+    const picked = (): unknown[] => bridge.sent.filter((m) => m.kind === 'side')
+    fireEvent.keyDown(document.body, { key: '2' })
+    act(() => bridge.emit({ kind: 'battle', battle: { ...battle, active: null } }))
+    fireEvent.keyDown(document.body, { key: '2' })
+    act(() => bridge.emit({ kind: 'battle', battle: { ...battle, active: null, over: true } }))
+    fireEvent.keyDown(document.body, { key: '2' })
+    expect(picked()).toEqual([])
+    act(() => bridge.emit({ kind: 'battle', battle }))
+    fireEvent.keyDown(document.body, { key: '2' })
+    expect(picked()).toEqual([{ kind: 'side', index: 1 }])
   })
 
   it('a counted pull shows the bar, then fades out', async () => {

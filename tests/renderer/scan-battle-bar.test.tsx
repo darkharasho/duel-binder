@@ -148,17 +148,78 @@ describe('BattleBar', () => {
     expect(screen.queryByText('👑')).toBeNull()
   })
 
-  it('splits one bar by share with three or more sets, with no VS', () => {
-    render(<BattleBar battle={battle([side('A', 10), side('B', 30), side('C', 0, 0)], 'B')} />)
-    expect(screen.queryByText('VS')).toBeNull()
-    const widths = ['A', 'B', 'C'].map((k) => screen.getByTestId(`slice-${k}`).style.width)
-    expect(widths).toEqual(['25%', '75%', '0%'])
+  it('gives three or more sides a bar each against the leader’s, with a VS between', () => {
+    const { rerender } = render(
+      <BattleBar battle={battle([side('A', 0, 0), side('B', 0, 0), side('C', 0, 0)], null)} />
+    )
+    const widths = (): number[] =>
+      ['A', 'B', 'C'].map((k) =>
+        Math.round(parseFloat(screen.getByTestId(`fill-${k}`).style.width))
+      )
+    expect(widths()).toEqual([0, 0, 0])
+    rerender(<BattleBar battle={battle([side('A', 10), side('B', 30), side('C', 0, 0)], 'B')} />)
+    expect(widths()).toEqual([33, 100, 0])
+    expect(screen.getAllByText('VS')).toHaveLength(2)
   })
 
-  it('shares the bar equally before anything scores', () => {
-    render(<BattleBar battle={battle([side('A', 0, 0), side('B', 0, 0), side('C', 0, 0)], null)} />)
-    const widths = ['A', 'B', 'C'].map((k) => screen.getByTestId(`slice-${k}`).style.width)
-    expect(new Set(widths).size).toBe(1)
+  it('has room for six sides', () => {
+    const keys = ['A', 'B', 'C', 'D', 'E', 'F']
+    render(
+      <BattleBar
+        battle={battle(
+          keys.map((k) => side(`Side ${k}`, 1)),
+          null
+        )}
+      />
+    )
+    for (const k of keys) expect(screen.getByText(`Side ${k}`)).toBeInTheDocument()
+    expect(screen.getAllByText('VS')).toHaveLength(5)
+  })
+
+  it('marks the side ripping, and flashes its name on a swap', () => {
+    const sides = [side('Left half', 142), side('Right half', 61)]
+    const at = (active: string | null): BattleBoard =>
+      battle(sides, 'Left half', 'price', { active })
+    const { rerender } = render(<BattleBar battle={at(null)} />)
+    expect(screen.queryByText('RIPPING NOW')).toBeNull()
+    rerender(<BattleBar battle={null} />)
+    rerender(<BattleBar battle={at('Left half')} />)
+    expect(screen.getByTestId('side-Left half')).toHaveTextContent('RIPPING NOW')
+    expect(screen.queryByTestId('swap-flash')).toBeNull()
+    rerender(<BattleBar battle={at('Right half')} />)
+    expect(screen.getByTestId('side-Right half')).toHaveTextContent('RIPPING NOW')
+    expect(screen.getByTestId('swap-flash')).toHaveTextContent('RIGHT HALF')
+  })
+
+  it('says what the side ripping needs to win', () => {
+    const sides = [side('Left half', 142), side('Right half', 61)]
+    const o = { active: 'Right half', chase: { key: 'Right half', need: 81.01 } }
+    const { rerender } = render(<BattleBar battle={battle(sides, 'Left half', 'price', o)} />)
+    expect(screen.getByText('RIGHT HALF NEEDS $81.01 TO WIN')).toBeInTheDocument()
+    const points = { ...o, chase: { key: 'Right half', need: 19 } }
+    rerender(<BattleBar battle={battle(sides, 'Left half', 'points', points)} />)
+    expect(screen.getByText('RIGHT HALF NEEDS 19 PTS TO WIN')).toBeInTheDocument()
+    rerender(<BattleBar battle={battle(sides, 'Left half', 'price', { ...o, chase: null })} />)
+    expect(screen.queryByText(/NEEDS/)).toBeNull()
+  })
+
+  it('speaks of cards, not hits, when every card counts', () => {
+    const all = (n: number): BattleBoard =>
+      battle([side('A', n, n), side('B', 0, 0)], 'A', 'price', { count: 'all' })
+    const { rerender } = render(<BattleBar battle={all(5)} />)
+    rerender(<BattleBar battle={all(6)} />)
+    rerender(<BattleBar battle={all(7)} />)
+    expect(screen.getByText('7 cards')).toBeInTheDocument()
+    expect(screen.getByText('2 IN A ROW')).toBeInTheDocument()
+    expect(screen.queryByText(/HIT|hit/)).toBeNull()
+  })
+
+  it('changes quietly when the streamer moved a card', () => {
+    const { rerender } = render(<BattleBar battle={battle([side('A', 5), side('B', 0, 0)], 'A')} />)
+    rerender(<BattleBar battle={battle([side('A', 5), side('B', 38)], 'B', 'price', { rev: 2 })} />)
+    expect(screen.queryByText(/^\+/)).toBeNull()
+    expect(screen.queryByText('LEAD CHANGE!')).toBeNull()
+    expect(screen.getByText('$38.00')).toBeInTheDocument()
   })
 
   it('celebrates a hit, a streak and a lead change as the scores arrive', () => {

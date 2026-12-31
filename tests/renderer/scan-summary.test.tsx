@@ -311,4 +311,27 @@ describe('the rip battle on the summary', () => {
     renderWithProviders(<SummaryScreen summary={sessionSummary([row(25)], 20)} />)
     expect(screen.queryByRole('region', { name: 'Rip battle result' })).toBeNull()
   })
+
+  it('stands alone once every card has been added to the collection', () => {
+    window.api = createMockApi() as typeof window.api
+    const board = (score: number) => ({
+      score: 'price' as const,
+      count: 'all' as const,
+      active: null,
+      chase: null,
+      over: true,
+      rev: 1,
+      sides: [side('Left half', score, 2, null), side('Right half', 0, 0, null)],
+      leader: score ? 'Left half' : null
+    })
+    const { unmount } = renderWithProviders(
+      <SummaryScreen summary={sessionSummary([], 20)} battle={board(9)} />
+    )
+    expect(screen.getByText('👑 LEFT HALF WINS 👑')).toBeInTheDocument()
+    expect(screen.getByText('$9.00 · 2 cards')).toBeInTheDocument()
+    expect(screen.queryByText('No cards yet')).toBeNull()
+    unmount()
+    renderWithProviders(<SummaryScreen summary={sessionSummary([], 20)} battle={board(0)} />)
+    expect(screen.getByText('No cards yet')).toBeInTheDocument()
+  })
 })

@@ -6,6 +6,7 @@ import { useReverseLook } from '@/components/useReverseLook'
 import { formatUsd } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { plural } from '../scanText'
+import { countText, scoreText } from './battleText'
 
 /** Row height is in vh, so this many always fit whatever size the window is. */
 export const PAGE_ROWS = 9
@@ -189,6 +190,7 @@ export function SummaryScreen({
   const top = summary.top ?? (hit ? [hit] : [])
   const pages = Math.max(1, Math.ceil(list.length / pageRows))
   const page = usePage(pages)
+  const result = battle?.sides.some((s) => s.score > 0) ? battle : null
   return (
     <div
       role="status"
@@ -208,9 +210,12 @@ export function SummaryScreen({
       <p className="text-[clamp(0.8rem,1.4vw,1.3rem)] font-semibold tracking-[0.3em] text-amber-300 uppercase">
         Session summary
       </p>
-      {battle && <BattleResult battle={battle} />}
+      {result && <BattleResult battle={result} />}
       {cards === 0 ? (
-        <p className="mt-[2vw] text-[clamp(1.2rem,3vw,2.8rem)] text-white/60">No cards yet</p>
+        // After an Add the battle's result can be all there is to show.
+        result === null && (
+          <p className="mt-[2vw] text-[clamp(1.2rem,3vw,2.8rem)] text-white/60">No cards yet</p>
+        )
       ) : (
         <>
           <div className="mt-[0.6vh] flex items-baseline gap-[4vw]">
@@ -245,9 +250,8 @@ export function SummaryScreen({
 }
 
 /** The rip battle's result: the winner crowned (or a draw), each set's score, hits and best pull. */
-function BattleResult({ battle }: { battle: BattleBoard }): React.JSX.Element | null {
-  if (!battle.sides.some((s) => s.score > 0)) return null
-  const score = (n: number): string => (battle.score === 'price' ? formatUsd(n) : `${n} pts`)
+function BattleResult({ battle }: { battle: BattleBoard }): React.JSX.Element {
+  const score = (n: number): string => scoreText(battle, n)
   const winner = battle.sides.find((s) => s.key === battle.leader)
   return (
     <section
@@ -263,7 +267,7 @@ function BattleResult({ battle }: { battle: BattleBoard }): React.JSX.Element | 
             {i > 0 && <span className="mr-[2.5vw] font-black text-rose-400 italic">VS</span>}
             <span className="font-bold">{s.name}</span>{' '}
             <span className="tabular-nums">
-              {score(s.score)} · {s.hits === 1 ? '1 hit' : `${s.hits} hits`}
+              {`${score(s.score)} · ${countText(battle, s.hits)}`}
             </span>
             {s.best && (
               <span className="text-white/60">

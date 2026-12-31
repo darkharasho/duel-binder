@@ -159,6 +159,21 @@ describe('open filters when the page widens or narrows', () => {
     expect(panel.current.open).toBe(false)
   })
 
+  it('closed in an open set, stay closed on the list behind it', () => {
+    area = 600
+    const list = filters('phone')
+    act(() => list.current.setOpen(true))
+    resizeTo(1080)
+    const set = filters('phone')
+    expect(set.current.open).toBe(true)
+    act(() => set.current.setOpen(false))
+    expect(list.current.open).toBe(false)
+    // Opened again there, they're still carried back upright.
+    act(() => set.current.setOpen(true))
+    resizeTo(600)
+    expect(list.current).toMatchObject({ wide: false, open: true })
+  })
+
   it('a sheet opened and closed leaves the side panel as it was', () => {
     localStorage.setItem('filters.panelOpen', 'open')
     area = 600

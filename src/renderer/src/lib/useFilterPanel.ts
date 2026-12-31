@@ -65,6 +65,8 @@ export function useFilterPanel(shown = true): {
   useEffect(() => {
     if (widened) writeOpen(true)
   }, [widened])
+  // Handed over, so closing the side panel from another page closes it here too.
+  if (widened && sideOpen) setSheet('closed')
   const setOpen = useCallback(
     (open: boolean) => {
       if (wide || (!open && sheet === 'carried')) writeOpen(open)

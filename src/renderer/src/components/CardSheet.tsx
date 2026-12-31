@@ -73,6 +73,14 @@ function fade(el: HTMLElement | null, opacity: number): void {
   el.style.opacity = String(Math.max(0, opacity))
 }
 
+/** Puts `el` back where it sat, at once, with nothing left of a swipe. */
+function clear(el: HTMLElement | null): void {
+  if (!el) return
+  el.style.transition = ''
+  el.style.transform = ''
+  el.style.opacity = ''
+}
+
 /** Slides `el` off to the right, `width` px. */
 function slideAway(el: HTMLElement, width: number): void {
   el.style.transition = SETTLE
@@ -157,6 +165,10 @@ export function CardSheet({
   useLayoutEffect(() => {
     if (!sheet || laidOut.current === layout) return
     laidOut.current = layout
+    // The finger may have been mid-swipe, and useSwipe drops that touch. A step or a swipe back that
+    // has started finishes by itself.
+    if (!stepping.current && !leaving.current)
+      for (const el of [sheet, page.current, floating.current]) clear(el)
     scrollDetails(sheet, past.current)
   }, [sheet, layout])
   // The back bar is clear over the card's glow, and frosts once the page scrolls under it, the
@@ -181,6 +193,7 @@ export function CardSheet({
 
   const swipes: SwipeHandlers = {
     enabled: phone && !isLeaving,
+    layout,
     // Where the sheet rests: 0 when it fills the screen.
     left: () => sheet?.offsetLeft ?? 0,
     onDrag: (zone, dx) => {

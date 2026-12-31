@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GAMES, type GameId } from '@shared/games'
 import type { CardRow, EntryView, Friend, Printing } from '@shared/types'
@@ -7,7 +8,7 @@ import { CardSizePicker } from '@/components/CardSizePicker'
 import { navGroups } from '@/components/navPages'
 import { PanelCardArt } from '@/components/PanelCardArt'
 import type { PanelNav } from '@/components/panelNav'
-import { PhoneFrameContext } from '@/lib/phoneFrame'
+import { PhoneFrameContext, TallWindowContext } from '@/lib/phoneFrame'
 import type { DataChannel } from '../../src/main/ipc/dataHandlers'
 import { App } from '../../src/phone/App'
 import type { PhoneStore } from '../../src/phone/data/store'
@@ -530,9 +531,12 @@ describe('card size', () => {
 describe('side panel swipes', () => {
   /** The panel as an open Duo lays it out: 380 px of card and the 84 px strip, from x = 487. */
   const LEFT = 487
+  /** Turns the window upright, or back on its side. */
+  let turn: (tall: boolean) => void
   function renderPanel(
     nav?: PanelNav,
-    flip?: { back: boolean; onFlip: () => void }
+    flip?: { back: boolean; onFlip: () => void },
+    startTall = false
   ): { sheet: HTMLElement; float: HTMLElement; card: HTMLElement; onClose: () => void } {
     setPhoneFrame('sidebar')
     vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
@@ -546,14 +550,22 @@ describe('side panel swipes', () => {
       return this.parentElement?.getAttribute('data-layout') === 'side-panel' ? 380 : 0
     })
     const onClose = vi.fn()
-    renderWithProviders(
-      <PhoneFrameContext.Provider value="sidebar">
-        <CardSheet onClose={onClose}>
-          <PanelCardArt imageId={101} alt="Dark Magician" nav={nav} flip={flip} />
-        </CardSheet>
-      </PhoneFrameContext.Provider>,
-      { api: createMockApi({ window: { platform: 'phone' } }) }
-    )
+    function Turning(): React.JSX.Element {
+      const [tall, setTall] = useState(startTall)
+      turn = (to) => act(() => setTall(to))
+      return (
+        <PhoneFrameContext.Provider value="sidebar">
+          <TallWindowContext.Provider value={tall}>
+            <CardSheet onClose={onClose}>
+              <PanelCardArt imageId={101} alt="Dark Magician" nav={nav} flip={flip} />
+            </CardSheet>
+          </TallWindowContext.Provider>
+        </PhoneFrameContext.Provider>
+      )
+    }
+    renderWithProviders(<Turning />, {
+      api: createMockApi({ window: { platform: 'phone' } })
+    })
     const float = screen.getByTestId('card-float')
     const card = float.querySelector('img')!
     return { sheet: screen.getByRole('dialog'), float, card, onClose }
@@ -660,5 +672,59 @@ describe('side panel swipes', () => {
     fireEvent.click(spoken)
     expect(onFlip).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+  it.each([
+    ['wide', false],
+    ['tall', true]
+  ])('turned in the middle of a swipe (from %s), nothing stays shifted', (_n, tall) => {
+    const nav = { prev: vi.fn(), next: vi.fn() }
+    const { sheet, float, onClose } = renderPanel(nav, undefined, tall)
+    const page = sheet.children[1] as HTMLElement
+    const art = (tall ? sheet : float).querySelector('img')!
+    const still = (): void => {
+      for (const el of [sheet, page, moved(float)]) {
+        expect(el.style.transform).toBe('')
+        expect(el.style.opacity).toBe('')
+        expect(el.style.transition).toBe('')
+      }
+    }
+    drag(art, 300, 240, false)
+    expect(page.style.transform).toBe('translateX(-60px)')
+    // The image under the finger goes, and the touch's end with it.
+    turn(!tall)
+    expect(art).not.toBeInTheDocument()
+    still()
+    // Whatever still comes from that finger moves nothing and steps nowhere.
+    const touch = { clientX: 60, clientY: 300 }
+    for (const el of [sheet, float]) {
+      fireEvent.touchMove(el, { touches: [touch], changedTouches: [touch] })
+      fireEvent.touchEnd(el, { touches: [], changedTouches: [touch] })
+    }
+    still()
+    turn(tall)
+    still()
+    // The same for a swipe back from the edge.
+    const edge = tall ? 0 : LEFT
+    drag(sheet, edge + 8, edge + 60, false)
+    expect(sheet.style.transform).toBe('translateX(52px)')
+    turn(!tall)
+    still()
+    expect(nav.next).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('turned while a swiped card slides off, the step still finishes', () => {
+    const nav = { next: vi.fn() }
+    const { sheet, card } = renderPanel(nav)
+    vi.useFakeTimers()
+    try {
+      drag(card, 300, 150)
+      turn(true)
+      act(() => void vi.advanceTimersByTime(200))
+      expect(nav.next).toHaveBeenCalledTimes(1)
+      expect((sheet.children[1] as HTMLElement).style.transform).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

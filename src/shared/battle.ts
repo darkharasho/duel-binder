@@ -169,3 +169,31 @@ export function battleScore(
   const leaders = sides.filter((s) => s.score === top)
   return { mode, hitPrice, sides, leader: top > 0 && leaders.length === 1 ? leaders[0].key : null }
 }
+
+/** One side of the scoreboard. */
+export interface BoardSide {
+  key: string
+  name: string
+  score: number
+  /** Copies that count: hits, or every card when all of them do. */
+  hits: number
+  /** The card worth the most a copy. */
+  best: { name: string; value: number } | null
+}
+
+/** The scoreboard as the scan window draws it. */
+export interface BattleBoard {
+  score: 'price' | 'points'
+  count: 'hits' | 'all'
+  sides: BoardSide[]
+  /** The side alone in front; null on a tie or before anything scores. */
+  leader: string | null
+  /** The side ripping, in a manual battle still on. */
+  active: string | null
+  /** What the side ripping must still score to win, while it trails. */
+  chase: { key: string; need: number } | null
+  /** Ended: the scoreboard is down and only the summary shows it. */
+  over: boolean
+  /** Changes when the streamer, not a pull, changed the score. */
+  rev: number
+}

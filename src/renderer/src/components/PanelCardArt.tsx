@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Repeat2 } from 'lucide-react'
 import { CardArt } from '@/components/CardArt'
@@ -66,7 +66,11 @@ function NavArrow({
   )
 }
 
-/** Turns the card over: a small round button on the art's top right corner, tilting with it. */
+/**
+ * Turns the card over: a small round button on the art's top right corner, tilting with it. On the
+ * phone it takes a finger's 44 px (not by touch-target, whose position would undo this one's), is
+ * nearly solid, as a blur over a moving card is slow on iOS, and takes taps only when the card does.
+ */
 function FlipButton({
   flip,
   large,
@@ -78,6 +82,9 @@ function FlipButton({
   srOnly?: boolean
 }): React.JSX.Element {
   const label = flip.back ? 'Show front face' : 'Show back face'
+  const phone = isPhone()
+  const floating = phone && large
+  const pressed = useRef(false)
   return (
     <Button
       type="button"
@@ -85,11 +92,26 @@ function FlipButton({
       size={large ? 'icon' : 'icon-sm'}
       aria-label={label}
       title={label}
-      onClick={flip.onFlip}
+      onPointerDown={() => (pressed.current = true)}
+      onClick={(e) => {
+        // A tap that closes a menu over the card can end as a click here, having begun elsewhere.
+        const stray = phone && !srOnly && e.detail > 0 && !pressed.current
+        pressed.current = false
+        if (!stray) flip.onFlip()
+      }}
+      // The floating one is outside the dialog, which would take the focus back to a field being typed
+      // in, and close and open the keyboard. So the focus never leaves it.
+      onMouseDown={floating ? (e) => e.preventDefault() : undefined}
       className={
         srOnly
           ? 'sr-only'
-          : 'pointer-events-auto absolute right-[4%] top-[3%] z-10 rounded-full bg-background/80 shadow-md backdrop-blur-sm'
+          : cn(
+              'absolute right-[4%] top-[3%] z-10 rounded-full shadow-md',
+              phone
+                ? "bg-background/95 after:absolute after:content-['']"
+                : 'pointer-events-auto bg-background/80 backdrop-blur-sm',
+              phone && (floating ? 'after:-inset-[5px]' : 'after:-inset-[7px]')
+            )
       }
     >
       <Repeat2 />
@@ -138,7 +160,12 @@ export function PanelCardArt({
         'pointer-events-auto min-w-0 [perspective:1400px]',
         // The box around it is the room there is, inside the insets (see CardSheet).
         touch
-          ? 'w-[min(26rem,100cqw,calc(100cqh*var(--card-aspect)))] touch-none'
+          ? cn(
+              'w-[min(26rem,100cqw,calc(100cqh*var(--card-aspect)))] touch-none',
+              // With a menu or dialog open over the panel, Radix turns the panel off; the card goes
+              // with it, so a touch here only closes what's open.
+              "[[role=dialog][style*='pointer-events:_none']~*_&]:pointer-events-none"
+            )
           : 'w-[min(26rem,calc((100vh-6rem)*var(--card-aspect)))]'
       )}
     >

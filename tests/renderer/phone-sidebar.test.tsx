@@ -727,4 +727,40 @@ describe('side panel swipes', () => {
       vi.useRealTimers()
     }
   })
+
+  it('the floating flip button leaves the focus where it is, and has no blur over the card', () => {
+    const { float } = renderPanel(undefined, { back: false, onFlip: vi.fn() })
+    const button = within(float).getByRole('button', { name: 'Show back face', hidden: true })
+    // False: the default, which would take the focus from the field being typed in, is prevented.
+    expect(fireEvent.mouseDown(button)).toBe(false)
+    expect(button.className).not.toContain('backdrop-blur')
+    turn(true)
+    expect(screen.getByRole('button', { name: 'Show back face' }).className).not.toContain(
+      'backdrop-blur'
+    )
+  })
+
+  it('a click that began elsewhere, closing a menu, does not flip the card', () => {
+    const onFlip = vi.fn()
+    const { float } = renderPanel(undefined, { back: false, onFlip })
+    const button = within(float).getByRole('button', { name: 'Show back face', hidden: true })
+    fireEvent.click(button, { detail: 1 })
+    expect(onFlip).not.toHaveBeenCalled()
+    fireEvent.pointerDown(button)
+    fireEvent.click(button, { detail: 1 })
+    expect(onFlip).toHaveBeenCalledTimes(1)
+    turn(true)
+    const upright = screen.getByRole('button', { name: 'Show back face' })
+    fireEvent.click(upright, { detail: 1 })
+    expect(onFlip).toHaveBeenCalledTimes(1)
+    fireEvent.pointerDown(upright)
+    fireEvent.click(upright, { detail: 1 })
+    expect(onFlip).toHaveBeenCalledTimes(2)
+  })
+
+  it('the floating card comes in without moving when motion is reduced', () => {
+    const { float } = renderPanel()
+    const slot = moved(float).firstElementChild
+    expect(slot).toHaveClass('animate-in', 'motion-reduce:animate-none')
+  })
 })

@@ -9,6 +9,8 @@ const TYPING = [
 ].join(', ')
 /** Long enough for the keyboard to have closed, and the window to have its height back. */
 const KEYBOARD_CLOSE_MS = 500
+/** Long enough without a change for a turn or unfold to be over, as it can come as several resizes. */
+const SETTLE_MS = 500
 
 let probe: HTMLElement | null = null
 
@@ -35,8 +37,10 @@ export function readInsets(): Insets {
   }
 }
 
-/** The most the system's bars take off a side of a window that fills the display. */
+/** The most the system's bars take off the width of a window that fills the display. */
 const BARS = 120
+/** The least of the display's height such a window has: a tablet browser's tabs and toolbar take more. */
+const FULL_HEIGHT = 0.75
 
 /**
  * The display as a window this wide fills it. The keyboard doesn't shrink it. iOS gives it upright
@@ -51,17 +55,21 @@ function displayFor(width: number): { width: number; height: number } {
 /** Whether a window has the display to itself, not a part of it beside another app. */
 function fills(width: number, height: number): boolean {
   const display = displayFor(width)
-  return width >= display.width - BARS && height >= display.height - BARS
+  return width >= display.width - BARS && height >= display.height * FULL_HEIGHT
 }
 
-/** How far from square, either way, a window must be to change shape, so one that's nearly so doesn't. */
+/**
+ * How far from square, either way, a window must be to change shape as a split-screen divider moves, so
+ * it doesn't go back and forth. Not for a turn or unfold: a foldable can be nearer square than this.
+ */
 const SHAPE_MARGIN = 0.05
 
 /** The frame, and whether the window is taller than wide. */
 type PhoneScreen = { frame: PhoneFrame; tall: boolean }
-const screenOf = (width: number, height: number, was?: PhoneScreen): PhoneScreen => ({
+/** `keep` is the screen whose shape to keep while it's nearly square. */
+const screenOf = (width: number, height: number, keep?: PhoneScreen): PhoneScreen => ({
   frame: pickFrame(width, height, readInsets()),
-  tall: height > width * (was ? 1 + (was.tall ? -SHAPE_MARGIN : SHAPE_MARGIN) : 1)
+  tall: height > width * (keep ? 1 + (keep.tall ? -SHAPE_MARGIN : SHAPE_MARGIN) : 1)
 })
 
 /**
@@ -80,11 +88,23 @@ export function usePhoneFrame(): PhoneScreen {
     let width = window.innerWidth
     let height = window.innerHeight
     let filled = fills(width, height)
+    // The size before the changes under way, and whether they're a turn or unfold: a divider changes
+    // only the width or the height, those both.
+    let before = { width, height }
+    let turned = false
+    let settling: ReturnType<typeof setTimeout> | undefined
     // A field has just been left, and its keyboard may still be on the way down.
     let closing = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    const isTyping = (): boolean => closing || !!document.activeElement?.matches(TYPING)
+    // Not while typing, when the height can be a guess.
+    const settled = (): void => {
+      if (isTyping()) return
+      before = { width, height }
+      turned = false
+    }
     const pick = (): void => {
-      const typing = closing || document.activeElement?.matches(TYPING)
+      const typing = isTyping()
       if (window.innerWidth !== width) {
         width = window.innerWidth
         const display = displayFor(width)
@@ -95,8 +115,12 @@ export function usePhoneFrame(): PhoneScreen {
       height = typing ? Math.max(height, window.innerHeight) : window.innerHeight
       if (!typing) filled = fills(width, height)
       document.documentElement.style.setProperty('--window-h', `${height}px`)
+      turned ||= width !== before.width && height !== before.height
+      clearTimeout(settling)
+      settling = setTimeout(settled, SETTLE_MS)
+      const plain = turned
       setScreen((was) => {
-        const next = screenOf(width, height, was)
+        const next = screenOf(width, height, plain ? undefined : was)
         return was.frame === next.frame && was.tall === next.tall ? was : next
       })
     }
@@ -121,6 +145,7 @@ export function usePhoneFrame(): PhoneScreen {
     pick()
     return () => {
       clearTimeout(timer)
+      clearTimeout(settling)
       window.removeEventListener('resize', pick)
       document.removeEventListener('focusout', left)
       orientation?.removeEventListener('change', pick)

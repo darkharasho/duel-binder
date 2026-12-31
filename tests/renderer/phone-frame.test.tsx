@@ -473,6 +473,89 @@ describe('usePhoneFrame', () => {
     expect(shape).toBe('wide')
   })
 
+  it.each<[string, number[], number[][], string]>([
+    ['turned on its side', [791, 820], [[820, 791]], 'wide'],
+    ['turned upright', [820, 791], [[791, 820]], 'tall'],
+    ['unfolded', [412, 915], [[820, 791]], 'wide'],
+    // prettier-ignore
+    ['turned on its side, width first', [791, 820], [[820, 820], [820, 791]], 'wide'],
+    // prettier-ignore
+    ['turned on its side, height first', [791, 820], [[791, 791], [820, 791]], 'wide'],
+    // prettier-ignore
+    ['turned upright, width first', [820, 791], [[791, 791], [791, 820]], 'tall'],
+    // prettier-ignore
+    ['turned upright, height first', [820, 791], [[820, 820], [791, 820]], 'tall'],
+    // prettier-ignore
+    ['unfolded, width first', [412, 915], [[820, 915], [820, 791]], 'wide']
+  ])('takes the new shape of a nearly square foldable %s', (_n, from, steps, want) => {
+    vi.useFakeTimers()
+    start(from[0], from[1])
+    render(<Probe />)
+    wait(5000)
+    for (const [width, height] of steps) {
+      resize(width, height)
+      wait(100)
+    }
+    expect(shape).toBe(want)
+    wait(5000)
+    expect(shape).toBe(want)
+    // And back, now that it has settled.
+    resize(from[0], from[1])
+    expect(shape).toBe(from[1] > from[0] ? 'tall' : 'wide')
+  })
+
+  it('takes the shape of a nearly square foldable turned and at once turned back', () => {
+    vi.useFakeTimers()
+    start(791, 820)
+    render(<Probe />)
+    wait(5000)
+    resize(820, 791)
+    wait(100)
+    resize(791, 820)
+    wait(5000)
+    expect(shape).toBe('tall')
+  })
+
+  it('keeps its shape as a divider is dragged slowly past square', () => {
+    vi.useFakeTimers()
+    start(700, 690)
+    render(<Probe />)
+    for (const height of [700, 710, 720]) {
+      wait(2000)
+      resize(700, height)
+    }
+    expect(shape).toBe('wide')
+  })
+
+  it('takes the shape of the window, not of the display, once a turn made while typing is over', () => {
+    vi.useFakeTimers()
+    start(820, 740)
+    setScreen(820, 791)
+    render(<Probe />)
+    const input = focus()
+    // Upright the display is taller than wide, but the window, less its bars, isn't.
+    setScreen(791, 820)
+    resize(791, 400)
+    wait(5000)
+    blur(input)
+    resize(791, 770)
+    wait(5000)
+    expect(shape).toBe('wide')
+  })
+
+  it.each([
+    ['upright to its side', [800, 1111], [1280, 300], 'wide'],
+    ['its side to upright', [1280, 631], [800, 700], 'tall']
+  ])('keeps the sidebar in a tablet browser turned while typing, %s', (_n, from, to, want) => {
+    // Tabs, toolbar and the system's bars take 169 px.
+    start(from[0], from[1])
+    setScreen(800, 1280)
+    render(<Probe />)
+    focus()
+    resize(to[0], to[1])
+    expect([shown(), shape]).toEqual(['sidebar', want])
+  })
+
   it('stops watching when it goes', () => {
     vi.useFakeTimers()
     const orientation = new EventTarget()

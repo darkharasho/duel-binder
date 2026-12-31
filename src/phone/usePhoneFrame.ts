@@ -36,9 +36,20 @@ export function readInsets(): Insets {
 }
 
 /**
+ * The most height a window this wide can have: the display's, which the keyboard doesn't shrink.
+ * iOS gives the display upright however it's held, so a window wider than the short side is on its
+ * side.
+ */
+function tallest(width: number): number {
+  const { width: w, height: h } = window.screen
+  return width > Math.min(w, h) ? Math.min(w, h) : Math.max(w, h)
+}
+
+/**
  * The phone app's frame, picked again as the window or its insets change (folding, unfolding,
  * turning). Android shrinks the window for the keyboard, so while a field has focus, and until the
- * keyboard has had time to close, a shorter window of the same width keeps the height from before.
+ * keyboard has had time to close, a shorter window of the same width keeps the height from before. One
+ * with a new width (turned or unfolded) counts as being as tall as the display allows.
  */
 export function usePhoneFrame(): PhoneFrame {
   // Read at once, so the first render is already in the right frame. That creates the probe
@@ -53,12 +64,10 @@ export function usePhoneFrame(): PhoneFrame {
     let closing = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const pick = (): void => {
-      const keyboard =
-        window.innerWidth === width &&
-        window.innerHeight < height &&
-        (closing || document.activeElement?.matches(TYPING))
+      const typing = closing || document.activeElement?.matches(TYPING)
+      const before = window.innerWidth === width ? height : tallest(window.innerWidth)
       width = window.innerWidth
-      if (!keyboard) height = window.innerHeight
+      height = typing ? Math.max(before, window.innerHeight) : window.innerHeight
       setFrame(pickFrame(width, height, readInsets()))
     }
     // Hold through the close, then look again: the window may really have got shorter.

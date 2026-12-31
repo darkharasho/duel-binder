@@ -31,6 +31,11 @@ function setWindow(width: number, height: number): void {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
 }
+/** The whole display, which the keyboard doesn't shrink. */
+function setScreen(width: number, height: number): void {
+  Object.defineProperty(window.screen, 'width', { configurable: true, value: width })
+  Object.defineProperty(window.screen, 'height', { configurable: true, value: height })
+}
 const resize = (width: number, height: number): void =>
   act(() => {
     setWindow(width, height)
@@ -75,6 +80,7 @@ afterEach(() => {
   setWindow(size.width, size.height)
   document.querySelectorAll('body > :is(input, textarea, [tabindex])').forEach((el) => el.remove())
   delete (window.screen as { orientation?: unknown }).orientation
+  setScreen(0, 0)
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -328,6 +334,65 @@ describe('usePhoneFrame', () => {
     focus()
     // Wide enough for the sidebar, but not tall enough.
     resize(852, 393)
+    expect(shown()).toBe('tabs')
+  })
+
+  it('keeps the sidebar when a tablet is turned while typing', () => {
+    vi.useFakeTimers()
+    start(800, 1256)
+    setScreen(800, 1280)
+    render(<Probe />)
+    const input = focus()
+    resize(800, 836)
+    // Turned with the keyboard up: what's left is short, but the display isn't.
+    setScreen(1280, 800)
+    resize(1280, 380)
+    insetsLand({ bottom: 0 })
+    blur(input)
+    resize(1280, 776)
+    wait(1000)
+    expect(new Set(seen)).toEqual(new Set(['sidebar']))
+  })
+
+  it('takes the sidebar at once when a foldable is opened while typing', () => {
+    start(360, 800)
+    setScreen(360, 824)
+    render(<Probe />)
+    focus()
+    resize(360, 460)
+    setScreen(673, 841)
+    resize(673, 510)
+    expect(shown()).toBe('sidebar')
+  })
+
+  it.each([
+    ['as Android gives it, turned too', 852, 393],
+    ['as iOS gives it, always upright', 393, 852]
+  ])('never gives a phone turned while typing the sidebar (display %s)', (_n, w, h) => {
+    vi.useFakeTimers()
+    start(393, 828)
+    setScreen(393, 852)
+    render(<Probe />)
+    const input = focus()
+    resize(393, 500)
+    setScreen(w, h)
+    resize(852, 170)
+    blur(input)
+    resize(852, 393)
+    wait(1000)
+    expect(new Set(seen)).toEqual(new Set(['tabs']))
+  })
+
+  it('is right once the keyboard closes, if the window was only part of the display', () => {
+    vi.useFakeTimers()
+    start(500, 700)
+    setScreen(1280, 800)
+    render(<Probe />)
+    const input = focus()
+    resize(700, 300)
+    blur(input)
+    resize(700, 500)
+    wait(1000)
     expect(shown()).toBe('tabs')
   })
 

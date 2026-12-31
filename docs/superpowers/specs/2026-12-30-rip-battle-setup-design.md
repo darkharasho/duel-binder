@@ -94,26 +94,34 @@ Rarity              Hit   Points
   Rare, Secret-type and Starlight-type), plus one "Common and other plain rarities" row at 0 points
   and unticked. Defaults are today's points, and any rarity with points today is ticked. Points are
   whole numbers from 0 to 999.
-- Today's special cases stay: a set with a pattern in every pack gives no pattern points or hit,
-  Classic Collection cards are hits, and pattern and Magic foil points add to the rarity's.
-- Best guesses and cards with no printing don't count until resolved. With hits only, the scoreboard
+- Everything that can score is a row, so everything can be turned off. Pokémon also gets Master Ball
+  pattern, Other ball and energy patterns, Classic Collection, and, for cards with no printed rarity,
+  "ex and similar" (5) and "Chase cards" (20), which go by the name as today. Magic gets a Foil
+  bonus row with points only. A pattern's points add to its card's rarity, and a card is a hit if
+  either row is ticked.
+- One special case stays fixed: a set with a pattern in every pack gives no pattern points or hit.
+- Best guesses and cards with no printing don't count until resolved. A guess added to the
+  collection unresolved stays out of the score, listed in Battle cards as "Not counted"; moving it
+  to a side counts it. With hits only, the scoreboard
   says "hits"; with every card, it says "cards".
 
 ### Sides and the card log
 
 - Manual: a card goes to the side active when it reaches the main window's list, hand-added cards
   included. By set: the side follows its chosen printing's set, so a correction can move it.
-- **By set** counts cards already on the list at Start, as today. **Manual** starts from zero; older
+- **By set** counts cards already on the list at Start, as today, except those an earlier battle
+  already had. So New battle really is zero. **Manual** starts from zero; older
   rows can be moved in by hand.
 - During a battle each list row shows its side, with a menu: **Move to <side>**, **Move this and
-  everything after it to <side>** (manual only, by time added), and **Leave out of battle**. A move
+  everything after it to <side>** (manual only), and **Leave out of battle**. "Everything after" goes by time added, includes cards
+  already added to the collection, and makes that side active, since it's the fix for a late swap. A move
   by hand wins over the set.
 - While a row is on the list its entry follows it: printing, price, quantity, removal. Clear removes
   its cards from the score.
 - Adding to the collection, or as a graded copy, keeps those copies in the log with the price and
   rarity they had. A partly added row keeps both parts.
-- A **Battle cards** list in the dialog shows every scored card by side, so cards already added can
-  still be moved or left out.
+- A **Battle cards** list in the dialog shows the battle's cards by side, with the same menu, so
+  cards already added can still be moved or left out.
 - The log and the active side are saved, like the scan list, so a restart keeps the battle. A battle
   belongs to its game: it hides while another game is shown and carries on when you come back.
 
@@ -141,7 +149,11 @@ Rarity              Hit   Points
 - **End battle** takes the scoreboard down and keeps the result for the summary screen's winner
   banner until the next battle starts. **New battle** starts the same setup from zero. Both are on
   the scan page; New battle asks first if there's a score.
-- The summary banner works as today, with side names, during or after a battle.
+- An ended battle takes no new cards. Corrections, single removals and moves still reach its result;
+  clearing the list doesn't.
+- The summary banner works as today, with side names, during or after a battle. The rest of the
+  summary still covers only cards on the scan list. With the list empty after an Add, the banner
+  shows alone, without "No cards yet".
 
 ## Left to the builder
 

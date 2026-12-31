@@ -38,6 +38,8 @@ import {
 import { useGame } from '@/lib/game'
 import { cn } from '@/lib/utils'
 import { useScanHub } from '../ScanHub'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { BattleCards } from './BattleCards'
 import { NumberInput } from './NumberInput'
 import { RarityTable } from './RarityTable'
 import { SIDE_COLORS } from './sideColors'
@@ -106,6 +108,8 @@ export function BattleSetupDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
+  const { battle } = useScanHub()
+  const form = <SetupForm onDone={() => onOpenChange(false)} />
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-xl">
@@ -116,7 +120,27 @@ export function BattleSetupDialog({
           </DialogDescription>
         </DialogHeader>
         {/* Mounted with each opening, so it starts from the battle or the last setup. */}
-        <SetupForm onDone={() => onOpenChange(false)} />
+        {battle.state === null ? (
+          form
+        ) : (
+          <Tabs defaultValue="setup" className="min-h-0 flex-1">
+            <TabsList>
+              <TabsTrigger value="setup">Setup</TabsTrigger>
+              <TabsTrigger value="cards">Battle cards</TabsTrigger>
+            </TabsList>
+            {/* Kept while the cards show, so changes not yet saved stay. */}
+            <TabsContent
+              forceMount
+              value="setup"
+              className="flex min-h-0 flex-col gap-4 data-[state=inactive]:hidden"
+            >
+              {form}
+            </TabsContent>
+            <TabsContent value="cards" className="min-h-0 overflow-y-auto">
+              <BattleCards />
+            </TabsContent>
+          </Tabs>
+        )}
       </DialogContent>
     </Dialog>
   )

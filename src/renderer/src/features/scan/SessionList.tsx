@@ -16,7 +16,9 @@ import { useScanHub } from './ScanHub'
 import { GLASS, listValue, printingOf } from './scanLook'
 import { plural } from './scanText'
 import { copiesOnList } from './owned'
-import { ScanRowItem } from './ScanRowItem'
+import { ScanRowItem, type RowBattle } from './ScanRowItem'
+import { sideName } from '@shared/battleSetup'
+import { sideOf } from './battle/log'
 
 /** The copies Add would add, and Add itself with its toasts; shared with the phone's review. */
 // eslint-disable-next-line react-refresh/only-export-components -- shared with the phone's review
@@ -61,7 +63,8 @@ export function ClearSessionDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
-  const { session } = useScanHub()
+  const { session, battle } = useScanHub()
+  const inBattle = battle.board !== null && !battle.board.over
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="sm:max-w-sm">
@@ -69,6 +72,7 @@ export function ClearSessionDialog({
           <DialogTitle>Clear this session?</DialogTitle>
           <DialogDescription>
             The scanned cards are removed from the list. Nothing is added to your collection.
+            {inBattle && ' They also leave the rip battle’s score.'}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -95,7 +99,7 @@ export function ClearSessionDialog({
  * the phone's review: a header with the list's value, glass cards, and pill buttons.
  */
 export function SessionList({ className }: { className?: string }): React.JSX.Element {
-  const { session, fresh, flashed, folder } = useScanHub()
+  const { session, fresh, flashed, folder, battle } = useScanHub()
   const [clearing, setClearing] = useState(false)
   const { addable, slabs, commit } = useSessionCommit()
   const language = useScanLanguage()
@@ -105,6 +109,24 @@ export function SessionList({ className }: { className?: string }): React.JSX.El
   const rowActions = useMemo(
     () => ({ setPrinting, setQuantity, setSlab, takeOne, remove }),
     [setPrinting, setQuantity, setSlab, takeOne, remove]
+  )
+  const { state, move, moveFrom } = battle
+  const setup = state?.setup
+  // As stable as the rows' actions: it changes only when the battle's sides do.
+  const rowBattle = useMemo(
+    (): RowBattle | undefined =>
+      setup && {
+        sides: setup.sides.map((s, i) => ({ id: s.id, name: sideName(s, i) })),
+        manual: setup.assign === 'manual',
+        move,
+        moveFrom
+      },
+    [setup, move, moveFrom]
+  )
+  const sideOfRow = useMemo(
+    () =>
+      new Map(state?.entries.filter((e) => !e.saved).map((e) => [e.key, sideOf(state, e)]) ?? []),
+    [state]
   )
   const { value, priced, unpriced } = listValue(session.rows)
 
@@ -162,6 +184,8 @@ export function SessionList({ className }: { className?: string }): React.JSX.El
                   flashed={row.key === flashed}
                   disabled={session.committing}
                   folderUid={folder ?? undefined}
+                  battle={rowBattle}
+                  battleSide={sideOfRow.get(row.key) ?? null}
                 />
               ))}
             </ul>

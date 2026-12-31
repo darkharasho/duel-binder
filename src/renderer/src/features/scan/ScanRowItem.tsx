@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import { ownedText, surePrinting, useOwned } from './owned'
 import type { ScanDraft } from './resolve'
 import { GLASS, photoFor, priceOf, priceRange, printingOf, versionToPick } from './scanLook'
+import { BattleCardMenu } from './battle/BattleCardMenu'
 import { FoilToggle } from './FoilToggle'
 import { PrintingPicker } from './PrintingPicker'
 import { SlabRowActions } from './SlabRowActions'
@@ -135,6 +136,14 @@ export interface ScanRowActions {
   remove(key: string): void
 }
 
+/** The rip battle as a row needs it to show and change its side. */
+export interface RowBattle {
+  sides: { id: string; name: string }[]
+  manual: boolean
+  move(key: string, id: string, to: string | null): void
+  moveFrom(key: string, id: string, to: string): void
+}
+
 const STEP =
   'flex size-8 items-center justify-center rounded-full text-white/85 hover:bg-white/[0.1] active:bg-white/[0.14] disabled:opacity-40'
 
@@ -147,7 +156,9 @@ export const ScanRowItem = memo(function ScanRowItem({
   highlighted = false,
   flashed = false,
   disabled = false,
-  folderUid
+  folderUid,
+  battle,
+  battleSide = null
 }: {
   row: ScanRow
   actions: ScanRowActions
@@ -162,6 +173,10 @@ export const ScanRowItem = memo(function ScanRowItem({
   disabled?: boolean
   /** A slab added from this row is filed into this folder (the scan's File into). */
   folderUid?: string
+  /** The rip battle on, or ended and still shown; none when left out. */
+  battle?: RowBattle
+  /** The id of the side the row is on in it. */
+  battleSide?: string | null
 }): React.JSX.Element {
   const choices = useMemo(() => choicesFor(row, language), [row, language])
   const price = priceOf(row)
@@ -240,6 +255,18 @@ export const ScanRowItem = memo(function ScanRowItem({
             className="shrink-0"
           />
         </div>
+        {battle && (
+          <div className="mt-1.5 flex min-w-0">
+            <BattleCardMenu
+              cardName={row.name}
+              side={battleSide}
+              sides={battle.sides}
+              manual={battle.manual}
+              onMove={(to) => battle.move(key, key, to)}
+              onMoveFrom={(to) => battle.moveFrom(key, key, to)}
+            />
+          </div>
+        )}
         {owned && (
           <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
             <CopyIcon aria-hidden className="size-3.5 shrink-0" />

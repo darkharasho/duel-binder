@@ -77,6 +77,7 @@ Rarity              Hit   Points
   with a line saying why. A picked set on no side doesn't score.
 - **Manual swap**: sides are only names. Picked sets don't matter; one or none is fine.
 - **Built-in preset "Split a box"**: Left half, Right half, manual, price, hits only.
+- The last setup used is remembered per game, so the dialog opens with your rules and points.
 - Saved presets hold the whole setup, per game. Loading one that uses sets also picks those sets on
   the scan page. Presets can be deleted.
 - Rules can be edited during a battle and re-score everything, without celebration. Side names can
@@ -96,7 +97,7 @@ Rarity              Hit   Points
   whole numbers from 0 to 999.
 - Everything that can score is a row, so everything can be turned off. Pokémon also gets Master Ball
   pattern, Other ball and energy patterns, Classic Collection, and, for cards with no printed rarity,
-  "ex and similar" (5) and "Chase cards" (20), which go by the name as today. Magic gets a Foil
+  "ex and similar" (5), which goes by the name as today. Magic gets a Foil
   bonus row with points only. A pattern's points add to its card's rarity, and a card is a hit if
   either row is ticked.
 - One special case stays fixed: a set with a pattern in every pack gives no pattern points or hit.

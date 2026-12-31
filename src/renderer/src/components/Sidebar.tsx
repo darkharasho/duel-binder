@@ -8,6 +8,7 @@ import { api } from '@/lib/api'
 import { useFriendsAvailable, useFriendsOverview } from '@/lib/friends'
 import { useGame } from '@/lib/game'
 import { isMac, isWeb } from '@/lib/platform'
+import { requestsLabel } from '@/lib/requests'
 import { cn } from '@/lib/utils'
 import { SidebarGameSwitch } from './GameSwitch'
 import { navGroups, SETTINGS_PAGE } from './navPages'
@@ -169,9 +170,7 @@ function NavItem({
   return (
     <button
       type="button"
-      aria-label={
-        badge > 0 ? `${label}, ${badge} ${badge === 1 ? 'request' : 'requests'}` : undefined
-      }
+      aria-label={badge > 0 ? requestsLabel(label, badge) : undefined}
       aria-current={active ? 'page' : undefined}
       onClick={onClick}
       className={cn(ITEM, className, indent && 'ml-3', active && 'text-base font-extrabold')}

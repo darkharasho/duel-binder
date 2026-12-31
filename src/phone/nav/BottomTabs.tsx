@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { Page } from '@/components/AppShell'
 import { NAV_GROUPS, type NavGroup } from '@/components/navPages'
 import { pageInGame, useGame } from '@/lib/game'
+import { requestsLabel } from '@/lib/requests'
 import { cn } from '@/lib/utils'
 import { groupOf, groupPage, groupPages, type TabGroup } from './groups'
 import { badgeText } from './requests'
@@ -72,20 +73,16 @@ export function BottomTabs({
                 key={label}
                 type="button"
                 aria-label={label}
-                aria-current={current ? 'page' : undefined}
                 onClick={open}
                 className="flex h-full flex-col items-center justify-end gap-1 pb-2 text-[11px] font-medium"
               >
                 <span
                   aria-hidden
-                  className={cn(
-                    '-mt-6 flex size-14 items-center justify-center rounded-full shadow-lg transition-colors',
-                    current ? 'bg-chip-on text-chip-on-ink' : 'bg-chip text-foreground'
-                  )}
+                  className="-mt-6 flex size-14 items-center justify-center rounded-full bg-chip text-foreground shadow-lg"
                 >
                   <Icon className="size-6" />
                 </span>
-                <span className={current ? 'font-semibold' : undefined}>{label}</span>
+                {label}
               </button>
             )
           const waiting = 'page' in to && to.page === 'friends' ? requests : 0
@@ -93,11 +90,7 @@ export function BottomTabs({
             <button
               key={label}
               type="button"
-              aria-label={
-                waiting > 0
-                  ? `${label}, ${waiting} ${waiting === 1 ? 'request' : 'requests'}`
-                  : label
-              }
+              aria-label={requestsLabel(label, waiting)}
               aria-current={current ? 'page' : undefined}
               onClick={open}
               className={cn(

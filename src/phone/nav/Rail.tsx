@@ -3,6 +3,7 @@ import type { Page } from '@/components/AppShell'
 import { navGroups, SETTINGS_PAGE, type NavGroup, type NavPage } from '@/components/navPages'
 import { useFriendsAvailable } from '@/lib/friends'
 import { useGame } from '@/lib/game'
+import { requestsLabel } from '@/lib/requests'
 import { cn } from '@/lib/utils'
 import { badgeText } from './requests'
 
@@ -159,11 +160,7 @@ export function Rail({
                   <button
                     key={p}
                     type="button"
-                    aria-label={
-                      waiting > 0
-                        ? `${label}, ${waiting} ${waiting === 1 ? 'request' : 'requests'}`
-                        : label
-                    }
+                    aria-label={requestsLabel(label, waiting)}
                     aria-current={current === p ? 'page' : undefined}
                     className="relative flex min-h-[40px] shrink-0 grow items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     {...holdable(label, () => (current === p ? onReturn() : onNavigate(p)))}
@@ -197,7 +194,6 @@ export function Rail({
           <button
             type="button"
             aria-label={scan.label}
-            aria-current={current === 'scan' ? 'page' : undefined}
             className={cn(
               'mt-[6px] flex size-[48px] shrink-0 items-center justify-center rounded-full bg-chip-on text-chip-on-ink',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'

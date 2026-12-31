@@ -259,14 +259,14 @@ export function PanelCardArt({
             </div>
           )}
           {/* That card fills the sheet, leaving room for the gap and the drawer's title. An upright
-            tablet's stops at 60% of the height, so as much of the drawer shows as on a phone. */}
+            tablet's stops at 60% of the height below the status bar, so enough of the drawer shows. */}
           <TiltCard
             touch={phone}
             className={
               !phone
                 ? 'w-48'
                 : layout === 'tall'
-                  ? 'w-[min(100%,calc(var(--window-h,100dvh)*0.6*var(--card-aspect)))]'
+                  ? 'w-[min(100%,calc((var(--window-h,100dvh)-env(safe-area-inset-top))*0.6*var(--card-aspect)))]'
                   : 'w-[min(100%,calc((100dvh-13rem)*var(--card-aspect)))]'
             }
           >

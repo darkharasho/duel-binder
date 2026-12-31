@@ -57,7 +57,9 @@ Measured on the owner's iPhone Duo (iOS 27.2.1), in points:
 |---|---|---|
 | Folded | 466 × 678 | 0, 84, 34, 0 |
 | Open | 951 × 669 | 0, 84, 34, 0 |
-| Unfolded with the app running (simulator only) | 669 × 951 | not measured |
+| Open, turned tall | 669 × 951 | 82, 0, 34, 0 |
+
+Turned tall, the open phone has no side insets, so 669 is usable and it keeps the sidebar.
 
 The clock and battery take about x 22–69 from the right edge and y 20–108, but iOS keeps taps in the
 strip further down: on the open phone a button at y 128–172 got none, and one at 138–182 and every one
@@ -82,8 +84,9 @@ frame: the page stays mounted and only the frame around it changes.
 - An open card goes by the window's shape, measured without the keyboard. Wider than tall, it's like the
   desktop: the card floats large over the dimmed page, as big as the space allows, and its details are in
   a panel about 380 wide on the right, clear of the strip. Taller than wide, it's like a larger phone:
-  full screen, the card at the top at 60% of the height, and the details on the drawer below, 36rem wide
-  at most. Swiping between cards (from the card or its details) and swiping to close work in both, and
+  full screen, the card (or slab) at the top, at most 60% of the height below the status bar, and the
+  details on the drawer below, 36rem wide at most. On the open Duo that's a card about 521 high, with
+  about 270 of the details showing. Swiping between cards (from the card or its details) and swiping to close work in both, and
   turning or folding keeps the open card, what's typed and the place in it. (The owner's call.)
 - Nothing tappable goes in the right strip. The wash shows behind it.
 

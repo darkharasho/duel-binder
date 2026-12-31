@@ -41,7 +41,7 @@ const STRIP_END = 178
 /** The windows to look at: insets are top, right, bottom, left. */
 const SIZES = [
   { name: '951x669', insets: [0, 84, 34, 0], frame: 'sidebar' }, // Duo open
-  { name: '669x951', insets: [0, 0, 34, 0], frame: 'sidebar' }, // Duo open, turned; not measured yet
+  { name: '669x951', insets: [82, 0, 34, 0], frame: 'sidebar' }, // Duo open, turned
   { name: '466x678', insets: [0, 84, 34, 0], frame: 'rail' }, // Duo folded
   { name: '393x852', insets: [59, 0, 34, 0], frame: 'tabs' }, // a regular iPhone
   { name: '320x568', insets: [0, 0, 0, 0], frame: 'tabs' }, // the smallest phone

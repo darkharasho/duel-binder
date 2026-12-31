@@ -409,7 +409,7 @@ describe('the sidebar frame', () => {
     expect(dialog.scrollTop).toBe(620)
   })
 
-  it('upright, a card fills the screen but keeps to 60% of its height; folded, as ever', async () => {
+  it('upright, a card fills the screen but keeps to 60% of it below the status bar; folded, as ever', async () => {
     renderApp('upright')
     await sidebar()
     await userEvent.click(row('Collection'))
@@ -419,7 +419,9 @@ describe('the sidebar frame', () => {
       within(dialog).getByRole('img', { name: 'Dark Magician' }).closest('[class*="perspective"]')!
         .className
     expect(dialog).toHaveAttribute('data-layout', 'full-screen')
-    expect(width()).toContain('var(--window-h,100dvh)*0.6')
+    expect(width()).toContain(
+      '(var(--window-h,100dvh)-env(safe-area-inset-top))*0.6*var(--card-aspect)'
+    )
     setPhoneFrame('rail')
     expect(dialog).toHaveAttribute('data-layout', 'full-screen')
     expect(width()).toContain('w-[min(100%,calc((100dvh-13rem)*var(--card-aspect)))]')

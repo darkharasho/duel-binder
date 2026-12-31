@@ -167,9 +167,9 @@ export function countsInBattle(card: BattleRow, rules: BattleRules): boolean {
 export const isPoints = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_POINTS
 
-/** A hit price is any amount from nothing up. */
+/** A hit price is any amount above nothing. */
 export const isHitPrice = (v: unknown): v is number =>
-  typeof v === 'number' && Number.isFinite(v) && v >= 0
+  typeof v === 'number' && Number.isFinite(v) && v > 0
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 

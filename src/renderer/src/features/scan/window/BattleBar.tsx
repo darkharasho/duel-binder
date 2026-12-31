@@ -2,17 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { BattleBoard, BoardSide } from '@shared/battle'
 import { formatUsd } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { SIDE_COLORS } from '../battle/sideColors'
 import { battleEvent, type BattleEvent } from './battleEvents'
 
-/** Each set's colours by picked order: the bar's gradient. */
-const PALETTE = [
-  'linear-gradient(90deg,#3d3ab8,#8f8cff)',
-  'linear-gradient(90deg,#c98a12,#ffd36b)',
-  'linear-gradient(90deg,#1f8a5b,#5be0a0)',
-  'linear-gradient(90deg,#b8366c,#ff7fb0)',
-  'linear-gradient(90deg,#1b7f9c,#6fd8f2)',
-  'linear-gradient(90deg,#b4531f,#ffa26b)'
-]
 /** The leader's shimmer, laid over its colour. */
 const SHIMMER =
   'linear-gradient(100deg,transparent 30%,rgb(255 255 255 / 0.55) 50%,transparent 70%)'
@@ -28,8 +20,8 @@ const hitsText = (n: number): string => (n === 1 ? '1 hit' : `${n} hits`)
 
 const fill = (i: number, lead: boolean): React.CSSProperties => ({
   backgroundImage: lead
-    ? `${SHIMMER}, ${PALETTE[i % PALETTE.length]}`
-    : PALETTE[i % PALETTE.length],
+    ? `${SHIMMER}, ${SIDE_COLORS[i % SIDE_COLORS.length]}`
+    : SIDE_COLORS[i % SIDE_COLORS.length],
   backgroundSize: lead ? '200% 100%, 100% 100%' : undefined,
   animation: lead ? 'battle-shimmer 2s linear infinite' : undefined
 })
@@ -202,7 +194,7 @@ function Shared({
             <span
               aria-hidden
               className="mr-[0.4vw] inline-block size-[0.8em] -skew-x-[18deg] align-middle"
-              style={{ backgroundImage: PALETTE[i % PALETTE.length] }}
+              style={{ backgroundImage: SIDE_COLORS[i % SIDE_COLORS.length] }}
             />
             <span>{s.name}</span>
             {battle.leader === s.key && <span> 👑</span>}

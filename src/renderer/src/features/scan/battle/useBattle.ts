@@ -9,6 +9,7 @@ import {
   bankAll,
   bankCopies,
   boardOf,
+  dismissBattle,
   editBattle,
   endBattle,
   moveCard,
@@ -31,6 +32,8 @@ export interface HubBattle {
   /** The same battle again, from zero. */
   restart(): void
   end(): void
+  /** Puts an ended battle and its result away. */
+  dismiss(): void
   /** Says which side is ripping. */
   swap(side: string): void
   /** New rules and side names for the battle on; it scores every card again. */
@@ -129,6 +132,7 @@ export function useBattle(
         if (s) begin(s.setup, true)
       },
       end: () => change(gameRef.current, endBattle),
+      dismiss: () => change(gameRef.current, dismissBattle),
       swap: (side) => change(gameRef.current, (s) => swapTo(s, side)),
       edit: (rules, names) => {
         change(gameRef.current, (s) => editBattle(s, rules, names))
@@ -150,7 +154,7 @@ export function useBattle(
     }
   }, [change, put])
 
-  const state = battles[game]
+  const state = battles[game]?.dismissed ? null : battles[game]
   const battle = useMemo(
     (): HubBattle => ({ ...actions, state, board: state && boardOf(state) }),
     [actions, state]

@@ -36,6 +36,7 @@ import { SessionList } from './SessionList'
 import { MultiSearchPicker, SearchPicker } from './SearchPicker'
 import { ScanFinishPicker } from './FinishPicker'
 import { AssumeSlabToggle } from './AssumeSlabToggle'
+import { BattleButton, BattleControls } from './battle/BattleControls'
 import { AddByHand } from './AddByHand'
 import { SendTrace } from './SendTrace'
 import { PhotoButton } from './PhotoButton'
@@ -301,9 +302,11 @@ export function ScanPage({
           {newScansAs}
           <ScanFinishPicker />
           <AssumeSlabToggle />
+          <BattleButton />
           {options}
         </span>
       </div>
+      <BattleControls />
 
       {inPage ? (
         <div className="mt-4 flex min-h-0 flex-1 gap-6">

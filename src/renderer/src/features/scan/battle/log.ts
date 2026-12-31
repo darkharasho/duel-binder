@@ -38,6 +38,8 @@ export interface BattleState {
   game: GameId
   setup: BattleSetup
   over: boolean
+  /** An ended battle put away: only its cards are remembered, so the next doesn't take them. */
+  dismissed?: true
   /** The side ripping, in a manual battle. */
   active: string
   entries: BattleEntry[]
@@ -204,6 +206,10 @@ export const editBattle = (
 
 export const endBattle = (s: BattleState): BattleState => (s.over ? s : { ...s, over: true })
 
+/** Puts an ended battle away. */
+export const dismissBattle = (s: BattleState): BattleState =>
+  s.over ? { ...s, dismissed: true } : s
+
 /** The side a card is on: the one it was given, else its set's; null for none. */
 export function sideOf(s: BattleState, e: BattleEntry): string | null {
   if (e.out) return null
@@ -297,6 +303,7 @@ export function parseBattle(v: unknown, game: GameId): BattleState | null {
     game,
     setup,
     over: v.over,
+    ...(v.dismissed === true ? { dismissed: true as const } : {}),
     active: v.active as string,
     entries: v.entries,
     past: v.past,

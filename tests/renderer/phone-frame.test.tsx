@@ -140,12 +140,14 @@ describe('usePhoneFrame', () => {
   /** Every frame rendered, and how often the probe component mounted. */
   let seen: PhoneFrame[] = []
   let mounts = 0
+  let shape = ''
   beforeEach(() => {
     seen = []
     mounts = 0
   })
   function Probe(): React.JSX.Element {
-    const frame = usePhoneFrame()
+    const { frame, tall } = usePhoneFrame()
+    shape = tall ? 'tall' : 'wide'
     seen.push(frame)
     useEffect(() => {
       mounts++
@@ -405,6 +407,34 @@ describe('usePhoneFrame', () => {
     insets = { ...insets, right: 0, left: 84 }
     act(() => void orientation.dispatchEvent(new Event('change')))
     expect(shown()).toBe('tabs')
+  })
+
+  it('is tall when the window is taller than wide, whatever the keyboard covers', () => {
+    vi.useFakeTimers()
+    const height = (): string => document.documentElement.style.getPropertyValue('--window-h')
+    start(673, 841)
+    render(<Probe />)
+    expect(shape).toBe('tall')
+    const input = focus()
+    resize(673, 510)
+    expect(shape).toBe('tall')
+    expect(height()).toBe('841px')
+    blur(input)
+    resize(673, 841)
+    wait(1000)
+    resize(841, 673)
+    expect([shown(), shape, height()]).toEqual(['sidebar', 'wide', '673px'])
+  })
+
+  it('knows a tablet turned while typing by its display, not by what the keyboard leaves', () => {
+    start(1280, 800)
+    setScreen(1280, 800)
+    render(<Probe />)
+    expect(shape).toBe('wide')
+    focus()
+    setScreen(800, 1280)
+    resize(800, 700)
+    expect(shape).toBe('tall')
   })
 
   it('stops watching when it goes', () => {

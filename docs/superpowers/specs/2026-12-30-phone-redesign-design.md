@@ -79,8 +79,12 @@ frame: the page stays mounted and only the frame around it changes.
 - The page area is about 660 wide, so layout follows the width of that area, not the window: about
   five cards a row in Collection and six in a set. This is a pass over every page's CSS, not only its
   `isPhone()` checks, and the largest part of the work.
-- A card opens in a side panel like the desktop's, about 380 wide and clear of the right strip, so the
-  page stays visible beside it. Swiping between cards and swiping to close stay. (My call.)
+- An open card goes by the window's shape, measured without the keyboard. Wider than tall, it's like the
+  desktop: the card floats large over the dimmed page, as big as the space allows, and its details are in
+  a panel about 380 wide on the right, clear of the strip. Taller than wide, it's like a larger phone:
+  full screen, the card at the top at 60% of the height, and the details on the drawer below, 36rem wide
+  at most. Swiping between cards (from the card or its details) and swiping to close work in both, and
+  turning or folding keeps the open card, what's typed and the place in it. (The owner's call.)
 - Nothing tappable goes in the right strip. The wash shows behind it.
 
 ### Rail

@@ -7,14 +7,14 @@ import { CardSizePicker } from '@/components/CardSizePicker'
 import { navGroups } from '@/components/navPages'
 import { PanelCardArt } from '@/components/PanelCardArt'
 import type { PanelNav } from '@/components/panelNav'
-import { PhoneFrameContext, type PhoneFrame } from '@/lib/phoneFrame'
+import { PhoneFrameContext } from '@/lib/phoneFrame'
 import type { DataChannel } from '../../src/main/ipc/dataHandlers'
 import { App } from '../../src/phone/App'
 import type { PhoneStore } from '../../src/phone/data/store'
 import { withGameAccess } from '../fixtures/ownerOnlyGame'
 import { createMockApi, renderWithProviders } from './mockApi'
 import { fakeStore, installPhoneApi, json, setOnline, stubFetch } from './phoneFakes'
-import { setPhoneFrame } from './phoneFrameFakes'
+import { setPhoneFrame, type PhoneScreen } from './phoneFrameFakes'
 import { fakeEngine, stubCamera, stubVideo } from './scanFakes'
 import { metalRaidersChecklist } from './setFixtures'
 
@@ -78,7 +78,7 @@ const ALL_GAMES: GameId[] = ['ygo', 'pkm', 'op', 'mtg', 'rush']
 
 /** The app in `frame`, on a store holding one Dark Magician, one set and one friend. */
 function renderApp(
-  frame: PhoneFrame,
+  frame: PhoneScreen,
   { games = ['ygo'], sync = {} }: { games?: GameId[]; sync?: { waiting?: number } } = {}
 ): void {
   let active: GameId = games[0]
@@ -329,11 +329,99 @@ describe('the sidebar frame', () => {
       'pr-[env(safe-area-inset-right)]',
       'pb-[env(safe-area-inset-bottom)]'
     )
-    // The small card, and never the desktop's large one over the page.
-    expect(within(dialog).getAllByRole('img', { name: 'Dark Magician' })).toHaveLength(1)
-    expect(document.querySelector('.min-\\[900px\\]\\:flex')).toBeNull()
+    // The large card beside it, once, and none in the panel.
+    expect(within(dialog).queryByRole('img', { name: 'Dark Magician' })).toBeNull()
+    expect(
+      within(screen.getByTestId('card-float')).getAllByRole('presentation', { hidden: true })
+    ).toHaveLength(1)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it.each(['upright', 'rail', 'tabs'] as const)(
+    'turned or folded (%s) with a card open keeps the card, what is typed and the place in it',
+    async (to) => {
+      renderApp('sidebar')
+      await sidebar()
+      await userEvent.click(row('Collection'))
+      await userEvent.click(await screen.findByRole('button', { name: /^Dark Magician/ }))
+      const dialog = await screen.findByRole('dialog')
+      const quantity = await within(dialog).findByLabelText('Quantity')
+      await userEvent.clear(quantity)
+      await userEvent.type(quantity, '7')
+      const notes = within(dialog).getByLabelText('Notes')
+      await userEvent.type(notes, 'from Bob')
+      const float = screen.getByTestId('card-float')
+      // The details start 600 px down with the card over them, and at the top beside it.
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element
+      ) {
+        const card = dialog.dataset.layout === 'full-screen' ? 600 : 0
+        const inSheet = this.getAttribute('data-slot') === 'sheet-header'
+        return new DOMRect(0, inSheet ? card - dialog.scrollTop : 0, 0, 0)
+      })
+      dialog.scrollTop = 150
+      fireEvent.scroll(dialog)
+      const kept = (): void => {
+        expect(screen.getByRole('dialog')).toBe(dialog)
+        expect(quantity).toBeInTheDocument()
+        expect(quantity).toHaveValue(7)
+        expect(notes).toBeInTheDocument()
+        expect(notes).toHaveValue('from Bob')
+      }
+      for (let i = 0; i < 2; i++) {
+        setPhoneFrame(to)
+        expect(dialog).toHaveAttribute('data-layout', 'full-screen')
+        expect(within(dialog).getByRole('img', { name: 'Dark Magician' })).toBeInTheDocument()
+        expect(float).toHaveClass('hidden')
+        expect(float.querySelector('img')).toBeNull()
+        expect(dialog.scrollTop).toBe(750)
+        kept()
+        fireEvent.scroll(dialog)
+        setPhoneFrame('sidebar')
+        expect(dialog).toHaveAttribute('data-layout', 'side-panel')
+        expect(float).not.toHaveClass('hidden')
+        expect(float.querySelector('img')).not.toBeNull()
+        expect(dialog.scrollTop).toBe(150)
+        kept()
+        fireEvent.scroll(dialog)
+      }
+    }
+  )
+
+  it('turned while typing, keeps the field in view', async () => {
+    renderApp('upright')
+    await sidebar()
+    await userEvent.click(row('Collection'))
+    await userEvent.click(await screen.findByRole('button', { name: /^Dark Magician/ }))
+    const dialog = await screen.findByRole('dialog')
+    const notes = await within(dialog).findByLabelText('Notes')
+    await userEvent.type(notes, 'a')
+    // On its side the window is 600 px high, and the field is 900 px down.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      if (this === dialog) return new DOMRect(0, 0, 0, 600)
+      return new DOMRect(0, this === notes ? 900 - dialog.scrollTop : 0, 0, 40)
+    })
+    setPhoneFrame('sidebar')
+    expect(dialog.scrollTop).toBe(620)
+  })
+
+  it('upright, a card fills the screen but keeps to 60% of its height; folded, as ever', async () => {
+    renderApp('upright')
+    await sidebar()
+    await userEvent.click(row('Collection'))
+    await userEvent.click(await screen.findByRole('button', { name: /^Dark Magician/ }))
+    const dialog = await screen.findByRole('dialog')
+    const width = (): string =>
+      within(dialog).getByRole('img', { name: 'Dark Magician' }).closest('[class*="perspective"]')!
+        .className
+    expect(dialog).toHaveAttribute('data-layout', 'full-screen')
+    expect(width()).toContain('var(--window-h,100dvh)*0.6')
+    setPhoneFrame('rail')
+    expect(dialog).toHaveAttribute('data-layout', 'full-screen')
+    expect(width()).toContain('w-[min(100%,calc((100dvh-13rem)*var(--card-aspect)))]')
   })
 
   it('puts the card text before the copies in the panel, as on the desktop', async () => {
@@ -368,6 +456,12 @@ describe('the sidebar frame', () => {
     await userEvent.click(row('Collection'))
     await userEvent.click(await screen.findByRole('button', { name: /^Dark Magician/ }))
     await screen.findByRole('dialog')
+    // On the card itself it doesn't.
+    const card = screen.getByTestId('card-float').querySelector('img')!
+    fireEvent.pointerDown(card, { pointerType: 'touch' })
+    fireEvent.click(card)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     await userEvent.click(document.querySelector('[data-slot="sheet-overlay"]')!)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
@@ -436,7 +530,10 @@ describe('card size', () => {
 describe('side panel swipes', () => {
   /** The panel as an open Duo lays it out: 380 px of card and the 84 px strip, from x = 487. */
   const LEFT = 487
-  function renderPanel(nav?: PanelNav): { sheet: HTMLElement; onClose: () => void } {
+  function renderPanel(
+    nav?: PanelNav,
+    flip?: { back: boolean; onFlip: () => void }
+  ): { sheet: HTMLElement; float: HTMLElement; card: HTMLElement; onClose: () => void } {
     setPhoneFrame('sidebar')
     vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
       this: HTMLElement
@@ -445,18 +542,21 @@ describe('side panel swipes', () => {
     })
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
       if (this.getAttribute('data-layout') === 'side-panel') return 464
+      if (this.getAttribute('data-testid') === 'card-float') return LEFT
       return this.parentElement?.getAttribute('data-layout') === 'side-panel' ? 380 : 0
     })
     const onClose = vi.fn()
     renderWithProviders(
       <PhoneFrameContext.Provider value="sidebar">
         <CardSheet onClose={onClose}>
-          <PanelCardArt imageId={101} alt="Dark Magician" nav={nav} />
+          <PanelCardArt imageId={101} alt="Dark Magician" nav={nav} flip={flip} />
         </CardSheet>
       </PhoneFrameContext.Provider>,
       { api: createMockApi({ window: { platform: 'phone' } }) }
     )
-    return { sheet: screen.getByRole('dialog'), onClose }
+    const float = screen.getByTestId('card-float')
+    const card = float.querySelector('img')!
+    return { sheet: screen.getByRole('dialog'), float, card, onClose }
   }
   /** A slow one-finger drag along y = 300, so only its length counts; `lift` ends it. */
   function drag(el: Element, from: number, to: number, lift = true): void {
@@ -503,5 +603,62 @@ describe('side panel swipes', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+  const moved = (float: HTMLElement): HTMLElement => float.firstElementChild as HTMLElement
+
+  it('a swipe across the floating card steps, moving it and the details together', () => {
+    const nav = { prev: vi.fn(), next: vi.fn() }
+    const { sheet, float, card, onClose } = renderPanel(nav)
+    const page = sheet.children[1] as HTMLElement
+    drag(card, 300, 240, false)
+    expect(moved(float).style.transform).toBe('translateX(-60px)')
+    expect(page.style.transform).toBe('translateX(-60px)')
+    vi.useFakeTimers()
+    try {
+      drag(card, 300, 180)
+      // Off across the space beside the panel, then the next from the other side.
+      expect(moved(float).style.transform).toBe('translateX(-487px)')
+      vi.advanceTimersByTime(200)
+      expect(nav.next).toHaveBeenCalledTimes(1)
+      expect(moved(float).style.transition).toContain('transform 280ms')
+      drag(card, 30, 150)
+      vi.advanceTimersByTime(200)
+      expect(nav.prev).toHaveBeenCalledTimes(1)
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('the floating card pulls back at the ends of the list', () => {
+    const { float, card } = renderPanel({ prev: vi.fn() })
+    drag(card, 300, 100, false)
+    const dx = Number(/-([\d.]+)px/.exec(moved(float).style.transform)![1])
+    expect(dx).toBeLessThan(48)
+    fireEvent.touchEnd(card, { touches: [], changedTouches: [{ clientX: 100, clientY: 300 }] })
+    expect(moved(float).style.transform).toBe('')
+  })
+
+  it("the floating card fades with a swipe back from the panel's edge", async () => {
+    const { sheet, float, onClose } = renderPanel()
+    drag(sheet, LEFT + 8, LEFT + 124, false)
+    expect(moved(float).style.opacity).toBe('0.75')
+    expect(moved(float).style.transform).toBe('')
+    fireEvent.touchCancel(sheet)
+    expect(moved(float).style.opacity).toBe('')
+    drag(sheet, LEFT + 8, LEFT + 200)
+    expect(moved(float).style.opacity).toBe('0')
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('has a flip button on the floating card, and one in the panel for screen readers', () => {
+    const onFlip = vi.fn()
+    const { float } = renderPanel(undefined, { back: false, onFlip })
+    fireEvent.click(within(float).getByRole('button', { name: 'Show back face', hidden: true }))
+    const spoken = screen.getByRole('button', { name: 'Show back face' })
+    expect(spoken).toHaveClass('sr-only')
+    fireEvent.click(spoken)
+    expect(onFlip).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

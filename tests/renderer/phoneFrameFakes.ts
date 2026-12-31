@@ -2,9 +2,15 @@ import { act } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import type { Insets, PhoneFrame } from '@/lib/phoneFrame'
 
-/** A window for each frame: an open Duo, the same phone folded, and a regular iPhone. */
-const SCREENS: Record<PhoneFrame, { width: number; height: number; insets: Insets }> = {
+/** The frames, and `upright`: the sidebar frame in a window taller than wide. */
+export type PhoneScreen = PhoneFrame | 'upright'
+
+/**
+ * A window for each: an open Duo, the same phone turned and folded, and a regular iPhone.
+ */
+const SCREENS: Record<PhoneScreen, { width: number; height: number; insets: Insets }> = {
   sidebar: { width: 951, height: 669, insets: { top: 0, right: 84, bottom: 34, left: 0 } },
+  upright: { width: 669, height: 951, insets: { top: 0, right: 0, bottom: 34, left: 0 } },
   rail: { width: 466, height: 678, insets: { top: 0, right: 84, bottom: 34, left: 0 } },
   tabs: { width: 393, height: 852, insets: { top: 59, right: 0, bottom: 34, left: 0 } }
 }
@@ -21,7 +27,7 @@ function setWindow(width: number, height: number): void {
  * Makes jsdom a screen the phone shell gives this frame, insets and all, and says the window
  * changed. Undone after each test. Call it before rendering, or later to fold and unfold.
  */
-export function setPhoneFrame(frame: PhoneFrame): void {
+export function setPhoneFrame(frame: PhoneScreen): void {
   const { width, height, insets } = SCREENS[frame]
   setWindow(width, height)
   // jsdom has no env(), so the probe's padding is answered here.

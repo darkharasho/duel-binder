@@ -18,6 +18,9 @@ export function pickFrame(width: number, height: number, insets: Insets): PhoneF
 /** The frame the phone shell is in. Null outside it: on the desktop, the web and in tests. */
 export const PhoneFrameContext = createContext<PhoneFrame | null>(null)
 
+/** Whether the phone's window is taller than wide, whatever the keyboard covers. False elsewhere. */
+export const TallWindowContext = createContext(false)
+
 /** True in the rail frame, where the game switch goes under a page's title. */
 export const useRailFrame = (): boolean => useContext(PhoneFrameContext) === 'rail'
 
@@ -34,4 +37,18 @@ export const PageToggleContext = createContext<React.ReactNode>(null)
 export function useCompactLayout(): boolean {
   const frame = useContext(PhoneFrameContext)
   return isPhone() && frame !== 'sidebar'
+}
+
+/**
+ * How the phone shows an open card. `full`: it fills the screen, with the details on a drawer under
+ * it. `tall`: the same on an upright tablet or open foldable, the card kept to part of the height.
+ * `beside`: the card floats over the page, left of a panel with the details, as on the desktop.
+ */
+export type CardLayout = 'full' | 'tall' | 'beside'
+
+/** The open card's layout; `beside` off the phone. Only the sidebar frame goes by the window's shape. */
+export function useCardLayout(): CardLayout {
+  const compact = useCompactLayout()
+  const tall = useContext(TallWindowContext)
+  return compact ? 'full' : tall ? 'tall' : 'beside'
 }

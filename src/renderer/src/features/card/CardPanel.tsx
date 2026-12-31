@@ -23,7 +23,7 @@ import { GradedCopies } from '@/features/graded/GradedCopies'
 import { SlabArt } from '@/features/graded/SlabArt'
 import { api, queryKeys } from '@/lib/api'
 import { useGame } from '@/lib/game'
-import { useCompactLayout } from '@/lib/phoneFrame'
+import { useCardLayout } from '@/lib/phoneFrame'
 import { rarityColor, rarityTextColor } from '@/lib/rarityColors'
 import { cardTypeRows, type CardTypeRow } from './cardTypes'
 import { CardTypeList } from './CardTypeList'
@@ -241,8 +241,8 @@ export function CardPanel({
     />
   )
   // The phone's full-screen sheet is long, so its list comes before the card text. The key keeps
-  // the list, and what's typed in it, as folding moves it.
-  const compact = useCompactLayout()
+  // the list, and what's typed in it, as folding or turning moves it.
+  const compact = useCardLayout() !== 'beside'
   const keyedList = <Fragment key="list">{list}</Fragment>
 
   return (

@@ -20,7 +20,12 @@ import { api, mutationInvalidationKeys } from '@/lib/api'
 import { useFriendsOverview } from '@/lib/friends'
 import { GameProvider, pageInGame, useGame } from '@/lib/game'
 import type { GameId } from '@shared/games'
-import { GroupTabsContext, PageToggleContext, PhoneFrameContext } from '@/lib/phoneFrame'
+import {
+  GroupTabsContext,
+  PageToggleContext,
+  PhoneFrameContext,
+  TallWindowContext
+} from '@/lib/phoneFrame'
 import { PageAreaContext } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
 import { closeDialog, closeOpenInPage, useBackHandler } from './backButton'
@@ -138,7 +143,7 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   const [behind, setBehind] = useState<Behind | null>(null)
   // The page in view, or the one hidden behind the scanner.
   const shown = scan ? (behind?.page ?? 'dashboard') : page
-  const frame = usePhoneFrame()
+  const { frame, tall } = usePhoneFrame()
   const sidebar = frame === 'sidebar'
   const tabbed = frame === 'tabs'
   const rail = frame === 'rail'
@@ -255,134 +260,136 @@ function Shell({ engineFactory }: { engineFactory?: EngineFactory }): React.JSX.
   // none of them: a frame's navigation comes and goes in a slot of its own beside them.
   return (
     <PhoneFrameContext.Provider value={frame}>
-      <div
-        data-phone-shell
-        // Cards are the size that fits, not one picked on a build that offered sizes here.
-        style={{ '--card-scale': sidebar ? SIDEBAR_CARD_SCALE : 1 } as React.CSSProperties}
-        className={cn(
-          'fixed inset-0 isolate flex flex-col overflow-hidden bg-background text-foreground tabular-nums',
-          // A closed folding iPhone keeps its clock and battery in a strip down the right side, where
-          // the system takes the taps. The scanner and Stream pad for it themselves.
-          !scan && 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]',
-          beside && sidebar && 'pl-[calc(200px+env(safe-area-inset-left))]'
-        )}
-      >
-        <ShellWash store={washStore} enabled={!scan} />
-        {beside && sidebar && (
-          <div className="absolute inset-y-0 left-[env(safe-area-inset-left)] flex pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
-            <Sidebar
-              page={page}
-              onNavigate={(p, opts) => (p === page ? onReturn() : onNavigate(p, opts))}
-              onAddCard={() => pages.openAdd()}
-              touch
-            />
-          </div>
-        )}
+      <TallWindowContext.Provider value={tall}>
         <div
-          ref={setArea}
-          data-page-width={scan ? behind?.width : undefined}
-          className="@container/page flex min-h-0 flex-1 flex-col"
+          data-phone-shell
+          // Cards are the size that fits, not one picked on a build that offered sizes here.
+          style={{ '--card-scale': sidebar ? SIDEBAR_CARD_SCALE : 1 } as React.CSSProperties}
+          className={cn(
+            'fixed inset-0 isolate flex flex-col overflow-hidden bg-background text-foreground tabular-nums',
+            // A closed folding iPhone keeps its clock and battery in a strip down the right side, where
+            // the system takes the taps. The scanner and Stream pad for it themselves.
+            !scan && 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]',
+            beside && sidebar && 'pl-[calc(200px+env(safe-area-inset-left))]'
+          )}
         >
-          <main
-            ref={mainRef}
-            data-main-scroll
-            className={cn(
-              'min-h-0 flex-1',
-              // The scanner is full screen and pads for the notch itself. Elsewhere the scroll box
-              // starts below the status bar, which the iOS app draws over the page: cards scrolling up
-              // stop at its edge, and the wash (fixed to the whole window) shows behind the clock.
-              scan
-                ? 'overflow-hidden'
-                : 'mt-[env(safe-area-inset-top)] overflow-auto overscroll-contain',
-              // Pages run to the bottom edge, and their last row scrolls clear of the home indicator.
-              beside &&
-                (sidebar
-                  ? 'pb-[env(safe-area-inset-bottom)]'
-                  : 'pb-[calc(env(safe-area-inset-bottom)+16px)]')
-            )}
+          <ShellWash store={washStore} enabled={!scan} />
+          {beside && sidebar && (
+            <div className="absolute inset-y-0 left-[env(safe-area-inset-left)] flex pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
+              <Sidebar
+                page={page}
+                onNavigate={(p, opts) => (p === page ? onReturn() : onNavigate(p, opts))}
+                onAddCard={() => pages.openAdd()}
+                touch
+              />
+            </div>
+          )}
+          <div
+            ref={setArea}
+            data-page-width={scan ? behind?.width : undefined}
+            className="@container/page flex min-h-0 flex-1 flex-col"
           >
-            <ArtWashContext.Provider value={washStore.set}>
-              <MainScrollContext.Provider value={scroll}>
-                <PageAreaContext.Provider value={area}>
-                  <GroupTabsContext.Provider value={groupTabs}>
-                    <PageToggleContext.Provider value={pageToggle}>
-                      <PageSwitch
-                        pages={{ ...pages, onNavigate }}
-                        behind={shown}
-                        // Only what the frame's own navigation leaves out.
-                        account={
-                          tabbed && (
-                            <AccountButton user={user} onOpen={() => onNavigate('settings')} />
-                          )
-                        }
-                        onOpenSessions={
-                          !sidebar && pageInGame('sessions', def)
-                            ? () => onNavigate('sessions')
-                            : undefined
-                        }
-                        scan={
-                          <ScannerScreen
-                            engineFactory={engineFactory}
-                            onClose={closeScan}
-                            onOpenSettings={() => onNavigate('settings')}
-                            onOpenSessions={() => onNavigate('sessions')}
-                          />
-                        }
-                        settings={<Settings onContribute={(g) => void openContribute(g)} />}
-                      />
-                    </PageToggleContext.Provider>
-                  </GroupTabsContext.Provider>
-                </PageAreaContext.Provider>
-              </MainScrollContext.Provider>
-            </ArtWashContext.Provider>
-          </main>
-        </div>
-
-        {contribute !== null && (
-          <div className="fixed inset-0 z-50 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-            <ContributeScreen
-              game={contribute}
-              onClose={closeContribute}
-              engineFactory={engineFactory}
-            />
+            <main
+              ref={mainRef}
+              data-main-scroll
+              className={cn(
+                'min-h-0 flex-1',
+                // The scanner is full screen and pads for the notch itself. Elsewhere the scroll box
+                // starts below the status bar, which the iOS app draws over the page: cards scrolling up
+                // stop at its edge, and the wash (fixed to the whole window) shows behind the clock.
+                scan
+                  ? 'overflow-hidden'
+                  : 'mt-[env(safe-area-inset-top)] overflow-auto overscroll-contain',
+                // Pages run to the bottom edge, and their last row scrolls clear of the home indicator.
+                beside &&
+                  (sidebar
+                    ? 'pb-[env(safe-area-inset-bottom)]'
+                    : 'pb-[calc(env(safe-area-inset-bottom)+16px)]')
+              )}
+            >
+              <ArtWashContext.Provider value={washStore.set}>
+                <MainScrollContext.Provider value={scroll}>
+                  <PageAreaContext.Provider value={area}>
+                    <GroupTabsContext.Provider value={groupTabs}>
+                      <PageToggleContext.Provider value={pageToggle}>
+                        <PageSwitch
+                          pages={{ ...pages, onNavigate }}
+                          behind={shown}
+                          // Only what the frame's own navigation leaves out.
+                          account={
+                            tabbed && (
+                              <AccountButton user={user} onOpen={() => onNavigate('settings')} />
+                            )
+                          }
+                          onOpenSessions={
+                            !sidebar && pageInGame('sessions', def)
+                              ? () => onNavigate('sessions')
+                              : undefined
+                          }
+                          scan={
+                            <ScannerScreen
+                              engineFactory={engineFactory}
+                              onClose={closeScan}
+                              onOpenSettings={() => onNavigate('settings')}
+                              onOpenSessions={() => onNavigate('sessions')}
+                            />
+                          }
+                          settings={<Settings onContribute={(g) => void openContribute(g)} />}
+                        />
+                      </PageToggleContext.Provider>
+                    </GroupTabsContext.Provider>
+                  </PageAreaContext.Provider>
+                </MainScrollContext.Provider>
+              </ArtWashContext.Provider>
+            </main>
           </div>
-        )}
 
-        {/* With no tab bar under them, they clear the home indicator themselves when one shows. */}
-        <div
-          data-notices
-          className={cn('shrink-0', beside && 'not-empty:pb-[env(safe-area-inset-bottom)]')}
-        >
-          {/* The Android APK's newer version, when there is one. */}
-          {!scan && <UpdateBanner />}
-          {!scan && <AccountNotices />}
+          {contribute !== null && (
+            <div className="fixed inset-0 z-50 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+              <ContributeScreen
+                game={contribute}
+                onClose={closeContribute}
+                engineFactory={engineFactory}
+              />
+            </div>
+          )}
 
-          {/* Only there while something waits or fails; pb-7 keeps it clear of the raised Scan button. */}
-          {!scan && (
-            <StatusLine
-              className={cn('relative z-30 shrink-0', sidebar && 'px-8', tabbed && 'pb-7')}
+          {/* With no tab bar under them, they clear the home indicator themselves when one shows. */}
+          <div
+            data-notices
+            className={cn('shrink-0', beside && 'not-empty:pb-[env(safe-area-inset-bottom)]')}
+          >
+            {/* The Android APK's newer version, when there is one. */}
+            {!scan && <UpdateBanner />}
+            {!scan && <AccountNotices />}
+
+            {/* Only there while something waits or fails; pb-7 keeps it clear of the raised Scan button. */}
+            {!scan && (
+              <StatusLine
+                className={cn('relative z-30 shrink-0', sidebar && 'px-8', tabbed && 'pb-7')}
+              />
+            )}
+          </div>
+
+          {/* There while the scanner is open too, but hidden. */}
+          {tabbed && (
+            <BottomTabs
+              page={page}
+              onNavigate={onNavigate}
+              onReturn={onReturn}
+              last={last}
+              requests={requests}
             />
           )}
+
+          {/* In the strip under the clock, clear of the page. */}
+          {beside && !sidebar && (
+            <Rail page={page} onNavigate={onNavigate} onReturn={onReturn} requests={requests} />
+          )}
+
+          <PagesAddCard pages={pages} />
         </div>
-
-        {/* There while the scanner is open too, but hidden. */}
-        {tabbed && (
-          <BottomTabs
-            page={page}
-            onNavigate={onNavigate}
-            onReturn={onReturn}
-            last={last}
-            requests={requests}
-          />
-        )}
-
-        {/* In the strip under the clock, clear of the page. */}
-        {beside && !sidebar && (
-          <Rail page={page} onNavigate={onNavigate} onReturn={onReturn} requests={requests} />
-        )}
-
-        <PagesAddCard pages={pages} />
-      </div>
+      </TallWindowContext.Provider>
     </PhoneFrameContext.Provider>
   )
 }

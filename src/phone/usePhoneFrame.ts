@@ -45,18 +45,24 @@ function tallest(width: number): number {
   return width > Math.min(w, h) ? Math.min(w, h) : Math.max(w, h)
 }
 
+/** The frame, and whether the window is taller than wide. */
+type PhoneScreen = { frame: PhoneFrame; tall: boolean }
+const screenOf = (width: number, height: number): PhoneScreen => ({
+  frame: pickFrame(width, height, readInsets()),
+  tall: height > width
+})
+
 /**
  * The phone app's frame, picked again as the window or its insets change (folding, unfolding,
  * turning). Android shrinks the window for the keyboard, so while a field has focus, and until the
  * keyboard has had time to close, a shorter window of the same width keeps the height from before. One
- * with a new width (turned or unfolded) counts as being as tall as the display allows.
+ * with a new width (turned or unfolded) counts as being as tall as the display allows. That height is
+ * also in CSS as `--window-h`, for what mustn't shrink with the keyboard.
  */
-export function usePhoneFrame(): PhoneFrame {
+export function usePhoneFrame(): PhoneScreen {
   // Read at once, so the first render is already in the right frame. That creates the probe
   // during render on purpose: it's made once, and there's nothing to read the insets from before.
-  const [frame, setFrame] = useState(() =>
-    pickFrame(window.innerWidth, window.innerHeight, readInsets())
-  )
+  const [screen, setScreen] = useState(() => screenOf(window.innerWidth, window.innerHeight))
   useEffect(() => {
     let width = window.innerWidth
     let height = window.innerHeight
@@ -68,7 +74,9 @@ export function usePhoneFrame(): PhoneFrame {
       const before = window.innerWidth === width ? height : tallest(window.innerWidth)
       width = window.innerWidth
       height = typing ? Math.max(before, window.innerHeight) : window.innerHeight
-      setFrame(pickFrame(width, height, readInsets()))
+      document.documentElement.style.setProperty('--window-h', `${height}px`)
+      const next = screenOf(width, height)
+      setScreen((s) => (s.frame === next.frame && s.tall === next.tall ? s : next))
     }
     // Hold through the close, then look again: the window may really have got shorter.
     const left = (e: FocusEvent): void => {
@@ -95,7 +103,8 @@ export function usePhoneFrame(): PhoneFrame {
       document.removeEventListener('focusout', left)
       orientation?.removeEventListener('change', pick)
       observer.disconnect()
+      document.documentElement.style.removeProperty('--window-h')
     }
   }, [])
-  return frame
+  return screen
 }

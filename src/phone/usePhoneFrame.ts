@@ -35,29 +35,42 @@ export function readInsets(): Insets {
   }
 }
 
+/** The most the system's bars take off a side of a window that fills the display. */
+const BARS = 120
+
 /**
- * The most height a window this wide can have: the display's, which the keyboard doesn't shrink.
- * iOS gives the display upright however it's held, so a window wider than the short side is on its
- * side.
+ * The display as a window this wide fills it. The keyboard doesn't shrink it. iOS gives it upright
+ * however it's held, so a window wider than the short side is on its side.
  */
-function tallest(width: number): number {
+function displayFor(width: number): { width: number; height: number } {
   const { width: w, height: h } = window.screen
-  return width > Math.min(w, h) ? Math.min(w, h) : Math.max(w, h)
+  const [short, long] = [Math.min(w, h), Math.max(w, h)]
+  return width > short ? { width: long, height: short } : { width: short, height: long }
 }
+
+/** Whether a window has the display to itself, not a part of it beside another app. */
+function fills(width: number, height: number): boolean {
+  const display = displayFor(width)
+  return width >= display.width - BARS && height >= display.height - BARS
+}
+
+/** How far from square, either way, a window must be to change shape, so one that's nearly so doesn't. */
+const SHAPE_MARGIN = 0.05
 
 /** The frame, and whether the window is taller than wide. */
 type PhoneScreen = { frame: PhoneFrame; tall: boolean }
-const screenOf = (width: number, height: number): PhoneScreen => ({
+const screenOf = (width: number, height: number, was?: PhoneScreen): PhoneScreen => ({
   frame: pickFrame(width, height, readInsets()),
-  tall: height > width
+  tall: height > width * (was ? 1 + (was.tall ? -SHAPE_MARGIN : SHAPE_MARGIN) : 1)
 })
 
 /**
  * The phone app's frame, picked again as the window or its insets change (folding, unfolding,
  * turning). Android shrinks the window for the keyboard, so while a field has focus, and until the
  * keyboard has had time to close, a shorter window of the same width keeps the height from before. One
- * with a new width (turned or unfolded) counts as being as tall as the display allows. That height is
- * also in CSS as `--window-h`, for what mustn't shrink with the keyboard.
+ * with a new width (turned or unfolded) counts as being as tall as the display allows, if it filled the
+ * display before and still does; in split screen it's taken as it is. That height is also in CSS as
+ * `--window-h`, for what mustn't shrink with the keyboard.
  */
 export function usePhoneFrame(): PhoneScreen {
   // Read at once, so the first render is already in the right frame. That creates the probe
@@ -66,17 +79,26 @@ export function usePhoneFrame(): PhoneScreen {
   useEffect(() => {
     let width = window.innerWidth
     let height = window.innerHeight
+    let filled = fills(width, height)
     // A field has just been left, and its keyboard may still be on the way down.
     let closing = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const pick = (): void => {
       const typing = closing || document.activeElement?.matches(TYPING)
-      const before = window.innerWidth === width ? height : tallest(window.innerWidth)
-      width = window.innerWidth
-      height = typing ? Math.max(before, window.innerHeight) : window.innerHeight
+      if (window.innerWidth !== width) {
+        width = window.innerWidth
+        const display = displayFor(width)
+        // Unless it's typing, the window's own height follows.
+        filled &&= width >= display.width - BARS
+        height = filled ? display.height : 0
+      }
+      height = typing ? Math.max(height, window.innerHeight) : window.innerHeight
+      if (!typing) filled = fills(width, height)
       document.documentElement.style.setProperty('--window-h', `${height}px`)
-      const next = screenOf(width, height)
-      setScreen((s) => (s.frame === next.frame && s.tall === next.tall ? s : next))
+      setScreen((was) => {
+        const next = screenOf(width, height, was)
+        return was.frame === next.frame && was.tall === next.tall ? was : next
+      })
     }
     // Hold through the close, then look again: the window may really have got shorter.
     const left = (e: FocusEvent): void => {

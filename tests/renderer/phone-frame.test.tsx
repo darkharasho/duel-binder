@@ -437,6 +437,42 @@ describe('usePhoneFrame', () => {
     expect(shape).toBe('tall')
   })
 
+  it('takes the window as it is when it never filled the display', () => {
+    const height = (): string => document.documentElement.style.getPropertyValue('--window-h')
+    // Half of a tablet on its side, turned while typing into the top half of it upright.
+    start(640, 800)
+    setScreen(1280, 800)
+    render(<Probe />)
+    focus()
+    setScreen(800, 1280)
+    resize(800, 640)
+    expect([shape, height()]).toEqual(['wide', '640px'])
+  })
+
+  it('takes the window as it is when it stops filling the display', () => {
+    const height = (): string => document.documentElement.style.getPropertyValue('--window-h')
+    start(1280, 800)
+    setScreen(1280, 800)
+    render(<Probe />)
+    focus()
+    resize(640, 700)
+    expect(height()).toBe('700px')
+  })
+
+  it('keeps its shape while the window is nearly square', () => {
+    start(700, 690)
+    render(<Probe />)
+    expect(shape).toBe('wide')
+    resize(700, 715)
+    expect(shape).toBe('wide')
+    resize(700, 745)
+    expect(shape).toBe('tall')
+    resize(700, 690)
+    expect(shape).toBe('tall')
+    resize(700, 660)
+    expect(shape).toBe('wide')
+  })
+
   it('stops watching when it goes', () => {
     vi.useFakeTimers()
     const orientation = new EventTarget()

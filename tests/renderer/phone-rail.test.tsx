@@ -172,6 +172,14 @@ describe('the rail', () => {
     expect(icon('Friends, 1 request')).toBeInTheDocument()
   })
 
+  it('stops growing once its rows are 52 px, in a tall window', async () => {
+    await renderRail()
+    // 9 icons at 52, two lines of 7, Scan's 48 with 6 above it, and 4 at each end.
+    const pill = nav().firstElementChild as HTMLElement
+    expect(pill).toHaveClass('h-full')
+    expect(pill.style.maxHeight).toBe('544px')
+  })
+
   it('starts at 178 and scrolls its icons, not Scan', async () => {
     await renderRail()
     expect(nav().style.top).toBe('178px')

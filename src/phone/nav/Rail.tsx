@@ -8,6 +8,13 @@ import { badgeText } from './requests'
 
 /** Where the rail starts, in px. iOS keeps the taps above it for the clock and battery. */
 const RAIL_TOP = 178
+/** The tallest a row gets, in px. Any more, in a tall window, and the icons drift apart. */
+const ROW_MAX = 52
+/** The rest of the pill, in px: its two ends, and a separator before each group but the first. */
+const PILL_ENDS = 8
+const SEPARATOR = 7
+/** Scan and the gap above it, in px. */
+const SCAN = 54
 /** How long to hold an icon for its name. */
 const HOLD_MS = 500
 /** How far (CSS px) a finger may drift and still be holding. */
@@ -123,13 +130,18 @@ export function Rail({
     [...pages('social'), SETTINGS_PAGE]
   ].map((row) => row.filter((p) => !NO_ICON.has(p.page)))
   const current = SHOWN_AS[page] ?? page
+  const maxHeight =
+    PILL_ENDS + rows.flat().length * ROW_MAX + (rows.length - 1) * SEPARATOR + (scan ? SCAN : 0)
   return (
     <nav
       aria-label="Main"
       style={{ top: `${RAIL_TOP}px` }}
       className="fixed right-0 bottom-[max(12px,env(safe-area-inset-bottom))] flex w-[env(safe-area-inset-right)] flex-col items-center select-none [-webkit-touch-callout:none]"
     >
-      <div className="flex h-full w-[56px] flex-col items-center rounded-full bg-black/25 p-[4px]">
+      <div
+        style={{ maxHeight }}
+        className="flex h-full w-[56px] flex-col items-center rounded-full bg-black/25 p-[4px]"
+      >
         <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain rounded-t-full [scrollbar-width:none]">
           {rows.map((row, i) => (
             // Grows by its rows, so every row gets the same share of the spare room.

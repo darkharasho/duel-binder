@@ -18,7 +18,7 @@ import { formatUsd } from '@/lib/format'
 import { useGame } from '@/lib/game'
 import { useRailFrame } from '@/lib/phoneFrame'
 import { cn } from '@/lib/utils'
-import { isWeb } from '@/lib/platform'
+import { isPhone, isWeb } from '@/lib/platform'
 import { BinderGrid } from './BinderGrid'
 import { BinderPlaceholdersButton } from './BinderPlaceholders'
 import { GOAL_LABEL, binderProgress, languagesLabel } from './binderProgress'
@@ -181,8 +181,16 @@ export function BinderView({
         {detail.name}
       </h2>
       {rail && <GamePill />}
-      {/* On a phone the rules wrap to their own line under the name. */}
-      <div className="order-last flex w-full flex-wrap gap-2 not-page-sm:order-none not-page-sm:w-auto not-page-sm:min-w-0 not-page-sm:flex-1">
+      {/* In a narrow page the rules go on their own line under the name. The phone app's page stays
+          narrow beside its sidebar, where they would stack up in what's left of the row. */}
+      <div
+        className={cn(
+          'order-last flex w-full flex-wrap gap-2',
+          isPhone()
+            ? 'page-lg:order-none page-lg:w-auto page-lg:min-w-0 page-lg:flex-1'
+            : 'not-page-sm:order-none not-page-sm:w-auto not-page-sm:min-w-0 not-page-sm:flex-1'
+        )}
+      >
         {chips}
       </div>
       {!readOnly &&

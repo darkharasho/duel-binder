@@ -76,6 +76,23 @@ describe('an open binder in the rail frame', () => {
   })
 })
 
+describe("an open binder's rules", () => {
+  it.each(['phone', 'web'] as const)(
+    'have a line to themselves beside the phone sidebar (%s)',
+    async (platform) => {
+      renderWithProviders(<BinderView detail={detail()} />, {
+        api: createMockApi({ window: { platform } })
+      })
+      const name = await screen.findByRole('heading', { name: 'Blue-Eyes' })
+      const rules = name.parentElement!.querySelector('.order-last')!
+      expect(rules).toHaveClass('w-full')
+      // Back beside the name from this width of page: 824 px, or 568.
+      expect(rules.classList.contains('page-lg:order-none')).toBe(platform === 'phone')
+      expect(rules.classList.contains('not-page-sm:order-none')).toBe(platform === 'web')
+    }
+  )
+})
+
 describe('the binders page', () => {
   it('lists binders with progress, and marks a complete one', async () => {
     const api = createMockApi({

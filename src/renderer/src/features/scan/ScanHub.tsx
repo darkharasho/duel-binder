@@ -23,8 +23,8 @@ import type { ScanDraft } from './resolve'
 import { useScanSession } from './session'
 import type { SlabRead } from '@shared/scan/slabLabel'
 import { sessionSummary } from './window/summary'
-import { sessionBattle } from './window/battle'
-import type { Battle } from '@shared/battle'
+import type { BattleBoard } from '@shared/battle'
+import { useBattle, type HubBattle } from './battle/useBattle'
 import { rememberedCamera } from './useCamera'
 import { setScanTraceOn } from './scanTrace'
 import { useAccountStatus } from '@/lib/account'
@@ -89,6 +89,8 @@ export interface ScanHub {
   /** Whether the scan window shows the summary screen over the camera. */
   summaryOn: boolean
   toggleSummary(): void
+  /** The shown game's rip battle: the scoreboard at the top of the scan window. */
+  battle: HubBattle
 }
 
 function read<T>(key: string, parse: (raw: string) => T | null): T | null {
@@ -273,7 +275,25 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
     },
     [setListPrinting, listCopiesOf]
   )
-  const session = useMemo(() => ({ ...listSession, setPrinting }), [listSession, setPrinting])
+  const { battle, pulled, banked, clearing } = useBattle(game, listSession.rows)
+  // The battle keeps the cards that leave the list for the collection.
+  const { takeOne: takeListOne, clear: clearList, onSaved } = listSession
+  useEffect(() => onSaved(banked), [onSaved, banked])
+  const takeOne = useCallback(
+    (key: string): void => {
+      banked(key, 1)
+      takeListOne(key)
+    },
+    [banked, takeListOne]
+  )
+  const clear = useCallback((): void => {
+    clearing()
+    clearList()
+  }, [clearing, clearList])
+  const session = useMemo(
+    () => ({ ...listSession, setPrinting, takeOne, clear }),
+    [listSession, setPrinting, takeOne, clear]
+  )
   const gameRef = useRef<GameId>('ygo')
   const [settings, setSettingsState] = useState<ScanWindowSettings>(initialSettings)
   const settingsRef = useRef(settings)
@@ -316,12 +336,13 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
       const { slab: _seen, ...raw } = scanned
       const draft = settingsRef.current.assumeSlab ? { ...raw, slab: true as const } : raw
       const key = add(draft)
+      pulled(key, draft)
       setFresh(key)
       clearTimeout(highlightTimer.current)
       highlightTimer.current = setTimeout(() => setFresh(null), HIGHLIGHT_MS)
       return key
     },
-    [add]
+    [add, pulled]
   )
 
   const addByHand = useCallback(
@@ -346,7 +367,7 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
   useEffect(() => () => clearTimeout(flashTimer.current), [])
 
   const summaryRef = useRef<ScanSummary | null>(null)
-  const battleRef = useRef<Battle | null>(null)
+  const battleRef = useRef<BattleBoard | null>(null)
   const sendSettings = useCallback((): void => {
     window.api.scanWindow.send({ kind: 'settings', settings: settingsRef.current })
     if (summaryRef.current)
@@ -363,16 +384,14 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
     window.api.scanWindow.send({ kind: 'summary', summary: next })
   }, [summary])
 
-  // The rip battle, also from the list, so the scoreboard follows every correction.
-  const battle = JSON.stringify(
-    sessionBattle(session.rows, settings.sets, settings.battle, settings.hitPrice)
-  )
+  // The rip battle, which follows the list, so the scoreboard follows every correction.
+  const board = JSON.stringify(battle.board)
   useEffect(() => {
-    const next = JSON.parse(battle) as Battle | null
+    const next = JSON.parse(board) as BattleBoard | null
     if (next === null && battleRef.current === null) return
     battleRef.current = next
     window.api.scanWindow.send({ kind: 'battle', battle: next })
-  }, [battle])
+  }, [board])
 
   const setSettings = useCallback(
     (patch: Partial<ScanWindowSettings>): void => {
@@ -414,6 +433,11 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
   }, [rowCount, setSettings])
 
   const { copiesOf } = session
+  const { swap: swapSide, state: battleState } = battle
+  const sidesRef = useRef(battleState?.setup.sides)
+  useEffect(() => {
+    sidesRef.current = battleState?.setup.sides
+  }, [battleState])
   useEffect(() => {
     let live = true
     const scanWindow = window.api.scanWindow
@@ -455,6 +479,9 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
         const key = slabKeys.get(m.id)
         if (key !== undefined) setSlabRead(key, m.read)
         slabKeys.delete(m.id)
+      } else if (m.kind === 'side') {
+        const side = sidesRef.current?.[m.index]
+        if (side) swapSide(side.id)
       } else if (m.kind === 'rarity') {
         const key = rowKeys.get(m.id)
         if (key !== undefined) {
@@ -484,7 +511,18 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
       offMessage()
       clearTimeout(highlightTimer.current)
     }
-  }, [copiesOf, count, reread, rowKeys, slabKeys, setSlabRead, sendSettings, setSettings, seen])
+  }, [
+    copiesOf,
+    count,
+    reread,
+    rowKeys,
+    slabKeys,
+    setSlabRead,
+    sendSettings,
+    setSettings,
+    seen,
+    swapSide
+  ])
 
   const hub = useMemo<ScanHub>(
     () => ({
@@ -508,7 +546,8 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
       retryScan: () => window.api.scanWindow.send({ kind: 'retryScan' }),
       takePhoto: () => window.api.scanWindow.send({ kind: 'takePhoto' }),
       summaryOn,
-      toggleSummary: () => setSummaryOn((on) => !on)
+      toggleSummary: () => setSummaryOn((on) => !on),
+      battle
     }),
     [
       session,
@@ -525,7 +564,8 @@ export function ScanHubProvider({ children }: { children: React.ReactNode }): Re
       addByHand,
       reread,
       setSlabRead,
-      summaryOn
+      summaryOn,
+      battle
     ]
   )
   return <HubContext.Provider value={hub}>{children}</HubContext.Provider>

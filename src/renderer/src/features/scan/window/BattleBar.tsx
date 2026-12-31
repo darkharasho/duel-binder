@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Battle, BattleSide } from '@shared/battle'
+import type { BattleBoard, BoardSide } from '@shared/battle'
 import { formatUsd } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { battleEvent, type BattleEvent } from './battleEvents'
@@ -19,13 +19,11 @@ const SHIMMER =
 /** How long a hit's "+" and a lead change stay up. */
 const FLOAT_MS = 1800
 const BANNER_MS = 2500
-/** From this many sets, labels are set codes. */
-const CODES_FROM = 5
 
-const scoreText = (battle: Battle, score: number): string =>
-  battle.mode === 'price' ? formatUsd(score) : `${score} pts`
-const gainText = (battle: Battle, gain: number): string =>
-  battle.mode === 'price' ? `+${formatUsd(gain)}` : `+${gain}`
+const scoreText = (battle: BattleBoard, score: number): string =>
+  battle.score === 'price' ? formatUsd(score) : `${score} pts`
+const gainText = (battle: BattleBoard, gain: number): string =>
+  battle.score === 'price' ? `+${formatUsd(gain)}` : `+${gain}`
 const hitsText = (n: number): string => (n === 1 ? '1 hit' : `${n} hits`)
 
 const fill = (i: number, lead: boolean): React.CSSProperties => ({
@@ -41,8 +39,8 @@ interface Shown extends BattleEvent {
   n: number
 }
 
-function useBattleEvents(battle: Battle | null): Shown | null {
-  const prev = useRef<Battle | null>(null)
+function useBattleEvents(battle: BattleBoard | null): Shown | null {
+  const prev = useRef<BattleBoard | null>(null)
   const streak = useRef<{ key: string | null; n: number }>({ key: null, n: 0 })
   const [shown, setShown] = useState<Shown | null>(null)
   const serial = useRef(0)
@@ -71,7 +69,7 @@ function useBattleEvents(battle: Battle | null): Shown | null {
  * The rip battle's scoreboard across the top of the scan window: two sets face off on mirrored
  * bars round a VS badge; three or more share one bar by their part of the total.
  */
-export function BattleBar({ battle }: { battle: Battle | null }): React.JSX.Element | null {
+export function BattleBar({ battle }: { battle: BattleBoard | null }): React.JSX.Element | null {
   const shown = useBattleEvents(battle)
   if (battle === null) return null
   const two = battle.sides.length === 2
@@ -110,7 +108,7 @@ function Float({
   shown,
   side
 }: {
-  battle: Battle
+  battle: BattleBoard
   shown: Shown | null
   side: string
 }): React.JSX.Element | null {
@@ -129,9 +127,15 @@ function Float({
 const shake = (shown: Shown | null, key: string): string | false =>
   shown?.gainer === key && 'animate-[battle-shake_400ms] motion-reduce:animate-none'
 
-function Versus({ battle, shown }: { battle: Battle; shown: Shown | null }): React.JSX.Element {
+function Versus({
+  battle,
+  shown
+}: {
+  battle: BattleBoard
+  shown: Shown | null
+}): React.JSX.Element {
   const top = Math.max(0, ...battle.sides.map((s) => s.score))
-  const half = (s: BattleSide, i: number): React.JSX.Element => {
+  const half = (s: BoardSide, i: number): React.JSX.Element => {
     const lead = battle.leader === s.key
     const right = i === 1
     return (
@@ -143,7 +147,7 @@ function Versus({ battle, shown }: { battle: Battle; shown: Shown | null }): Rea
         <div
           className={cn('mb-[0.3vw] flex items-baseline gap-[0.6vw]', right && 'flex-row-reverse')}
         >
-          <span className="truncate">{s.setName}</span>
+          <span className="truncate">{s.name}</span>
           {lead && <span>👑</span>}
           <span
             className="ml-auto tabular-nums"
@@ -174,11 +178,16 @@ function Versus({ battle, shown }: { battle: Battle; shown: Shown | null }): Rea
   )
 }
 
-function Shared({ battle, shown }: { battle: Battle; shown: Shown | null }): React.JSX.Element {
+function Shared({
+  battle,
+  shown
+}: {
+  battle: BattleBoard
+  shown: Shown | null
+}): React.JSX.Element {
   const total = battle.sides.reduce((n, s) => n + s.score, 0)
-  const share = (s: BattleSide): string =>
+  const share = (s: BoardSide): string =>
     `${total > 0 ? Math.round((s.score / total) * 1000) / 10 : Math.round(1000 / battle.sides.length) / 10}%`
-  const codes = battle.sides.length >= CODES_FROM
   return (
     <div>
       {/* Labels share the width evenly, apart from the bar's slices, so a set with nothing yet
@@ -195,7 +204,7 @@ function Shared({ battle, shown }: { battle: Battle; shown: Shown | null }): Rea
               className="mr-[0.4vw] inline-block size-[0.8em] -skew-x-[18deg] align-middle"
               style={{ backgroundImage: PALETTE[i % PALETTE.length] }}
             />
-            <span>{codes && s.code ? s.code : s.setName}</span>
+            <span>{s.name}</span>
             {battle.leader === s.key && <span> 👑</span>}
             <span className="block text-[0.85em] tabular-nums">{scoreText(battle, s.score)}</span>
             <Float battle={battle} shown={shown} side={s.key} />

@@ -241,8 +241,7 @@ describe('SummaryOverlay', () => {
 describe('the rip battle on the summary', () => {
   const side = (key: string, score: number, hits: number, best: string | null) => ({
     key,
-    setName: key,
-    code: null,
+    name: key,
     score,
     hits,
     best: best ? { name: best, value: score / 2 } : null
@@ -255,8 +254,12 @@ describe('the rip battle on the summary', () => {
 
   it('crowns the winner, with each set’s score, hits and best pull', () => {
     const r = show({
-      mode: 'price',
-      hitPrice: 10,
+      score: 'price',
+      count: 'hits',
+      active: null,
+      chase: null,
+      over: false,
+      rev: 1,
       sides: [
         side('Black Bolt', 198.1, 4, 'Zekrom ex'),
         side('White Flare', 312.4, 6, 'Reshiram ex')
@@ -272,8 +275,12 @@ describe('the rip battle on the summary', () => {
 
   it('scores in points in rarity mode, and calls a tie a draw', () => {
     const r = show({
-      mode: 'rarity',
-      hitPrice: 10,
+      score: 'points',
+      count: 'hits',
+      active: null,
+      chase: null,
+      over: false,
+      rev: 1,
       sides: [side('A', 30, 1, 'X'), side('B', 30, 2, 'Y')],
       leader: null
     })
@@ -288,8 +295,12 @@ describe('the rip battle on the summary', () => {
       <SummaryScreen
         summary={sessionSummary([row(25)], 20)}
         battle={{
-          mode: 'price',
-          hitPrice: 10,
+          score: 'price',
+          count: 'hits',
+          active: null,
+          chase: null,
+          over: false,
+          rev: 1,
           sides: [side('A', 0, 0, null), side('B', 0, 0, null)],
           leader: null
         }}

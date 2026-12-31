@@ -1,12 +1,11 @@
 import { act, render, screen, within } from '@testing-library/react'
-import type { Battle, BattleSide } from '@shared/battle'
+import type { BattleBoard, BoardSide } from '@shared/battle'
 import { BattleBar } from '@/features/scan/window/BattleBar'
 import { battleEvent } from '@/features/scan/window/battleEvents'
 
-const side = (key: string, score: number, hits = 1, o: Partial<BattleSide> = {}): BattleSide => ({
+const side = (key: string, score: number, hits = 1, o: Partial<BoardSide> = {}): BoardSide => ({
   key,
-  setName: key,
-  code: null,
+  name: key,
   score,
   hits,
   best: null,
@@ -14,14 +13,20 @@ const side = (key: string, score: number, hits = 1, o: Partial<BattleSide> = {})
 })
 
 const battle = (
-  sides: BattleSide[],
+  sides: BoardSide[],
   leader: string | null,
-  mode: Battle['mode'] = 'price'
-): Battle => ({
-  mode,
-  hitPrice: 10,
+  score: BattleBoard['score'] = 'price',
+  o: Partial<BattleBoard> = {}
+): BattleBoard => ({
+  score,
+  count: 'hits',
   sides,
-  leader
+  leader,
+  active: null,
+  chase: null,
+  over: false,
+  rev: 1,
+  ...o
 })
 
 describe('battleEvent', () => {
@@ -53,8 +58,8 @@ describe('battleEvent', () => {
   })
 
   it('counts a price-only hit (no score) as scoring', () => {
-    const a = battle([side('A', 0, 0), side('B', 0, 0)], null, 'rarity')
-    const b = battle([side('A', 0, 1), side('B', 0, 0)], null, 'rarity')
+    const a = battle([side('A', 0, 0), side('B', 0, 0)], null, 'points')
+    const b = battle([side('A', 0, 1), side('B', 0, 0)], null, 'points')
     expect(battleEvent(a, b, none)).toMatchObject({ gainer: 'A', gain: 0, streak: 1 })
   })
 
@@ -69,15 +74,27 @@ describe('battleEvent', () => {
     })
   })
 
-  it('stays quiet when the mode or the hit price changes', () => {
-    const a = battle([side('A', 10), side('B', 5)], 'A', 'price')
-    const b = battle([side('A', 5), side('B', 30)], 'B', 'rarity')
-    expect(battleEvent(a, b, { key: 'A', n: 1 })).toMatchObject({ gainer: null, leadChange: false })
-    const c = { ...battle([side('A', 10), side('B', 25, 2)], 'B'), hitPrice: 5 }
-    expect(battleEvent({ ...a, hitPrice: 10 }, c, { key: 'A', n: 1 })).toMatchObject({
+  it('stays quiet when the streamer changed the score by hand', () => {
+    const a = battle([side('A', 10), side('B', 5)], 'A')
+    const b = battle([side('A', 10), side('B', 30, 2)], 'B', 'price', { rev: 2 })
+    expect(battleEvent(a, b, { key: 'A', n: 1 })).toEqual({
       gainer: null,
+      gain: 0,
+      streak: 1,
       leadChange: false
     })
+  })
+
+  it('takes a card changing sides as no hit', () => {
+    const a = battle([side('A', 10), side('B', 0, 0)], 'A')
+    const b = battle([side('A', 0, 0), side('B', 10)], 'B')
+    expect(battleEvent(a, b, none)).toMatchObject({ gainer: null, leadChange: false })
+  })
+
+  it('passes over a card worth nothing when every card counts', () => {
+    const a = battle([side('A', 0, 0), side('B', 0, 0)], null, 'points', { count: 'all' })
+    const b = battle([side('A', 0, 1), side('B', 0, 0)], null, 'points', { count: 'all' })
+    expect(battleEvent(a, b, { key: 'A', n: 3 })).toMatchObject({ gainer: null, streak: 3 })
   })
 
   it('never celebrates a removal, and a tie is no lead change', () => {
@@ -121,7 +138,7 @@ describe('BattleBar', () => {
 
   it('shows points in rarity mode, and $0.00 for a side with nothing', () => {
     const { unmount } = render(
-      <BattleBar battle={battle([side('A', 30), side('B', 0, 0)], 'A', 'rarity')} />
+      <BattleBar battle={battle([side('A', 30), side('B', 0, 0)], 'A', 'points')} />
     )
     expect(screen.getByText('30 pts')).toBeInTheDocument()
     expect(screen.getByText('1 hit')).toBeInTheDocument()
@@ -142,15 +159,6 @@ describe('BattleBar', () => {
     render(<BattleBar battle={battle([side('A', 0, 0), side('B', 0, 0), side('C', 0, 0)], null)} />)
     const widths = ['A', 'B', 'C'].map((k) => screen.getByTestId(`slice-${k}`).style.width)
     expect(new Set(widths).size).toBe(1)
-  })
-
-  it('labels five or more sets by their codes', () => {
-    const sides = ['A', 'B', 'C', 'D', 'E'].map((k) =>
-      side(k, 1, 1, { setName: `Set ${k}`, code: `S${k}` })
-    )
-    render(<BattleBar battle={battle(sides, null)} />)
-    expect(screen.getByText(/SA/)).toBeInTheDocument()
-    expect(screen.queryByText(/Set A/)).toBeNull()
   })
 
   it('celebrates a hit, a streak and a lead change as the scores arrive', () => {

@@ -24,7 +24,7 @@ import { createOutbox, type Outbox } from './outbox'
 import { pullOf } from './overlay'
 import { SmoothVideo } from '../SmoothVideo'
 import { BattleBar } from './BattleBar'
-import type { Battle } from '@shared/battle'
+import type { BattleBoard } from '@shared/battle'
 import { PullOverlay } from './PullOverlay'
 import { SummaryOverlay } from './SummaryScreen'
 import { useOverlay } from './useOverlay'
@@ -88,7 +88,7 @@ function Scanner({
   outbox: Outbox
   rereads: Rereads
   /** The rip battle's scores, drawn across the top; null with no battle on. */
-  battle: Battle | null
+  battle: BattleBoard | null
 }): React.JSX.Element {
   const videoRef = useRef<HTMLVideoElement>(null)
   const { game } = useGame()
@@ -257,7 +257,7 @@ export function ScanWindowApp({
 }): React.JSX.Element {
   const [settings, setSettings] = useState<ScanWindowSettings | null>(null)
   const [summary, setSummary] = useState<ScanSummary | null>(null)
-  const [battle, setBattle] = useState<Battle | null>(null)
+  const [battle, setBattle] = useState<BattleBoard | null>(null)
   const [outbox] = useState(createOutbox)
   const [rereads] = useState<Rereads>(() => new Map())
 
@@ -294,7 +294,7 @@ export function ScanWindowApp({
         tiltModels={tiltModels}
         outbox={outbox}
         rereads={rereads}
-        battle={battle}
+        battle={battle?.over ? null : battle}
       />
       <SummaryOverlay summary={summary} battle={battle} />
     </GameProvider>

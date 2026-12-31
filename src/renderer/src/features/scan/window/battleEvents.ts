@@ -1,4 +1,4 @@
-import type { Battle } from '@shared/battle'
+import type { BattleBoard } from '@shared/battle'
 
 /** What changed between two scoreboards, for the bar to celebrate. */
 export interface BattleEvent {
@@ -14,13 +14,13 @@ export interface BattleEvent {
 
 /** prev null is the first battle a window sees, which it shows without fanfare. */
 export function battleEvent(
-  prev: Battle | null,
-  next: Battle,
+  prev: BattleBoard | null,
+  next: BattleBoard,
   prevStreak: { key: string | null; n: number }
 ): BattleEvent {
   if (prev === null) return { gainer: null, gain: 0, streak: 0, leadChange: false }
   // Re-scored by the streamer, not by a pull: nothing to celebrate.
-  if (prev.mode !== next.mode || prev.hitPrice !== next.hitPrice)
+  if (prev.rev !== next.rev)
     return { gainer: null, gain: 0, streak: prevStreak.n, leadChange: false }
   const before = new Map(prev.sides.map((s) => [s.key, s]))
   // A new hit; a score rising alone is a price arriving for a hit already counted.
@@ -28,9 +28,12 @@ export function battleEvent(
     const was = before.get(s.key)
     return was !== undefined && s.hits > was.hits
   })
-  const one = rose.length === 1 ? rose[0] : null
-  const gainer = one?.key ?? null
-  const gain = one ? Math.max(0, one.score - (before.get(one.key)?.score ?? 0)) : 0
+  // A card changing sides (a corrected set) is no pull.
+  const fell = next.sides.some((s) => s.hits < (before.get(s.key)?.hits ?? 0))
+  const only = rose.length === 1 && !fell ? rose[0] : null
+  const gain = only ? Math.max(0, only.score - (before.get(only.key)?.score ?? 0)) : 0
+  // With every card counted, one worth nothing is no event.
+  const gainer = only && (gain > 0 || next.count === 'hits') ? only.key : null
   const streak = gainer === null ? prevStreak.n : gainer === prevStreak.key ? prevStreak.n + 1 : 1
   // Only a pull flashes it: a price arriving or a removal moves the crown quietly.
   const leadChange =

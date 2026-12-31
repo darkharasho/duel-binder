@@ -1,6 +1,6 @@
-import { battleRowOf, sessionBattle } from '@/features/scan/window/battle'
+import { battleRowOf } from '@/features/scan/window/battle'
 import type { ScanRow } from '@/features/scan/session'
-import { isToScanWindow, type ScanSet } from '@shared/scanWindow'
+import { isFromScanWindow, isToScanWindow, type ScanSet } from '@shared/scanWindow'
 
 const BLK: ScanSet = { setName: 'Black Bolt', language: 'en' }
 const WHT: ScanSet = { setName: 'White Flare', language: 'en' }
@@ -63,30 +63,9 @@ describe('battleRowOf', () => {
   })
 })
 
-describe('sessionBattle', () => {
-  it('is null when off or with fewer than two sets', () => {
-    expect(sessionBattle([row(1)], [BLK], 'price', 10)).toBeNull()
-    expect(sessionBattle([row(1)], [BLK, WHT], undefined, 10)).toBeNull()
-  })
-
-  it('moves a row to the set of the printing it was switched to', () => {
-    const sets = [BLK, WHT]
-    const before = sessionBattle([row(1)], sets, 'price', 10)!
-    expect(before.sides.map((s) => s.score)).toEqual([4, 0])
-    const after = sessionBattle([row(2)], sets, 'price', 10)!
-    expect(after.sides.map((s) => s.score)).toEqual([0, 9])
-    const away = sessionBattle([row(3)], sets, 'price', 10)!
-    expect(away.sides.map((s) => s.score)).toEqual([0, 0])
-  })
-
-  it('gives each side the set code of its first counted row', () => {
-    const b = sessionBattle([row(1, { setCode: 'SV10-086' })], [BLK, WHT], 'rarity', 10)!
-    expect(b.sides.map((s) => s.code)).toEqual(['SV10', null])
-  })
-})
-
 describe('the battle message', () => {
-  it('is a message for the scan window', () => {
+  it('goes to the scan window, and its side keys come back', () => {
     expect(isToScanWindow({ kind: 'battle', battle: null })).toBe(true)
+    expect(isFromScanWindow({ kind: 'side', index: 0 })).toBe(true)
   })
 })

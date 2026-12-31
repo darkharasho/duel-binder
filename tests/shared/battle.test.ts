@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import type { GameId } from '../../src/shared/games'
-import { battlePoints, battleScore, isBattleHit, type BattleRow } from '../../src/shared/battle'
+import type { BattleRow } from '../../src/shared/battle'
+import { defaultRules, rowPoints } from '../../src/shared/battleSetup'
+
+/** A card's points by its game's default table. */
+const battlePoints = (row: Partial<BattleRow> & Pick<BattleRow, 'game' | 'name'>): number =>
+  rowPoints(
+    {
+      setKey: 'en|A',
+      rarity: null,
+      printedRarity: null,
+      price: null,
+      quantity: 1,
+      guess: false,
+      ...row
+    },
+    defaultRules(row.game, 10)
+  )
 
 const pkm = (printedRarity: string | null, rarity = 'Holofoil', name = 'Pikachu') => ({
   game: 'pkm' as const,
@@ -9,7 +25,7 @@ const pkm = (printedRarity: string | null, rarity = 'Holofoil', name = 'Pikachu'
   printedRarity
 })
 
-describe('battlePoints', () => {
+describe('default points', () => {
   it('scores Pokémon printed rarities from the table', () => {
     expect(battlePoints(pkm('Double Rare'))).toBe(5)
     expect(battlePoints(pkm('ACE SPEC Rare'))).toBe(6)
@@ -97,96 +113,5 @@ describe('battlePoints', () => {
     expect(g('op', 'SR')).toBe(5)
     expect(g('op', 'SEC')).toBe(20)
     expect(g('op', 'C')).toBe(0)
-  })
-})
-
-describe('isBattleHit', () => {
-  const row = (o: Partial<BattleRow>): BattleRow => ({
-    setKey: 'en|A',
-    game: 'pkm',
-    name: 'P',
-    rarity: 'Holofoil',
-    printedRarity: 'Holo Rare',
-    price: 1,
-    quantity: 1,
-    guess: false,
-    ...o
-  })
-
-  it('is a hit by rarity or by price, never a plain cheap card', () => {
-    expect(isBattleHit(row({ printedRarity: 'Double Rare' }), 10)).toBe(true)
-    expect(isBattleHit(row({ price: 15 }), 10)).toBe(true)
-    expect(isBattleHit(row({}), 10)).toBe(false)
-    expect(isBattleHit(row({ printedRarity: 'Special Illustration Rare', price: null }), 10)).toBe(
-      true
-    )
-  })
-
-  it('never counts a best guess or a row with no printing', () => {
-    expect(isBattleHit(row({ printedRarity: 'Double Rare', guess: true }), 10)).toBe(false)
-    expect(isBattleHit(row({ printedRarity: 'Double Rare', setKey: null }), 10)).toBe(false)
-  })
-})
-
-describe('battleScore', () => {
-  const sets = [
-    { key: 'en|BLK', setName: 'Black Bolt' },
-    { key: 'en|WHT', setName: 'White Flare' }
-  ]
-  const r = (setKey: string | null, o: Partial<BattleRow> = {}): BattleRow => ({
-    setKey,
-    game: 'pkm',
-    name: 'P',
-    rarity: 'Holofoil',
-    printedRarity: 'Double Rare',
-    price: 2,
-    quantity: 1,
-    guess: false,
-    ...o
-  })
-
-  it('sums hits per picked set in price mode, quantity counted, others ignored', () => {
-    const b = battleScore(
-      [
-        r('en|BLK', { price: 3, quantity: 2 }),
-        r('en|WHT', { price: 10, name: 'Big' }),
-        r('en|WHT', { printedRarity: 'Common', price: 0.1 }),
-        r('en|OTHER', { price: 99 }),
-        r(null, { price: 99 }),
-        r('en|BLK', { price: 50, guess: true }),
-        r('en|WHT', { printedRarity: 'Special Illustration Rare', price: null })
-      ],
-      sets,
-      'price',
-      10
-    )
-    expect(b.mode).toBe('price')
-    expect(b.sides.map((s) => [s.key, s.setName, s.score, s.hits, s.code])).toEqual([
-      ['en|BLK', 'Black Bolt', 6, 2, null],
-      ['en|WHT', 'White Flare', 10, 2, null]
-    ])
-    expect(b.leader).toBe('en|WHT')
-    expect(b.sides[1].best).toEqual({ name: 'Big', value: 10 })
-  })
-
-  it('sums points in rarity mode; a price-only hit scores 0 but counts', () => {
-    const b = battleScore(
-      [r('en|BLK', { printedRarity: 'Holo Rare', price: 20 }), r('en|WHT')],
-      sets,
-      'rarity',
-      10
-    )
-    expect(b.sides.map((s) => [s.score, s.hits])).toEqual([
-      [0, 1],
-      [5, 1]
-    ])
-    expect(b.leader).toBe('en|WHT')
-  })
-
-  it('has no leader on a tie or before any score, and no best without hits', () => {
-    const empty = battleScore([], sets, 'price', 10)
-    expect(empty.leader).toBeNull()
-    expect(empty.sides.every((s) => s.best === null && s.score === 0)).toBe(true)
-    expect(battleScore([r('en|BLK'), r('en|WHT')], sets, 'rarity', 10).leader).toBeNull()
   })
 })

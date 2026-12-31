@@ -619,21 +619,26 @@ describe('Scan window', () => {
     await renderWindow(fakeEngine())
     const side = (key: string, score: number) => ({
       key,
-      setName: key,
-      code: null,
+      name: key,
       score,
       hits: 1,
       best: null
     })
     const battle = {
-      mode: 'price' as const,
-      hitPrice: 10,
+      score: 'price' as const,
+      count: 'hits' as const,
       sides: [side('Black Bolt', 4), side('White Flare', 9)],
-      leader: 'White Flare'
+      leader: 'White Flare',
+      active: null,
+      chase: null,
+      over: false,
+      rev: 1
     }
     act(() => bridge.emit({ kind: 'battle', battle }))
     expect(screen.getByRole('status', { name: 'Rip battle' })).toHaveTextContent('White Flare')
     expect(document.querySelector('video')).toBeInTheDocument()
+    act(() => bridge.emit({ kind: 'battle', battle: { ...battle, over: true } }))
+    expect(screen.queryByRole('status', { name: 'Rip battle' })).not.toBeInTheDocument()
     act(() => bridge.emit({ kind: 'battle', battle: null }))
     expect(screen.queryByRole('status', { name: 'Rip battle' })).not.toBeInTheDocument()
   })

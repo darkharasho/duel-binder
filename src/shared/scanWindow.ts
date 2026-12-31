@@ -1,4 +1,4 @@
-import type { Battle, BattleMode } from './battle'
+import type { BattleBoard } from './battle'
 import type { SlabRead } from './scan/slabLabel'
 import type { FinishLock } from './scan/finish'
 import type { Language } from './languages'
@@ -75,11 +75,6 @@ export interface ScanWindowSettings {
    * clear label, an odd case). Never saved: every session starts with it off.
    */
   assumeSlab?: boolean
-  /**
-   * Rip battle: the picked sets compete on a scoreboard, by their hits' price or rarity points.
-   * Left out when off. Never saved: every session starts with it off.
-   */
-  battle?: BattleMode
 }
 
 /** The frame rates the scanner offers, slowest first. */
@@ -185,7 +180,7 @@ export type ToScanWindow =
   /** Shows the summary screen with these numbers, or takes it away. */
   | { kind: 'summary'; summary: ScanSummary | null }
   /** Shows the rip battle's scoreboard with these scores, or takes it away. */
-  | { kind: 'battle'; battle: Battle | null }
+  | { kind: 'battle'; battle: BattleBoard | null }
   /**
    * The user changed a row's version on the list: the row as it is now, and the copies of its
    * card on the list, for the window to show at once in place of what it showed.
@@ -212,6 +207,8 @@ export type FromScanWindow =
    * that draft is acknowledged, never resent; a lost one leaves the form to the user.
    */
   | { kind: 'slab'; id: string; read: SlabRead }
+  /** A side key pressed: the side of a manual rip battle now ripping, by its place from 0. */
+  | { kind: 'side'; index: number }
 
 export type ScanWindowMessage = ToScanWindow | FromScanWindow
 
@@ -227,7 +224,7 @@ const TO: readonly string[] = [
   'corrected',
   'byHand'
 ]
-const FROM: readonly string[] = ['ready', 'state', 'draft', 'rarity', 'slab']
+const FROM: readonly string[] = ['ready', 'state', 'draft', 'rarity', 'slab', 'side']
 
 const kindOf = (v: unknown): unknown =>
   typeof v === 'object' && v !== null ? (v as { kind?: unknown }).kind : undefined

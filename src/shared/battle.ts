@@ -1,12 +1,5 @@
 import { chaseTier } from './chaseRarity'
 import type { GameId } from './games'
-import { RARITY_ROWS } from './battleSetup'
-
-/**
- * Rip battle: the scan window's scoreboard pitting the picked sets against each other. Only hits
- * score, by their price or by fixed rarity points (docs/superpowers/specs/2026-12-17-rip-battle-design.md).
- */
-export type BattleMode = 'price' | 'rarity'
 
 /** One session row, reduced to what scoring needs. */
 export interface BattleRow {
@@ -22,26 +15,6 @@ export interface BattleRow {
   price: number | null
   quantity: number
   guess: boolean
-}
-
-export interface BattleSide {
-  key: string
-  setName: string
-  /** The set's code ("SV10"), for a short label; filled in by the caller, null when unknown. */
-  code: string | null
-  score: number
-  hits: number
-  /** The hit worth the most a copy in the battle's mode. */
-  best: { name: string; value: number } | null
-}
-
-export interface Battle {
-  mode: BattleMode
-  /** The hit price scored with; a change re-scores without anyone pulling. */
-  hitPrice: number
-  sides: BattleSide[]
-  /** The side alone in front; null on a tie or before anything scores. */
-  leader: string | null
 }
 
 /** Plain rarities, plus 30th Celebration's Pikachu Rare: a Pikachu comes in every pack. */
@@ -126,48 +99,6 @@ export function rarityKeys(
       return [tier ? `tier-${tier}` : 'plain']
     }
   }
-}
-
-/** A pull's points by the default table; 0 for the plain rarities. */
-export const battlePoints = (row: Parameters<typeof rarityKeys>[0]): number =>
-  rarityKeys(row).reduce(
-    (n, k) => n + (RARITY_ROWS[row.game].find((r) => r.key === k)?.points ?? 0),
-    0
-  )
-
-/** A hit: a known card in a set, above its game's plain rarities or at the hit price or more. */
-export const isBattleHit = (row: BattleRow, hitPrice: number): boolean =>
-  !row.guess &&
-  row.setKey !== null &&
-  (battlePoints(row) > 0 || (row.price !== null && row.price >= hitPrice))
-
-/** Each picked set's hits and score, in the order picked. */
-export function battleScore(
-  rows: BattleRow[],
-  sets: { key: string; setName: string }[],
-  mode: BattleMode,
-  hitPrice: number
-): Battle {
-  const sides = sets.map((s): BattleSide => ({
-    key: s.key,
-    setName: s.setName,
-    code: null,
-    score: 0,
-    hits: 0,
-    best: null
-  }))
-  const byKey = new Map(sides.map((s) => [s.key, s]))
-  for (const row of rows) {
-    const side = row.setKey === null ? undefined : byKey.get(row.setKey)
-    if (!side || !isBattleHit(row, hitPrice)) continue
-    const value = mode === 'price' ? (row.price ?? 0) : battlePoints(row)
-    side.score += value * row.quantity
-    side.hits += row.quantity
-    if (side.best === null || value > side.best.value) side.best = { name: row.name, value }
-  }
-  const top = Math.max(0, ...sides.map((s) => s.score))
-  const leaders = sides.filter((s) => s.score === top)
-  return { mode, hitPrice, sides, leader: top > 0 && leaders.length === 1 ? leaders[0].key : null }
 }
 
 /** One side of the scoreboard. */

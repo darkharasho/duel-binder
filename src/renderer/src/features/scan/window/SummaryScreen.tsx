@@ -1,4 +1,4 @@
-import type { Battle } from '@shared/battle'
+import type { BattleBoard } from '@shared/battle'
 import { useEffect, useState } from 'react'
 import type { ScanSummary, ScanSummaryCard } from '@shared/scanWindow'
 import { CardArt } from '@/components/CardArt'
@@ -177,7 +177,7 @@ export function SummaryScreen({
 }: {
   summary: ScanSummary
   /** The rip battle, when one is on: its result heads the screen. */
-  battle?: Battle | null
+  battle?: BattleBoard | null
   leaving?: boolean
   /** Rows to a page, for a box with less room than the stream window (the phone's). */
   pageRows?: number
@@ -245,9 +245,9 @@ export function SummaryScreen({
 }
 
 /** The rip battle's result: the winner crowned (or a draw), each set's score, hits and best pull. */
-function BattleResult({ battle }: { battle: Battle }): React.JSX.Element | null {
+function BattleResult({ battle }: { battle: BattleBoard }): React.JSX.Element | null {
   if (!battle.sides.some((s) => s.score > 0)) return null
-  const score = (n: number): string => (battle.mode === 'price' ? formatUsd(n) : `${n} pts`)
+  const score = (n: number): string => (battle.score === 'price' ? formatUsd(n) : `${n} pts`)
   const winner = battle.sides.find((s) => s.key === battle.leader)
   return (
     <section
@@ -255,13 +255,13 @@ function BattleResult({ battle }: { battle: Battle }): React.JSX.Element | null 
       className="mt-[1vh] animate-in fade-in zoom-in-95 duration-700 motion-reduce:animate-none"
     >
       <p className="text-[clamp(1.4rem,3.4vw,3.4rem)] leading-none font-black tracking-wide text-amber-300 italic">
-        {winner ? `👑 ${winner.setName.toUpperCase()} WINS 👑` : 'DRAW'}
+        {winner ? `👑 ${winner.name.toUpperCase()} WINS 👑` : 'DRAW'}
       </p>
       <div className="mt-[0.8vh] flex flex-wrap items-baseline gap-x-[2.5vw] gap-y-[0.5vh] text-[clamp(0.8rem,1.4vw,1.3rem)]">
         {battle.sides.map((s, i) => (
           <p key={s.key} className={s.key === battle.leader ? 'text-white' : 'text-white/65'}>
             {i > 0 && <span className="mr-[2.5vw] font-black text-rose-400 italic">VS</span>}
-            <span className="font-bold">{s.setName}</span>{' '}
+            <span className="font-bold">{s.name}</span>{' '}
             <span className="tabular-nums">
               {score(s.score)} · {s.hits === 1 ? '1 hit' : `${s.hits} hits`}
             </span>
@@ -284,7 +284,7 @@ export function SummaryOverlay({
   battle = null
 }: {
   summary: ScanSummary | null
-  battle?: Battle | null
+  battle?: BattleBoard | null
 }): React.JSX.Element | null {
   const [shown, setShown] = useState(summary)
   if (summary !== null && summary !== shown) setShown(summary)

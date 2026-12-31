@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Activity, StrictMode, useState } from 'react'
+import { Activity, Fragment, StrictMode, useState } from 'react'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import type { DeckDetail } from '@shared/decks/types'
 import type { GameId } from '@shared/games'
@@ -100,7 +100,11 @@ const switchGame = (game: GameId): Promise<void> =>
     events.emit('dataChanged')
   })
 
-async function open(frame: PhoneFrame = 'tabs', games: GameId[] = ['ygo']): Promise<void> {
+async function open(
+  frame: PhoneFrame = 'tabs',
+  games: GameId[] = ['ygo'],
+  Mode: React.ElementType = Fragment
+): Promise<void> {
   active = games[0]
   const base = fakeStore()
   const answers: Record<string, (...args: never[]) => unknown> = {
@@ -132,7 +136,11 @@ async function open(frame: PhoneFrame = 'tabs', games: GameId[] = ['ygo']): Prom
   setPhoneFrame(frame)
   events = installPhoneApi(store).events
   const engine = fakeEngine()
-  render(<App store={store} onFatal={() => () => {}} engineFactory={() => engine} />)
+  render(
+    <Mode>
+      <App store={store} onFatal={() => () => {}} engineFactory={() => engine} />
+    </Mode>
+  )
   await screen.findByRole('navigation', { name: frame === 'tabs' ? 'Tabs' : 'Main' })
 }
 
@@ -255,6 +263,20 @@ describe('closing Scan', () => {
     expect(search).toBeVisible()
     back()
     expect(await title('Sets')).toBeInTheDocument()
+  })
+
+  it('keeps the place in an open set, in a development build too', async () => {
+    await open('tabs', ['ygo'], StrictMode)
+    await tap(nav('Catalog'))
+    const page = screen.getByRole('main')
+    page.scrollTop = 150
+    await tap(await main().findByRole('button', { name: /Metal Raiders/ }))
+    await main().findByRole('searchbox', { name: 'Search this set' })
+    expect(page.scrollTop).toBe(0)
+    page.scrollTop = 400
+    await scan()
+    await close()
+    expect(page.scrollTop).toBe(400)
   })
 
   it('keeps the page through a fold behind the camera', async () => {

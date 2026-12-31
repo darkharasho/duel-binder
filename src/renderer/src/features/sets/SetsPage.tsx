@@ -137,10 +137,16 @@ export function SetsPage({
     (setName: string, language: Language): void => setOpenSet({ setName, language }),
     [setOpenSet]
   )
+  // The set last scrolled to its top. The effect runs again as Scan closes over it (twice, in
+  // development), and that keeps its place.
+  const topped = useRef<typeof openSet>(null)
   useLayoutEffect(() => {
     if (!main) return
-    if (openSet) main.set(0)
-    else if (listScroll.current !== null) {
+    const same = topped.current === openSet
+    topped.current = openSet
+    if (openSet) {
+      if (!same) main.set(0)
+    } else if (listScroll.current !== null) {
       main.set(listScroll.current)
       listScroll.current = null
     }

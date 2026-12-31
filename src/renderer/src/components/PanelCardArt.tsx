@@ -1,4 +1,4 @@
-import { useContext, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Repeat2 } from 'lucide-react'
 import { CardArt } from '@/components/CardArt'
@@ -66,6 +66,40 @@ function NavArrow({
   )
 }
 
+/** Longer than a click takes to follow the finger's lift. */
+const CLICK_MS = 500
+
+/**
+ * Whether the tap under way began with a menu or dialog open over the panel, which Radix turns off
+ * then. The menu closes during the tap, so its click can land on what was under it.
+ */
+function useTapUnderMenu(phone: boolean): React.RefObject<boolean> {
+  const under = useRef(false)
+  useEffect(() => {
+    if (!phone) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const down = (): void => {
+      clearTimeout(timer)
+      under.current = !!document.querySelector('[role=dialog][style*="pointer-events: none"]')
+    }
+    // Forgotten after its click: a screen reader's click can come with no press before it.
+    const up = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(() => (under.current = false), CLICK_MS)
+    }
+    document.addEventListener('pointerdown', down, true)
+    document.addEventListener('pointerup', up, true)
+    document.addEventListener('pointercancel', up, true)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('pointerup', up, true)
+      document.removeEventListener('pointercancel', up, true)
+    }
+  }, [phone])
+  return under
+}
+
 /**
  * Turns the card over: a small round button on the art's top right corner, tilting with it. On the
  * phone it takes a finger's 44 px (not by touch-target, whose position would undo this one's), is
@@ -84,7 +118,7 @@ function FlipButton({
   const label = flip.back ? 'Show front face' : 'Show back face'
   const phone = isPhone()
   const floating = phone && large
-  const pressed = useRef(false)
+  const underMenu = useTapUnderMenu(phone)
   return (
     <Button
       type="button"
@@ -92,12 +126,8 @@ function FlipButton({
       size={large ? 'icon' : 'icon-sm'}
       aria-label={label}
       title={label}
-      onPointerDown={() => (pressed.current = true)}
-      onClick={(e) => {
-        // A tap that closes a menu over the card can end as a click here, having begun elsewhere.
-        const stray = phone && !srOnly && e.detail > 0 && !pressed.current
-        pressed.current = false
-        if (!stray) flip.onFlip()
+      onClick={() => {
+        if (!underMenu.current) flip.onFlip()
       }}
       // The floating one is outside the dialog, which would take the focus back to a field being typed
       // in, and close and open the keyboard. So the focus never leaves it.

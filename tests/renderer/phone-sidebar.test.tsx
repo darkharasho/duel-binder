@@ -740,22 +740,44 @@ describe('side panel swipes', () => {
     )
   })
 
-  it('a click that began elsewhere, closing a menu, does not flip the card', () => {
+  it.each([
+    ['floating', false],
+    ['upright', true]
+  ])('the %s flip button ignores only a tap that began under a menu', async (_n, tall) => {
     const onFlip = vi.fn()
-    const { float } = renderPanel(undefined, { back: false, onFlip })
-    const button = within(float).getByRole('button', { name: 'Show back face', hidden: true })
+    const { float } = renderPanel(undefined, { back: false, onFlip }, tall)
+    const part = tall ? within(screen.getByRole('dialog')) : within(float)
+    const button = part.getByRole('button', { name: 'Show back face', hidden: true })
+    // A screen reader's: no press, though it may say it's a tap.
     fireEvent.click(button, { detail: 1 })
-    expect(onFlip).not.toHaveBeenCalled()
+    expect(onFlip).toHaveBeenCalledTimes(1)
+    // The dialog holds the focus, so beside the floating card the keyboard has the panel's own button.
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Show back face' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard(' ')
+    expect(onFlip).toHaveBeenCalledTimes(3)
+
+    vi.useFakeTimers()
+    try {
+      // Radix turns the panel off under a menu. The menu closes during the tap, so the click lands here.
+      const sheet = screen.getByRole('dialog')
+      sheet.style.pointerEvents = 'none'
+      fireEvent.pointerDown(document.body)
+      sheet.style.pointerEvents = 'auto'
+      fireEvent.pointerUp(document.body)
+      fireEvent.click(button, { detail: 1 })
+      expect(onFlip).toHaveBeenCalledTimes(3)
+      // Then a screen reader's again, with no press to end the last one.
+      vi.advanceTimersByTime(1000)
+      fireEvent.click(button, { detail: 1 })
+      expect(onFlip).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.useRealTimers()
+    }
     fireEvent.pointerDown(button)
+    fireEvent.pointerUp(button)
     fireEvent.click(button, { detail: 1 })
-    expect(onFlip).toHaveBeenCalledTimes(1)
-    turn(true)
-    const upright = screen.getByRole('button', { name: 'Show back face' })
-    fireEvent.click(upright, { detail: 1 })
-    expect(onFlip).toHaveBeenCalledTimes(1)
-    fireEvent.pointerDown(upright)
-    fireEvent.click(upright, { detail: 1 })
-    expect(onFlip).toHaveBeenCalledTimes(2)
+    expect(onFlip).toHaveBeenCalledTimes(5)
   })
 
   it('the floating card comes in without moving when motion is reduced', () => {

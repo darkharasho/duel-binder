@@ -9,8 +9,9 @@
  *   - something tappable is in the strip on the right above y = 178, where iOS keeps the taps;
  *   - a page scrolls sideways;
  *   - a tap target is too small, or two overlap. The area counts, `touch-target` and all, not only
- *     the box that's drawn. What was already small before the redesign is in OLDER: it's counted,
- *     and only fails if it gets smaller still.
+ *     the box that's drawn. What was already small on that page before the redesign is in OLDER:
+ *     it's counted, and only fails if it gets smaller still. OVERLAPS does the same for two that
+ *     already met.
  *
  * To look at something else:
  *   --size=500x1000:0,84,34,0   this size (insets: top, right, bottom, left) in place of the
@@ -38,14 +39,22 @@ const SIZES = [
   { name: '669x951', insets: [0, 0, 34, 0], frame: 'sidebar' }, // Duo open, turned; not measured yet
   { name: '466x678', insets: [0, 84, 34, 0], frame: 'rail' }, // Duo folded
   { name: '393x852', insets: [59, 0, 34, 0], frame: 'tabs' }, // a regular iPhone
+  { name: '320x568', insets: [0, 0, 0, 0], frame: 'tabs' }, // the smallest phone
   { name: '800x1280', insets: [24, 0, 24, 0], frame: 'sidebar' } // an Android tablet
 ]
 
 /**
- * Controls smaller than the rules, by name, with their size (width, height) in the app before the
- * redesign (7f6faf4f). Fixing them is a job of its own; the check is that nothing joins them.
+ * Controls smaller than the rules, by page and name, with their size (width, height) in the app
+ * before the redesign (7f6faf4f). Fixing them is a job of its own; the check is that nothing joins
+ * them.
  */
 const OLDER = JSON.parse(readFileSync(new URL('phone-frames-older.json', import.meta.url), 'utf8'))
+
+/** Controls that already overlapped before the redesign, by page, and by how far, in px. */
+const OVERLAPS = {
+  // Only on the smallest phone: the scanner's top row is full.
+  scanner: { 'Past scans + Sound when a card is found': 16 }
+}
 
 const PAGES = [
   'dashboard',
@@ -60,12 +69,14 @@ const PAGES = [
   'wishlist',
   'sets',
   'set',
+  'bulk-add',
   'browse',
   'friends',
   'sessions',
   'settings',
   'add-card',
   'add-card-printing',
+  'scanner',
   // Last: it switches to Pokémon, which has the Pokédex.
   'pokedex'
 ]
@@ -99,7 +110,8 @@ async function inNode() {
   const server = await createServer({
     configFile: join(root, 'vite.phone.config.ts'),
     logLevel: 'error',
-    server: { port: 0, host: '127.0.0.1', hmr: false, watch: null },
+    // The scanner's recognition files aren't built here, and its errors would fill the output.
+    server: { port: 0, host: '127.0.0.1', hmr: false, watch: null, forwardConsole: false },
     plugins: [sampleCards(), allSynced(), cardPictures()]
   })
   await server.listen()
@@ -245,8 +257,9 @@ async function inElectron() {
         continue
       }
       await phone.save(page)
-      const found = await phone.check()
-      if (size.frame && found.frame !== size.frame)
+      const found = await phone.check(page)
+      // The scanner is full screen in every frame.
+      if (page !== 'scanner' && size.frame && found.frame !== size.frame)
         faults.push(`${where}: the frame is ${found.frame}, not ${size.frame}`)
       faults.push(...found.faults.map((f) => `${where}: ${f}`))
       older += found.older.length
@@ -379,6 +392,18 @@ async function openPhone(BrowserWindow, { name, insets }) {
       await navigate('Sets')
       await tap('main', 'Metal Raiders')
     },
+    'bulk-add': async () => {
+      await steps.set()
+      if ((await inPage(frameOf)) === 'sidebar') return tap('main', 'Bulk add')
+      await tap('main', 'More tools')
+      await tap('[role=menu]', 'Bulk add')
+    },
+    scanner: async () => {
+      const bar = { sidebar: 'aside', rail: 'nav[aria-label=Main]', tabs: 'nav[aria-label=Tabs]' }
+      await tap(bar[await inPage(frameOf)], 'Scan')
+      await inPage(waitFor, '[aria-label="Close scanner"]')
+      await settle()
+    },
     'add-card': async () => {
       if ((await inPage(frameOf)) === 'sidebar') await tap('aside', 'Add card')
       else {
@@ -407,7 +432,7 @@ async function openPhone(BrowserWindow, { name, insets }) {
   const label = (page) => page[0].toUpperCase() + page.slice(1)
   return {
     go: (page) => (steps[page] ? steps[page]() : navigate(label(page))),
-    check: () => inPage(check, STRIP_END, right, OLDER),
+    check: (page) => inPage(check, STRIP_END, right, OLDER[page] ?? {}, OVERLAPS[page] ?? {}),
     /** Closes what a page left open. */
     reset: async () => {
       await inPage(closeAll)
@@ -574,7 +599,7 @@ async function settled() {
 /** The middle of the control inside `within` with `label` for its name, or in it, scrolled into view. */
 function find(within, label) {
   const all = [...document.querySelectorAll(within)].flatMap((box) => [
-    ...box.querySelectorAll('button, a[href], input, [role=option], [role=radio]')
+    ...box.querySelectorAll('button, a[href], input, [role=option], [role=radio], [role=menuitem]')
   ])
   const shown = all.filter((e) => e.checkVisibility() && e.getBoundingClientRect().width)
   const name = (e) => (e.ariaLabel || e.innerText || e.placeholder || '').trim()
@@ -593,8 +618,9 @@ async function switchGame(game) {
   window.dataChanged()
 }
 
-/** Escape until nothing is open. */
+/** Escape until nothing is open, and out of the scanner. */
 async function closeAll() {
+  document.querySelector('[aria-label="Close scanner"]')?.click()
   for (let i = 0; i < 4 && document.querySelector('[role=dialog]'); i++) {
     const back = [...document.querySelectorAll('[role=dialog] button')].find((b) =>
       /^(Back|Close)$/.test(b.ariaLabel || b.innerText)
@@ -609,7 +635,7 @@ async function closeAll() {
 }
 
 /** Looks for faults on the page as it stands: `{ frame, faults, older }`. */
-function check(stripEnd, rightInset, known) {
+function check(stripEnd, rightInset, known, overlaps) {
   const TAPPABLE =
     'button, a[href], input, textarea, select, summary, [role=button], [role=option], [role=combobox], [role=radio], [role=tab], [role=menuitem], [role=switch], [role=checkbox], [role=slider]'
   const faults = []
@@ -793,7 +819,11 @@ function check(stripEnd, rightInset, known) {
       if (!some(shared)) continue
       const [ar, br] = [a.e.getBoundingClientRect(), b.e.getBoundingClientRect()]
       if (holds(ar, br) || holds(br, ar)) continue
-      faults.push(`${name(a.e)} and ${name(b.e)} overlap: ${box(shared)}`)
+      const text = `${name(a.e)} and ${name(b.e)} overlap: ${box(shared)}`
+      const by = Math.min(shared.right - shared.left, shared.bottom - shared.top)
+      const was = overlaps[`${kind(a.e)} + ${kind(b.e)}`]
+      if (was && by <= was + 0.5) older.push(text)
+      else faults.push(was ? `${text}, and it was by ${was}` : text)
     }
   return { frame, faults: [...new Set(faults)], older }
 }

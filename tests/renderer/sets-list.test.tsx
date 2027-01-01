@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SetSummary } from '@shared/types'
+import { SetsList } from '@/features/sets/SetsList'
 import { SetsPage } from '@/features/sets/SetsPage'
 import { SetArt } from '@/features/sets/SetArt'
 import { GameProvider } from '@/lib/game'
@@ -453,4 +454,15 @@ describe('SetArt', () => {
     await userEvent.keyboard('{Escape}')
     expect(await screen.findByText('Started')).toBeInTheDocument()
   })
+})
+
+it.each(['grid', 'list'] as const)('names each row of the %s by language and set', (view) => {
+  const sets = [MR, { ...MR, language: 'de' as const }, SD]
+  const { container } = renderWithProviders(
+    <SetsList sets={sets} mode="cards" view={view} onOpen={() => {}} />
+  )
+  const keys = [...container.querySelectorAll<HTMLElement>('li [data-nav-key]')].map(
+    (el) => el.dataset.navKey
+  )
+  expect(keys).toEqual(['en|Metal Raiders', 'de|Metal Raiders', 'en|Structure Deck: Albaz Strike'])
 })

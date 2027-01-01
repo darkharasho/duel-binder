@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react'
-import { StrictMode, type ReactNode } from 'react'
+import { Activity, StrictMode, type ReactNode } from 'react'
 import {
   ArtWashContext,
   EMPTY_WASH_MS,
@@ -131,6 +131,27 @@ describe('useArtWash', () => {
   it('sets once under StrictMode', async () => {
     sample.mockResolvedValue(colourful)
     render(<StrictMode>{tree([a, b, c])}</StrictMode>)
+    await flush()
+    expect(set).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps its colours when hidden and shown again, and picks then if it had none', async () => {
+    const shown = (mode: 'visible' | 'hidden'): ReactNode => (
+      <Activity mode={mode}>{tree([a, b])}</Activity>
+    )
+    let resolve!: (f: Families) => void
+    sample.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    sample.mockResolvedValue(colourful)
+    const { rerender } = render(shown('visible'))
+    rerender(shown('hidden'))
+    resolve(grey)
+    await flush()
+    expect(set).not.toHaveBeenCalled()
+    rerender(shown('visible'))
+    await flush()
+    expect(set).toHaveBeenCalledTimes(1)
+    rerender(shown('hidden'))
+    rerender(shown('visible'))
     await flush()
     expect(set).toHaveBeenCalledTimes(1)
   })

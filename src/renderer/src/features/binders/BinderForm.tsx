@@ -213,7 +213,7 @@ export function BinderForm({
 
   return (
     <form
-      className="space-y-5 p-8 max-md:p-4"
+      className="space-y-5 p-8 page-sm:p-4"
       onSubmit={(e) => {
         e.preventDefault()
         if (!blocked) void run(() => api.binders.save(draft), 'Could not save the binder')

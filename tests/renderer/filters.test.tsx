@@ -5,6 +5,7 @@ import { YGO } from '@shared/games/ygo'
 import { PKM } from '@shared/games/pokemon'
 import { FilterBar } from '@/components/FilterBar'
 import { FilterPanel, FilterSection } from '@/components/FilterPanel'
+import { PinnedContext } from '@/components/pageHeaderContext'
 import { SearchInput } from '@/components/SearchInput'
 import { SortControl } from '@/components/SortControl'
 import {
@@ -18,6 +19,7 @@ import {
 import { rangeFilters } from '@/lib/rangeFilters'
 import { useFilterPanel } from '@/lib/useFilterPanel'
 import { stubWideWindow } from './filterTestHelpers'
+import { createMockApi } from './mockApi'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
@@ -133,6 +135,34 @@ describe('FilterBar', () => {
   })
 })
 
+describe("the phone's page toggle", () => {
+  const bar = (
+    pinned: boolean,
+    lead: React.ReactNode = <button>Back</button>
+  ): React.JSX.Element => (
+    <PinnedContext.Provider value={pinned}>
+      <FilterBar lead={lead} toggle={<button>Cards</button>} />
+    </PinnedContext.Provider>
+  )
+
+  it('is the same element pinned or not, and out of reach while there is no room for it', () => {
+    window.api = createMockApi({ window: { platform: 'phone' } })
+    const { rerender } = render(bar(false))
+    const toggle = screen.getByRole('button', { name: 'Cards' })
+    toggle.focus()
+    // `display: none`, so a hidden toggle can't be reached by keyboard either.
+    const hides = '@max-[43rem]:hidden'
+    expect(toggle.parentElement).not.toHaveClass(hides)
+    rerender(bar(true))
+    expect(toggle).toBeInTheDocument()
+    expect(toggle).toHaveFocus()
+    expect(toggle.parentElement).toHaveClass(hides)
+    rerender(bar(true, null))
+    expect(toggle.parentElement).not.toHaveClass(hides)
+    window.api = undefined as never
+  })
+})
+
 describe('SortControl', () => {
   it('shows the sort with its direction, and answers with both', async () => {
     const onChange = vi.fn()
@@ -152,6 +182,29 @@ describe('SortControl', () => {
     ])
     await userEvent.click(screen.getByRole('option', { name: 'Name: Z to A' }))
     expect(onChange).toHaveBeenCalledWith('name', 'desc')
+  })
+})
+
+describe('SortControl in a crowded bar', () => {
+  const options = sortOptions([{ value: 'name', label: 'Name', kind: 'text', dir: 'asc' }])
+  const classes = (platform: string, crowded: boolean): string => {
+    window.api = { window: { platform } } as never
+    const { unmount } = render(
+      <SortControl crowded={crowded} options={options} value="name" dir="asc" onChange={vi.fn()} />
+    )
+    const { className } = screen.getByRole('combobox', { name: 'Sort by' })
+    unmount()
+    return className
+  }
+  afterEach(() => {
+    window.api = undefined as never
+  })
+
+  it('is an icon up to a wider bar on the phone, and as ever elsewhere', () => {
+    expect(classes('phone', true)).toContain('@max-[43rem]:w-9')
+    const plain = classes('phone', false)
+    expect(plain).not.toContain('43rem')
+    for (const platform of ['web', 'linux']) expect(classes(platform, true)).toBe(plain)
   })
 })
 

@@ -33,7 +33,7 @@ export function WashSetting({ compact = false }: { compact?: boolean }): React.J
 
   return (
     <div className={compact ? 'flex flex-col items-end gap-2' : 'flex flex-col items-end gap-2.5'}>
-      <div role="group" aria-label="Background" className="flex gap-1.5">
+      <div role="group" aria-label="Background" className="flex flex-wrap justify-end gap-1.5">
         {OPTIONS.map((o) => (
           <FilterOptionChip
             key={o.mode}

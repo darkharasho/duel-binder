@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 type Seen = 'fresh' | 'instant'
 
@@ -61,6 +61,17 @@ export function useArtLoad(): ArtLoad {
     remember(src)
     setSeen((s) => (s[src] ? s : { ...s, [src]: was }))
   }, [])
+  // The fade would play again as a page kept behind the phone's scanner shows, so it's dropped as
+  // the page hides.
+  useEffect(
+    () => () =>
+      setSeen((s) =>
+        Object.values(s).includes('fresh')
+          ? Object.fromEntries(Object.keys(s).map((src) => [src, 'instant' as const]))
+          : s
+      ),
+    []
+  )
   const how = (src: string): Seen | undefined =>
     seen[src] ?? (loadedOnce.has(src) ? 'instant' : undefined)
   return {

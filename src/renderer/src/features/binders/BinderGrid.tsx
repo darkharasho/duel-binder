@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { printingReverseLook } from '@shared/reverseHolo'
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react'
 import type { BinderCard } from '@shared/types'
@@ -12,6 +12,8 @@ import { useArtPrefetch } from '@/lib/artPrefetch'
 import { useTileImage } from '@/lib/cardSize'
 import { formatUsd } from '@/lib/format'
 import { useCardAspect } from '@/lib/game'
+import { isPhone } from '@/lib/platform'
+import { usePageWide } from '@/lib/usePageWide'
 import { useSwipe } from '@/lib/useSwipe'
 import { useWishlist } from '@/lib/wishlist'
 import { cn } from '@/lib/utils'
@@ -70,15 +72,10 @@ const FLIP_MAX_MS = 1200
 export const PER_PAGE = 9
 /** More pages than this get a slider instead of a mark per page. */
 const MAX_MARKS = 24
-/** Two pages side by side from this width; one below it. */
-const WIDE = '(min-width: 768px)'
-
-const readWide = (): boolean => window.matchMedia?.(WIDE).matches ?? true
-const subscribeWide = (cb: () => void): (() => void) => {
-  const query = window.matchMedia?.(WIDE)
-  query?.addEventListener?.('change', cb)
-  return () => query?.removeEventListener?.('change', cb)
-}
+/** Two pages side by side from this window width (see usePageWide); one below it. */
+const WIDE = 768
+/** The same in the phone app, where the buttons on a pocket always show: a pocket needs room for them. */
+const PHONE_WIDE = 1180
 
 interface Props {
   /** The binder's uid, for its colour. */
@@ -132,7 +129,7 @@ function PocketWishHeart({
       wanted={printingIds.some((id) => wishes.printings.has(id))}
       label={`${c.card.name}${where}`}
       // A heart on every pocket crowds a phone page; the card panel still has them there.
-      className="absolute bottom-3.5 left-3.5 z-[3] bg-background/75 backdrop-blur-sm max-md:hidden"
+      className="absolute bottom-3.5 left-3.5 z-[3] bg-background/75 backdrop-blur-sm page-sm:hidden"
     />
   )
 }
@@ -169,11 +166,11 @@ function Pocket({ card: c, onOpen, onRemove, wishes, tileImage }: PocketProps): 
           )}
           {/* on art: fixed */}
           {missing && (
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent to-[#0d0d0f]/90 to-40% px-2 pb-2 pt-6 text-left max-md:px-1.5 max-md:pb-1.5">
-              <div className="line-clamp-2 text-[11.5px] font-medium leading-tight text-foreground max-md:text-[10px]">
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent to-[#0d0d0f]/90 to-40% px-2 pb-2 pt-6 text-left page-sm:px-1.5 page-sm:pb-1.5">
+              <div className="line-clamp-2 text-[11.5px] font-medium leading-tight text-foreground page-sm:text-[10px]">
                 {c.card.name}
               </div>
-              <div className="mt-0.5 flex justify-between gap-1 text-[11px] tabular-nums text-muted-foreground max-md:text-[9.5px]">
+              <div className="mt-0.5 flex justify-between gap-1 text-[11px] tabular-nums text-muted-foreground page-sm:text-[9.5px]">
                 <span className="truncate">{c.printing?.setCode ?? 'Missing'}</span>
                 {c.price != null && <span>{formatUsd(c.price)}</span>}
               </div>
@@ -183,7 +180,7 @@ function Pocket({ card: c, onOpen, onRemove, wishes, tileImage }: PocketProps): 
       </button>
       {/* on art: fixed */}
       {!missing && c.owned > 1 && (
-        <Badge className="pointer-events-none absolute bottom-3.5 right-3.5 z-[3] h-5 bg-background/80 px-1.5 text-[11px] text-foreground tabular-nums shadow ring-1 ring-white/15 backdrop-blur-sm max-md:bottom-2.5 max-md:right-2.5">
+        <Badge className="pointer-events-none absolute bottom-3.5 right-3.5 z-[3] h-5 bg-background/80 px-1.5 text-[11px] text-foreground tabular-nums shadow ring-1 ring-white/15 backdrop-blur-sm page-sm:bottom-2.5 page-sm:right-2.5">
           ×{c.owned}
         </Badge>
       )}
@@ -191,7 +188,7 @@ function Pocket({ card: c, onOpen, onRemove, wishes, tileImage }: PocketProps): 
       {c.added && (
         <Badge
           variant="secondary"
-          className="pointer-events-none absolute left-3.5 top-5 z-[3] bg-black/70 text-[10px] text-white max-md:left-2 max-md:top-3"
+          className="pointer-events-none absolute left-3.5 top-5 z-[3] bg-black/70 text-[10px] text-white page-sm:left-2 page-sm:top-3"
         >
           added by hand
         </Badge>
@@ -204,7 +201,7 @@ function Pocket({ card: c, onOpen, onRemove, wishes, tileImage }: PocketProps): 
           type="button"
           aria-label={`Remove ${c.card.name} from this binder`}
           onClick={() => onRemove(c)}
-          className="absolute right-3.5 top-3.5 z-[3] rounded bg-background/80 p-1 opacity-0 transition-opacity [@media(pointer:coarse)]:opacity-100 focus-visible:opacity-100 group-hover/tile:opacity-100 max-md:right-2 max-md:top-2"
+          className="absolute right-3.5 top-3.5 z-[3] rounded bg-background/80 p-1 opacity-0 transition-opacity [@media(pointer:coarse)]:opacity-100 focus-visible:opacity-100 group-hover/tile:opacity-100 page-sm:right-2 page-sm:top-2"
         >
           <XIcon className="size-3.5" />
         </button>
@@ -255,10 +252,12 @@ export function BinderGrid({
     }
     return { printings: new Set((wishlist.data ?? []).map((w) => w.printing.id)), byCard }
   }, [readOnly, wishlist.data])
-  const wide = useSyncExternalStore(subscribeWide, readWide)
+  const phone = isPhone()
+  const wide = usePageWide(phone ? PHONE_WIDE : WIDE)
   const aspect = useCardAspect()
   const [el, setEl] = useState<HTMLDivElement | null>(null)
-  const fitWidth = useFitWidth(el, wide)
+  // Narrower than this, a single page takes the whole width.
+  const fitWidth = useFitWidth(el, usePageWide(WIDE))
   // The first page shown, and the first page before a turn while its page is still flipping over.
   const [state, setState] = useState<{
     page: number
@@ -398,7 +397,8 @@ export function BinderGrid({
               card={c}
               onOpen={onOpen}
               onRemove={readOnly ? undefined : onRemove}
-              wishes={wishes}
+              // A single page's pockets have no room for one beside the remove button.
+              wishes={phone && !wide ? undefined : wishes}
               tileImage={tileImage}
             />
           ))}
@@ -488,7 +488,7 @@ export function BinderGrid({
                   >
                     <span
                       className={cn(
-                        'block h-[3px] w-[18px] rounded-full transition-colors max-md:w-3.5',
+                        'block h-[3px] w-[18px] rounded-full transition-colors page-sm:w-3.5',
                         current
                           ? 'bg-foreground'
                           : done

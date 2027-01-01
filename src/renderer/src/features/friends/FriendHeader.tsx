@@ -5,6 +5,8 @@ import type { Friend } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { UnderlineTabs } from '@/components/UnderlineTabs'
 import { formatRelative } from '@/lib/format'
+import { isPhone } from '@/lib/platform'
+import { cn } from '@/lib/utils'
 import { FriendAvatar } from './FriendAvatar'
 import { ReportDialog } from './ReportDialog'
 
@@ -55,7 +57,7 @@ export function FriendHeader({
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" className="-ml-2 shrink-0" onClick={onBack}>
           <ArrowLeft />
-          <span className="max-md:sr-only">All friends</span>
+          <span className="page-sm:sr-only">All friends</span>
         </Button>
         <FriendAvatar user={friend} className="size-9 text-base" />
         <div className="min-w-0">
@@ -98,8 +100,14 @@ export function FriendHeader({
               (t.value !== 'decks' || showDecks)
           )}
           onChange={onTab}
+          // On a narrow phone page the tabs scroll, with room for the underline below them.
+          className={cn(isPhone() && '-mb-px min-w-0 overflow-x-auto pb-px [scrollbar-width:none]')}
         />
-        {trailing && <div className="flex items-center gap-3 pb-1">{trailing}</div>}
+        {trailing && (
+          <div className={cn('flex items-center gap-3 pb-1', isPhone() && 'shrink-0')}>
+            {trailing}
+          </div>
+        )}
       </div>
     </>
   )

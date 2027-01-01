@@ -243,17 +243,20 @@ const ROUND = 'flex size-11 items-center justify-center rounded-full backdrop-bl
 /**
  * The phone's scanner, full screen over the camera's own blurred picture: the camera on top, the
  * last card scanned under it, the language, set and rarity chips, and the session's count and
- * value with a button to the full list. The × goes back to Home; the speaker turns the found-card
- * ping on or off; the gear opens Settings; Stream swaps it for Stream mode.
+ * value with a button to the full list. The × goes back to the page it was opened from; the speaker
+ * turns the found-card ping on or off; the gear opens Settings; Stream swaps it for Stream mode. The
+ * clock shows past scans over the camera, and Sessions leaves for their page.
  */
 export function ScannerScreen({
   engineFactory,
   onClose,
-  onOpenSettings
+  onOpenSettings,
+  onOpenSessions
 }: {
   engineFactory?: EngineFactory
   onClose: () => void
   onOpenSettings: () => void
+  onOpenSessions: () => void
 }): React.JSX.Element {
   const { session, settings, setSettings } = useScanHub()
   const allSlabs = settings.assumeSlab === true
@@ -324,7 +327,7 @@ export function ScannerScreen({
         </button>
         <button
           type="button"
-          aria-label="Sessions"
+          aria-label="Past scans"
           onClick={() => setSessionsOpen(true)}
           className={cn(ROUND, 'absolute left-[6.5rem] top-2 bg-black/45 text-white')}
         >
@@ -481,15 +484,27 @@ export function ScannerScreen({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          aria-label={`Review ${total} scanned`}
-          aria-expanded={reviewing}
-          onClick={() => setReviewing(true)}
-          className="flex size-[50px] items-center justify-center rounded-full bg-white text-black shadow-lg active:bg-white/80"
-        >
-          <ArrowRightIcon aria-hidden className="size-5" />
-        </button>
+        <div className="flex shrink-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={onOpenSessions}
+            className={cn(
+              'flex h-11 items-center rounded-full px-4 text-sm font-medium active:bg-white/[0.12]',
+              GLASS
+            )}
+          >
+            Sessions
+          </button>
+          <button
+            type="button"
+            aria-label={`Review ${total} scanned`}
+            aria-expanded={reviewing}
+            onClick={() => setReviewing(true)}
+            className="flex size-[50px] items-center justify-center rounded-full bg-white text-black shadow-lg active:bg-white/80"
+          >
+            <ArrowRightIcon aria-hidden className="size-5" />
+          </button>
+        </div>
       </div>
       {reviewing && <ReviewSheet onClose={() => setReviewing(false)} />}
       {sessionsOpen && <SessionsSheet game={game} onClose={() => setSessionsOpen(false)} />}

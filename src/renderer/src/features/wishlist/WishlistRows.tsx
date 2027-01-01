@@ -10,6 +10,8 @@ import { scanFor } from '@/components/scanFor'
 import { Button } from '@/components/ui/button'
 import { FriendAvatar } from '@/features/friends/FriendAvatar'
 import { formatUsd } from '@/lib/format'
+import { isPhone } from '@/lib/platform'
+import { cn } from '@/lib/utils'
 import { stillWanted } from '@/lib/wishlist'
 
 /** Avatars shown per want; the rest are counted. */
@@ -49,14 +51,35 @@ function OwnedMark({ item }: { item: WishlistItem }): React.JSX.Element | null {
   )
 }
 
+/**
+ * Where a row's buttons go under the card. On the phone that's in any page short of a big tablet's:
+ * beside the sidebar, one line would leave the name a letter or two. There the stepper and the
+ * remove button also keep together.
+ */
+const PHONE_ROW = {
+  row: 'not-page-lg:flex-wrap',
+  card: 'not-page-lg:basis-full',
+  mine: 'flex items-center gap-3 not-page-lg:grow',
+  stepper: 'not-page-lg:mr-auto not-page-lg:pl-[3.75rem]'
+}
+/** Elsewhere, only in a narrow page, and the two aren't a box of their own. */
+const ROW: typeof PHONE_ROW = {
+  row: 'page-sm:flex-wrap',
+  card: 'page-sm:basis-full',
+  mine: 'contents',
+  stepper: 'page-sm:mr-auto page-sm:pl-[3.75rem]'
+}
+
 /** The copies wanted: "Any" with no target, down to one more than owned, then back to "Any". */
 function WantStepper({
   item,
   label,
+  className,
   onChange
 }: {
   item: WishlistItem
   label: string
+  className: string
   onChange: (quantity: number | null) => void
 }): React.JSX.Element {
   const q = item.quantity
@@ -65,7 +88,7 @@ function WantStepper({
     <div
       role="group"
       aria-label={`Copies wanted of ${label}`}
-      className="flex items-center gap-1 max-md:mr-auto max-md:pl-[3.75rem]"
+      className={cn('flex items-center gap-1', className)}
     >
       <span className="mr-1 text-xs text-muted-foreground">Want</span>
       <Button
@@ -111,6 +134,7 @@ export function WishlistRows({
   onQuantity?: (item: WishlistItem, quantity: number | null) => void
   onRemove?: (item: WishlistItem) => void
 }): React.JSX.Element {
+  const look = isPhone() ? PHONE_ROW : ROW
   return (
     <ul aria-label="Wanted cards" className="divide-y divide-white/[0.06]">
       {items.map((item) => {
@@ -118,11 +142,14 @@ export function WishlistRows({
         const label = `${item.card.name} ${p.setCode} ${p.setRarity}`
         const friends = owners?.get(item.pkey)
         return (
-          <li key={item.pkey} className="flex items-center gap-3 py-2.5 max-md:flex-wrap">
+          <li key={item.pkey} className={cn('flex items-center gap-3 py-2.5', look.row)}>
             <button
               type="button"
               onClick={() => onOpen(item)}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring max-md:basis-full"
+              className={cn(
+                'flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring',
+                look.card
+              )}
             >
               <CardArt
                 imageId={item.imageId}
@@ -150,18 +177,27 @@ export function WishlistRows({
               </span>
             </button>
             {buy && <BuyLinks card={item.card} printing={p} compact />}
-            {onQuantity && (
-              <WantStepper item={item} label={label} onChange={(q) => onQuantity(item, q)} />
-            )}
-            {onRemove && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove ${label} from wishlist`}
-                onClick={() => onRemove(item)}
-              >
-                <X />
-              </Button>
+            {(onQuantity || onRemove) && (
+              <div className={look.mine}>
+                {onQuantity && (
+                  <WantStepper
+                    item={item}
+                    label={label}
+                    className={look.stepper}
+                    onChange={(q) => onQuantity(item, q)}
+                  />
+                )}
+                {onRemove && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${label} from wishlist`}
+                    onClick={() => onRemove(item)}
+                  >
+                    <X />
+                  </Button>
+                )}
+              </div>
             )}
           </li>
         )

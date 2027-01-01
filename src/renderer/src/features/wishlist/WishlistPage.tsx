@@ -158,7 +158,7 @@ export function WishlistPage({ onNavigate }: { onNavigate?: NavigateFn } = {}): 
   })
 
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader title="Wishlist" stats={items.length > 0 ? wishStats(items) : undefined}>
         {items.length > 0 && unpricedCount(items) > 0 && (
           <p className="text-sm tabular-nums">{unpricedCount(items)} without a price</p>

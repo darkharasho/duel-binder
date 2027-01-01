@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectTrigger } from '@/components/ui/select'
 import { formatUsd } from '@/lib/format'
 import { useGame } from '@/lib/game'
+import { isPhone } from '@/lib/platform'
 import { rarityColor, rarityTextColor } from '@/lib/rarityColors'
 import { cn } from '@/lib/utils'
 import { CodeOptions, CodeValue } from './CodePicker'
@@ -53,10 +54,18 @@ export const BulkTile = memo(function BulkTile({
   const selected = rarity.codes.find((c) => c.printingId === printingId)
   const label = `${card.name} ${rarity.rarity}`
   const owned = rarity.owned > 0
+  const phone = isPhone()
+  const touch = phone ? 'touch-target' : undefined
 
   return (
     // content-visibility lets the browser skip laying out tiles scrolled out of view.
-    <li hidden={hidden} className="[contain-intrinsic-size:auto_22rem] [content-visibility:auto]">
+    <li
+      hidden={hidden}
+      className={cn(
+        '[content-visibility:auto]',
+        phone ? '[contain-intrinsic-size:auto_18rem]' : '[contain-intrinsic-size:auto_22rem]'
+      )}
+    >
       <div
         role="group"
         aria-label={label}
@@ -117,7 +126,7 @@ export const BulkTile = memo(function BulkTile({
             <SelectTrigger
               size="sm"
               aria-label={`Set code for ${label}`}
-              className="h-7 w-full px-2 text-xs"
+              className={cn('w-full px-2 text-xs', phone ? 'data-[size=sm]:h-[44px]' : 'h-7')}
             >
               <CodeValue rarity={rarity} printingId={printingId} setName={setName} />
             </SelectTrigger>
@@ -139,6 +148,7 @@ export const BulkTile = memo(function BulkTile({
           <Button
             variant="outline"
             size="icon-sm"
+            className={touch}
             aria-label={`Remove one ${label}`}
             onMouseDown={keepFocus}
             disabled={!selected || selected.owned === 0}
@@ -155,6 +165,7 @@ export const BulkTile = memo(function BulkTile({
           <Button
             variant="outline"
             size="icon-sm"
+            className={touch}
             aria-label={`Add one ${label}`}
             onMouseDown={keepFocus}
             onClick={() => onAdjust(printingId, 1)}

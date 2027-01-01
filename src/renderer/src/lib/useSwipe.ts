@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 /** Where a swipe began: within `edgeWidth` of the left edge, or anywhere else. */
 export type SwipeZone = 'edge' | 'body'
@@ -7,12 +7,19 @@ export interface SwipeHandlers {
   /** No gestures are tracked while false. */
   enabled?: boolean
   /**
-   * Width of the left-edge zone in px, from the viewport's left. Defaults to 20, about iOS's own
+   * Width of the left-edge zone in px, from `left`. Defaults to 20, about iOS's own
    * back-swipe zone: wider, and it takes the left edge of a card drawn near the screen's edge.
    */
   edgeWidth?: number
+  /** The left edge's own x, for an element that isn't at the viewport's. Defaults to 0. */
+  left?: () => number
   /** Which zones to track; a touch in another zone is left to the browser. */
   zones?: readonly SwipeZone[]
+  /**
+   * A touch under way is dropped, with no release, when this changes. For a layout that changes under
+   * the finger: its element goes, and the end of the touch with it.
+   */
+  layout?: string
   /** The finger moved `dx` px sideways since the swipe locked horizontal. */
   onDrag?: (zone: SwipeZone, dx: number) => void
   /**
@@ -69,8 +76,10 @@ export function useSwipe(el: HTMLElement | null, handlers: SwipeHandlers): void 
     latest.current = handlers
   })
   const enabled = handlers.enabled ?? true
+  const { layout } = handlers
 
-  useEffect(() => {
+  // Before the caller's own layout effects, so a dropped touch can't move what they put back.
+  useLayoutEffect(() => {
     if (!el || !enabled) return
     let track: {
       zone: SwipeZone
@@ -89,8 +98,9 @@ export function useSwipe(el: HTMLElement | null, handlers: SwipeHandlers): void 
       const t = e.touches[0]
       const h = latest.current
       const zones = h.zones ?? ['edge', 'body']
-      // Measured from the viewport, so the zone holds still while the element slides in.
-      const zone: SwipeZone = t.clientX <= (h.edgeWidth ?? 20) ? 'edge' : 'body'
+      // Not measured from the element, so the zone holds still while the element slides in.
+      const edge = (h.left?.() ?? 0) + (h.edgeWidth ?? 20)
+      const zone: SwipeZone = t.clientX <= edge ? 'edge' : 'body'
       if (!zones.includes(zone)) return
       if (zone === 'body' && ownsHorizontalDrag(e.target, el)) return
       track = {
@@ -164,5 +174,5 @@ export function useSwipe(el: HTMLElement | null, handlers: SwipeHandlers): void 
       el.removeEventListener('touchend', end)
       el.removeEventListener('touchcancel', cancel)
     }
-  }, [el, enabled])
+  }, [el, enabled, layout])
 }

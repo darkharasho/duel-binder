@@ -32,7 +32,7 @@ export function FriendWishlist({
   )
   useArtWash(washCards, { strength: 0.5 })
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>{header}</PageHeader>
       {items.length > 0 ? (
         <WishlistRows items={items} onOpen={setOpen} />

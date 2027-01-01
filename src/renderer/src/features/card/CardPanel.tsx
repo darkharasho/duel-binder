@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { printingReverseLook } from '@shared/reverseHolo'
 import { useQuery } from '@tanstack/react-query'
 import type { Language } from '@shared/languages'
@@ -23,7 +23,7 @@ import { GradedCopies } from '@/features/graded/GradedCopies'
 import { SlabArt } from '@/features/graded/SlabArt'
 import { api, queryKeys } from '@/lib/api'
 import { useGame } from '@/lib/game'
-import { isPhone } from '@/lib/platform'
+import { useCardLayout } from '@/lib/phoneFrame'
 import { rarityColor, rarityTextColor } from '@/lib/rarityColors'
 import { cardTypeRows, type CardTypeRow } from './cardTypes'
 import { CardTypeList } from './CardTypeList'
@@ -240,8 +240,10 @@ export function CardPanel({
       preferSet={preferSet}
     />
   )
-  // The phone's full-screen sheet is long, so its list comes before the card text.
-  const phone = isPhone()
+  // The phone's full-screen sheet is long, so its list comes before the card text. The key keeps
+  // the list, and what's typed in it, as folding or turning moves it.
+  const compact = useCardLayout() !== 'beside'
+  const keyedList = <Fragment key="list">{list}</Fragment>
 
   return (
     <CardDrawer
@@ -297,9 +299,9 @@ export function CardPanel({
         {name && <BuyLinks card={{ id: cardId, name }} printing={shown} />}
       </div>
 
-      {phone && list}
+      {compact && keyedList}
       <CardDetails card={info} printing={shown} />
-      {!phone && list}
+      {!compact && keyedList}
 
       {entry && (
         <EntryEditor

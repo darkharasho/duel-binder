@@ -37,7 +37,7 @@ export function DeckGrid({
   cover,
   highlight,
   flagged,
-  phone,
+  compact,
   actions,
   onDropCard
 }: {
@@ -49,7 +49,7 @@ export function DeckGrid({
   highlight: string | null
   /** Cards a problem names, by how bad. */
   flagged: Map<number, 'error' | 'warning'>
-  phone: boolean
+  compact: boolean
   actions?: EntryActions
   onDropCard?: (card: DeckCard, section: DeckSection) => void
 }): React.JSX.Element {
@@ -115,9 +115,9 @@ export function DeckGrid({
               <ul
                 className={cn(
                   'grid gap-1.5',
-                  phone
+                  compact
                     ? 'grid-cols-5'
-                    : 'grid-cols-5 sm:grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))]'
+                    : 'grid-cols-5 @min-[440px]/page:grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))]'
                 )}
               >
                 {entries.map((e) => (

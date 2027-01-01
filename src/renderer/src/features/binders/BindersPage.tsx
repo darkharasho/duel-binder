@@ -7,12 +7,11 @@ import type { BinderCard, BinderDetail, BinderSummary } from '@shared/types'
 import { reverseLook } from '@shared/reverseHolo'
 import { CardArt } from '@/components/CardArt'
 import { useArtWash } from '@/components/artWashContext'
-import { PageHeader } from '@/components/PageHeader'
-import { PAGE_TITLE } from '@/components/pageHeaderContext'
+import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { SetProgress } from '@/features/sets/SetProgress'
 import { api, queryKeys } from '@/lib/api'
-import { useBackHandler } from '@/lib/backStack'
+import { useBackHandler, useOpenInPage } from '@/lib/backStack'
 import { cn } from '@/lib/utils'
 import { EmptyHero } from '@/components/EmptyHero'
 import { BINDER_COLOURS, binderStyle } from './binderColour'
@@ -23,7 +22,7 @@ import { GOAL_LABEL, binderProgress, languagesLabel } from './binderProgress'
 
 /** The list's layout: binders stood side by side like a shelf. */
 export const SHELF =
-  'grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-8 gap-y-10 max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-8'
+  'grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-8 gap-y-10 page-sm:grid-cols-2 page-sm:gap-x-4 page-sm:gap-y-8'
 
 export function Row({ b, onOpen }: { b: BinderSummary; onOpen: () => void }): React.JSX.Element {
   const hasGoal = b.goal !== 'none'
@@ -113,7 +112,7 @@ function Open({
   onBack: () => void
   onEdit?: (detail: BinderDetail) => void
 }): React.JSX.Element {
-  useBackHandler(true, onBack)
+  useOpenInPage(onBack)
   const qc = useQueryClient()
   const q = useQuery({ queryKey: queryKeys.binder(uid), queryFn: () => api.binders.get(uid) })
   // A slot's key is `${level}:${target}`; a pkey holds colons, so split on the first one only.
@@ -128,7 +127,7 @@ function Open({
     }
   }
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       {q.data ? (
         <BinderView
           detail={q.data}
@@ -173,7 +172,7 @@ function NoBinders({ onNew }: { onNew: () => void }): React.JSX.Element {
       </div>
       <ul
         aria-label="Binder ideas"
-        className="mx-auto mt-14 grid max-w-2xl grid-cols-3 gap-8 max-md:gap-4"
+        className="mx-auto mt-14 grid max-w-2xl grid-cols-3 gap-8 page-sm:gap-4"
       >
         {EXAMPLES.map((e) => (
           <li key={e.name} className="min-w-0">
@@ -215,11 +214,14 @@ export function BindersPage(): React.JSX.Element {
     [uid, list.data]
   )
   useArtWash(washCards)
+  const cancel = (): void => setForm(null)
+  // Not useOpenInPage: the lit tab or icon keeps the form and what's typed in it.
+  useBackHandler(form !== null, cancel)
   if (form)
     return (
       <BinderForm
         binder={form === true ? undefined : form}
-        onCancel={() => setForm(null)}
+        onCancel={cancel}
         onDone={(saved) => {
           setForm(null)
           // A deleted binder goes back to the list; a saved one stays open.
@@ -231,12 +233,11 @@ export function BindersPage(): React.JSX.Element {
   const binders = list.data ?? []
   const empty = list.isSuccess && binders.length === 0
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className={PAGE_TITLE}>Binders</h1>
+        <PageTitle title="Binders">
           {!empty && <Button onClick={() => setForm(true)}>New binder</Button>}
-        </div>
+        </PageTitle>
       </PageHeader>
       {empty ? (
         <NoBinders onNew={() => setForm(true)} />

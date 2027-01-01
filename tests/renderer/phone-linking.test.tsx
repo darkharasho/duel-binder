@@ -10,6 +10,7 @@ import type { PhoneStore } from '../../src/phone/data/store'
 import { MergeDialog } from '@/features/account/MergeDialog'
 import { fakeEngine, stubCamera, stubVideo } from './scanFakes'
 import { SETO, fakeStore, installPhoneApi, json, setOnline, stubFetch } from './phoneFakes'
+import { setPhoneFrame } from './phoneFrameFakes'
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -176,6 +177,8 @@ describe('phone Settings linking', () => {
     stubVideo()
     stubCamera()
     setOnline(true)
+    // These are about the tab bar.
+    setPhoneFrame('tabs')
     build.platform = 'ios'
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()
@@ -215,10 +218,7 @@ describe('phone Settings linking', () => {
     return { store, signIns }
   }
   async function openSettings(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-    const nav = await screen.findByRole('navigation', { name: 'Tabs' })
-    await user.click(within(nav).getByRole('button', { name: 'More' }))
-    const sheet = await screen.findByRole('dialog', { name: 'More' })
-    await user.click(within(sheet).getByRole('button', { name: 'Settings' }))
+    await user.click(await screen.findByRole('button', { name: 'Account and settings' }))
     await screen.findByRole('heading', { name: 'Settings' })
   }
 

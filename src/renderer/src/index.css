@@ -4,6 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Page layout follows the page area, not the window: the container named `page` on the box around
+ * <main> in both shells. The desktop sidebar is 200 px, so these are windows of 768, 1024 and
+ * 1280 px there. Dialogs, sheets and popovers are outside the container: use sm:, md:... in those.
+ */
+@custom-variant page-sm (@container page (width < 568px));
+@custom-variant page-lg (@container page (width >= 824px));
+@custom-variant page-xl (@container page (width >= 1080px));
+
 :root {
   /* One dark "catalogue" palette: warm off-white on near-black; colour comes from card art. */
   --radius: 0.5rem;
@@ -252,6 +261,31 @@
   background-attachment: fixed;
   opacity: 0.22;
   mix-blend-mode: overlay;
+}
+
+/* The same row in the phone's sidebar frame: frosted glass over the wash. Feathered over both page
+   margins, as the wash carries on past either side, and faded out below the row. */
+.pin-glass {
+  background: rgb(8 7 12 / 0.2);
+  backdrop-filter: blur(40px);
+  mask-image:
+    linear-gradient(90deg, transparent, #000 32px calc(100% - 32px), transparent),
+    linear-gradient(180deg, #000 calc(100% - 32px), transparent);
+  mask-composite: intersect;
+}
+
+/* A finger-sized target around a smaller control, which looks the same. */
+@utility touch-target {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }
 
 /* Rip battle scoreboard (scan window BattleBar). */

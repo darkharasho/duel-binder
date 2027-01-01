@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { GradedCopy } from '@shared/graded'
 import type { CollectionStats, EntryView, SetSummary } from '@shared/types'
+import { StartHere } from '@/features/dashboard/StartHere'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { createMockApi, renderWithProviders } from './mockApi'
 
@@ -435,4 +436,16 @@ describe('DashboardPage', () => {
       localStorage.removeItem('sets.countMode')
     }
   })
+})
+
+it.each([
+  ['linux', 1],
+  ['web', 1],
+  ['phone', 0]
+])('the empty search box on %s shows the shortcut %d times', async (platform, times) => {
+  renderWithProviders(<StartHere onNavigate={() => {}} onSearch={() => {}} blurb="" />, {
+    api: createMockApi({ window: { platform } })
+  })
+  expect(await screen.findByRole('textbox', { name: /cards to add/ })).toBeInTheDocument()
+  expect(screen.queryAllByText(/^(Ctrl K|⌘K)$/)).toHaveLength(times)
 })

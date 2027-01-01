@@ -158,6 +158,12 @@
   padding: 10px 0 10px 10px;
   border-radius: 10px 4px 4px 10px;
 }
+/* In the phone app a wider page can hold one too: as tall as fits, but its pockets stay big enough. */
+@container page (width >= 568px) {
+  .binder-open[data-single='true'] {
+    max-width: max(400px, min(600px, var(--fit-w, 480px)));
+  }
+}
 .binder-open[data-single='true']::after {
   content: '';
   position: absolute;
@@ -276,7 +282,7 @@
 }
 
 /* Pockets are smaller on a phone. */
-@media (max-width: 767px) {
+@container page (width < 568px) {
   .binder-page {
     padding: 6px;
   }

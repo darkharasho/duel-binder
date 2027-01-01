@@ -67,15 +67,17 @@ export function useArtWash(
   const { game } = useGame()
   const picked = useRef(false)
   const filled = useRef(false)
+  const landed = useRef(false)
   const generation = useRef(0)
   const strength = opts?.strength ?? 1
 
   useEffect(() => {
     return () => {
-      // Tear-down (unmount or StrictMode's simulated one): drop any walk in flight and allow a new pick.
+      // Tear-down (unmount, StrictMode's simulated one, or hidden behind the phone's scanner): drop
+      // any walk in flight and allow a new pick. One that landed stays, so the page comes back in
+      // the same colours.
       generation.current++
-      picked.current = false
-      filled.current = false
+      if (!landed.current) picked.current = false
     }
   }, [])
 
@@ -129,6 +131,7 @@ export function useArtWash(
           break
         }
       }
+      landed.current = true
       const pick = chosen ?? first
       if (pick) set({ families: pick.families, seed: pick.card.imageId, strength })
       else set({ families: gameFallback(game), seed: order[0].imageId, strength })

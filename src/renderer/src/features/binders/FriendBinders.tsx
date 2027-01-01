@@ -27,7 +27,7 @@ function Open({
     retry: false
   })
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>{header}</PageHeader>
       {q.data ? (
         <BinderView detail={q.data} readOnly back={<BackToBinders onBack={onBack} />} />
@@ -66,7 +66,7 @@ export function FriendBinders({
   useArtWash(washCards)
   if (uid) return <Open friend={friend} uid={uid} header={header} onBack={() => setUid(null)} />
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>{header}</PageHeader>
       <ul className={SHELF} aria-label="Binders">
         {binders.map((b) => (

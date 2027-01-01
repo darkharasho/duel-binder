@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { ChecklistCard } from '@shared/types'
 import { SearchInput } from '@/components/SearchInput'
+import { isPhone } from '@/lib/platform'
+import { usePageWide } from '@/lib/usePageWide'
+import { cn } from '@/lib/utils'
 import { BulkTile } from './BulkTile'
 import { JustAdded, type AddedItem } from './JustAdded'
 import { bulkTiles, filterBulkCards, type BulkTileData } from './setsView'
@@ -119,7 +122,12 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
   // The code picker takes focus while open; send it back to the box, not the picker, on close.
   const focusBox = useCallback(() => inputRef.current?.focus(), [])
 
+  // The highlight last scrolled to. The effect runs again as a page kept behind the phone's scanner
+  // shows, and mustn't move it then.
+  const scrolledTo = useRef<string | null>(null)
   useEffect(() => {
+    if (scrolledTo.current === highlight) return
+    scrolledTo.current = highlight
     // jsdom has no scrollIntoView.
     grid.current?.querySelector('[data-highlighted="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [highlight])
@@ -215,9 +223,30 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
     }
   }
 
+  // An open iPhone Duo's page is too narrow for tiles beside the search, so in the phone app the
+  // column waits for a wider one: page-lg, asked here too.
+  const phone = isPhone()
+  const beside = usePageWide(1024)
   return (
-    <div className="flex flex-col gap-4 md:flex-row md:items-start">
-      <div className="space-y-3 md:sticky md:top-4 md:w-72 md:shrink-0">
+    <div
+      className={cn(
+        'flex flex-col gap-4',
+        phone
+          ? 'page-lg:flex-row page-lg:items-start'
+          : 'not-page-sm:flex-row not-page-sm:items-start'
+      )}
+    >
+      {/* It stays put beside the tiles, so the phone keeps a tile's place through a fold, not its. */}
+      <div
+        data-keep-place="off"
+        className={cn(
+          'space-y-3',
+          phone
+            ? // Below the pinned header row and its fade.
+              'page-lg:sticky page-lg:top-28 page-lg:w-72 page-lg:shrink-0'
+            : 'not-page-sm:sticky not-page-sm:top-4 not-page-sm:w-72 not-page-sm:shrink-0'
+        )}
+      >
         <SearchInput
           label="Type a card number or name"
           placeholder="Search this set by number, name or code"
@@ -228,7 +257,19 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
           debounceMs={0}
           onKeyDown={onKeyDown}
         />
-        <JustAdded items={added} onUndo={undo} />
+        {phone && !beside ? (
+          // One row, there from the start: a list growing here would move the tiles from under the
+          // finger.
+          <div data-newest-add className="flex h-14 flex-col justify-center">
+            {added.length > 0 ? (
+              <JustAdded items={added.slice(-1)} onUndo={undo} />
+            ) : (
+              <p className="text-xs text-muted-foreground">The last card you add shows here.</p>
+            )}
+          </div>
+        ) : (
+          <JustAdded items={added} onUndo={undo} />
+        )}
       </div>
       <div className="min-w-0 flex-1 space-y-4">
         {tiles.length === 0 && query.trim() !== '' && (
@@ -236,7 +277,16 @@ export function BulkMode({ cards, setName, pending, adjust }: BulkModeProps): Re
             No cards in this set match &ldquo;{query.trim()}&rdquo;
           </p>
         )}
-        <ul ref={grid} className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+        <ul
+          ref={grid}
+          className={cn(
+            'grid gap-3',
+            // In px, so large text doesn't drop a folded Duo to one a row.
+            phone
+              ? 'grid-cols-[repeat(auto-fill,minmax(130px,1fr))]'
+              : 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]'
+          )}
+        >
           {allTiles.map((tile) => (
             <BulkSlot
               key={tile.key}

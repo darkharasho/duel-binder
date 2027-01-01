@@ -1,9 +1,10 @@
-import { act, render, renderHook, screen, within } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../../src/phone/App'
 import { handleBack, listenForBack, useBackHandler } from '../../src/phone/backButton'
 import { fakeEngine, stubCamera, stubVideo } from './scanFakes'
 import { fakeStore, installPhoneApi, json, setOnline, stubFetch } from './phoneFakes'
+import { setPhoneFrame } from './phoneFrameFakes'
 
 describe('back handlers', () => {
   it('has nothing to do when nothing is open', () => {
@@ -87,6 +88,8 @@ describe('back in the phone app', () => {
     stubVideo()
     stubCamera()
     setOnline(true)
+    // These are about the tab bar.
+    setPhoneFrame('tabs')
     Object.defineProperty(navigator, 'storage', {
       configurable: true,
       value: { persist: vi.fn(async () => true), persisted: vi.fn(async () => true) }
@@ -109,13 +112,15 @@ describe('back in the phone app', () => {
     render(<App store={store} onFatal={() => () => {}} engineFactory={() => fakeEngine()} />)
     await screen.findByRole('navigation', { name: 'Tabs' })
 
-    await user.click(tab('Collection'))
+    await user.click(tab('My cards'))
     expect(await screen.findByRole('heading', { name: 'Collection' })).toBeInTheDocument()
-    await user.click(tab('More'))
-    await screen.findByRole('dialog', { name: 'More' })
+    await user.click(await screen.findByRole('button', { name: 'Filters' }))
+    await screen.findByRole('dialog', { name: 'Filters' })
 
     act(() => void handleBack())
-    expect(screen.queryByRole('dialog', { name: 'More' })).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument()
+    )
     expect(screen.getByRole('heading', { name: 'Collection' })).toBeInTheDocument()
 
     act(() => void handleBack())
@@ -124,15 +129,18 @@ describe('back in the phone app', () => {
     expect(handleBack()).toBe(false)
   })
 
-  it('closes the scanner', async () => {
+  it('closes the scanner to the page before, then goes Home', async () => {
     const user = userEvent.setup()
     const store = fakeStore()
     installPhoneApi(store)
     render(<App store={store} onFatal={() => () => {}} engineFactory={() => fakeEngine()} />)
     await screen.findByRole('navigation', { name: 'Tabs' })
+    await user.click(tab('Friends'))
     await user.click(tab('Scan'))
     await screen.findByRole('button', { name: 'Close scanner' })
 
+    act(() => void handleBack())
+    expect(await screen.findByRole('heading', { name: 'Friends' })).toBeInTheDocument()
     act(() => void handleBack())
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     expect(handleBack()).toBe(false)

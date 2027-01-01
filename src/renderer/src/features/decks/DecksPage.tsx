@@ -5,8 +5,7 @@ import type { DeckEntry, DeckList } from '@shared/decks/types'
 import type { NavigateFn } from '@/components/AppShell'
 import { useArtWash } from '@/components/artWashContext'
 import { EmptyHero } from '@/components/EmptyHero'
-import { PageHeader } from '@/components/PageHeader'
-import { PAGE_TITLE } from '@/components/pageHeaderContext'
+import { PageHeader, PageTitle } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { CardGridSkeleton } from '@/components/ui/loading'
 import { api, queryKeys } from '@/lib/api'
@@ -19,7 +18,7 @@ import { ImportDialog, type ImportResult } from './ImportDialog'
 import { NewDeckDialog } from './NewDeckDialog'
 import { localToday, useRulesPack } from './useRulesPack'
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4 max-md:grid-cols-1'
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4 page-sm:grid-cols-1'
 
 /** The current game's decks; opening one shows it. With `friendId`, that friend's, read-only. */
 export function DecksPage({
@@ -79,11 +78,10 @@ export function DecksPage({
   if (uid) return <DeckPage uid={uid} friendId={friendId} onBack={() => setUid(null)} />
   const empty = list.isSuccess && decks.length === 0
   return (
-    <div className="space-y-4 p-8 max-md:p-4">
+    <div className="space-y-4 p-8 page-sm:p-4">
       <PageHeader>
         {friendHeader}
-        <div className="flex items-center justify-between gap-3">
-          {!friendHeader && <h1 className={PAGE_TITLE}>Decks</h1>}
+        <PageTitle title={friendHeader ? undefined : 'Decks'}>
           {!readOnly && list.isSuccess && !empty && (
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setImporting(true)}>
@@ -92,7 +90,7 @@ export function DecksPage({
               <Button onClick={() => setCreating(true)}>New deck</Button>
             </div>
           )}
-        </div>
+        </PageTitle>
       </PageHeader>
       {empty ? (
         readOnly ? (

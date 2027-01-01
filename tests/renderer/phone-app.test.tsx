@@ -16,6 +16,7 @@ import type { PhoneStore } from '../../src/phone/data/store'
 import { DELETE_WARNING } from '@/features/settings/accountText'
 import { fakeEngine, stubCamera, stubVideo } from './scanFakes'
 import { SETO, fakeOcr, fakeStore, installPhoneApi, json, setOnline, stubFetch } from './phoneFakes'
+import { setPhoneFrame } from './phoneFrameFakes'
 import { withGameAccess } from '../fixtures/ownerOnlyGame'
 
 withGameAccess('mtg', 'testers')
@@ -55,6 +56,8 @@ beforeEach(() => {
   stubVideo()
   stubCamera()
   setOnline(true)
+  // These are about the tab bar.
+  setPhoneFrame('tabs')
   Object.defineProperty(navigator, 'storage', {
     configurable: true,
     value: { persist: vi.fn(async () => true), persisted: vi.fn(async () => true) }
@@ -71,7 +74,7 @@ afterEach(() => {
 })
 
 describe('phone app', () => {
-  it('keeps pages and the More sheet out of a strip down the side (a closed folding iPhone)', async () => {
+  it('keeps pages and sheets out of a strip down the side (a closed folding iPhone)', async () => {
     const user = userEvent.setup()
     const store = fakeStore()
     installPhoneApi(store)
@@ -80,11 +83,34 @@ describe('phone app', () => {
       '[data-phone-shell]'
     )
     expect(shell).toHaveClass('pr-[env(safe-area-inset-right)]', 'pl-[env(safe-area-inset-left)]')
-    await user.click(tab('More'))
-    expect(await screen.findByRole('dialog', { name: 'More' })).toHaveClass(
+    await user.click(tab('My cards'))
+    await user.click(await screen.findByRole('button', { name: 'Filters' }))
+    expect(await screen.findByRole('dialog', { name: 'Filters' })).toHaveClass(
       'pr-[env(safe-area-inset-right)]',
       'pl-[env(safe-area-inset-left)]'
     )
+  })
+
+  it('lays pages out by the box around main, inside the strip down the side', async () => {
+    // The box is roomy though the window (matchMedia, in jsdom) says narrow.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      const width = this.classList.contains('@container/page') ? 1000 : 0
+      return { width, height: 0, top: 0, left: 0, right: width, bottom: 0 } as DOMRect
+    })
+    const user = userEvent.setup()
+    const store = fakeStore()
+    installPhoneApi(store)
+    renderApp(store)
+    await screen.findByRole('navigation', { name: 'Tabs' })
+    const area = screen.getByRole('main').parentElement
+    expect(area).toHaveClass('@container/page')
+    expect(area?.parentElement).toHaveAttribute('data-phone-shell')
+    // So the pages ask the box: the filters sit beside the page, not in a sheet.
+    await user.click(tab('My cards'))
+    await user.click(await screen.findByRole('button', { name: 'Filters' }))
+    expect(screen.getByRole('complementary', { name: 'Filters' })).toBeInTheDocument()
   })
 
   it('shows the unsupported screen when the data worker fails to open', async () => {
@@ -142,21 +168,22 @@ describe('phone app', () => {
     installPhoneApi(store)
     renderApp(store)
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
-    expect(tab('Home')).toHaveAttribute('aria-current', 'page')
+    expect(tab('Dashboard')).toHaveAttribute('aria-current', 'page')
   })
 
-  it('the scanner is full screen and its × goes back to Home', async () => {
+  it('the scanner is full screen and its × goes back to the page before', async () => {
     const user = userEvent.setup()
     const store = fakeStore()
     installPhoneApi(store)
     renderApp(store)
     const nav = await screen.findByRole('navigation', { name: 'Tabs' })
+    await user.click(tab('Friends'))
     await user.click(tab('Scan'))
     expect(nav).toHaveClass('hidden')
 
     await user.click(screen.getByRole('button', { name: 'Close scanner' }))
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
-    expect(tab('Home')).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { name: 'Friends' })).toBeInTheDocument()
+    expect(tab('Friends')).toHaveAttribute('aria-current', 'page')
     expect(nav).not.toHaveClass('hidden')
   })
 
@@ -167,23 +194,24 @@ describe('phone app', () => {
     renderApp(store)
     await screen.findByRole('navigation', { name: 'Tabs' })
 
-    await user.click(tab('Home'))
+    await user.click(tab('Dashboard'))
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
-    expect(tab('Home')).toHaveAttribute('aria-current', 'page')
+    expect(tab('Dashboard')).toHaveAttribute('aria-current', 'page')
 
-    await user.click(tab('Collection'))
+    await user.click(tab('My cards'))
     expect(await screen.findByRole('heading', { name: 'Collection' })).toBeInTheDocument()
 
-    await user.click(tab('Sets'))
+    await user.click(tab('Catalog'))
     expect(await screen.findByRole('heading', { name: 'Sets' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Browse' }))
+    expect(await screen.findByRole('heading', { name: 'Browse' })).toBeInTheDocument()
+    expect(tab('Catalog')).toHaveAttribute('aria-current', 'page')
 
-    for (const name of ['Browse', 'Friends', 'Settings']) {
-      await user.click(tab('More'))
-      const sheet = await screen.findByRole('dialog', { name: 'More' })
-      await user.click(within(sheet).getByRole('button', { name }))
-      expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
-      expect(tab('More')).toHaveAttribute('aria-current', 'page')
-    }
+    await user.click(tab('Friends'))
+    expect(await screen.findByRole('heading', { name: 'Friends' })).toBeInTheDocument()
+    expect(tab('Friends')).toHaveAttribute('aria-current', 'page')
+
+    await openSettings(user)
     // The phone's own Settings, not the desktop one.
     expect(screen.getByText('Signed in as Seto')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Check for updates' })).not.toBeInTheDocument()
@@ -242,7 +270,7 @@ describe('phone app', () => {
     installPhoneApi(store)
     renderApp(store)
     expect(await screen.findByRole('navigation', { name: 'Tabs' })).toBeInTheDocument()
-    expect(tab('Home')).toHaveAttribute('aria-current', 'page')
+    expect(tab('Dashboard')).toHaveAttribute('aria-current', 'page')
     expect(store.updateCatalog).toHaveBeenCalled()
     expect(store.fillCatalog).not.toHaveBeenCalled()
     expect(store.refreshFingerprints).toHaveBeenCalled()
@@ -308,7 +336,7 @@ describe('phone app', () => {
     ])
     installPhoneApi(store)
     renderApp(store)
-    await user.click(await screen.findByRole('button', { name: 'Home' }))
+    await user.click(await screen.findByRole('button', { name: 'Dashboard' }))
     await user.click(await screen.findByRole('button', { name: "1 can't sync" }))
     const dialog = await screen.findByRole('dialog', { name: "Cards that can't sync" })
     expect(within(dialog).getByText('Dark Magician')).toBeInTheDocument()
@@ -317,9 +345,8 @@ describe('phone app', () => {
 
   async function openSettings(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await screen.findByRole('navigation', { name: 'Tabs' })
-    await user.click(tab('More'))
-    const sheet = await screen.findByRole('dialog', { name: 'More' })
-    await user.click(within(sheet).getByRole('button', { name: 'Settings' }))
+    await user.click(tab('Dashboard'))
+    await user.click(screen.getByRole('button', { name: 'Account and settings' }))
     await screen.findByRole('heading', { name: 'Settings' })
   }
 

@@ -78,3 +78,9 @@ export function useSwipeNav(nav: PanelNav | undefined): void {
   })
   useEffect(() => () => register?.(undefined), [register])
 }
+
+/**
+ * Where the phone's card floats beside the panel (the CardSheet owns it, to swipe and fade it).
+ * Null in the other layouts and outside a CardSheet.
+ */
+export const CardFloatContext = createContext<HTMLElement | null>(null)

@@ -267,6 +267,24 @@ describe('WishlistPage', () => {
     expect(screen.getAllByText('Affiliate links: we may earn a commission.')).toHaveLength(1)
   })
 
+  it.each(['phone', 'web'] as const)(
+    'the buttons go under the card in a page as narrow as the one beside the sidebar, on the phone only (%s)',
+    async (platform) => {
+      page({ wishlist: { list: async () => [item(1)] }, window: { platform } })
+      const remove = await screen.findByRole('button', { name: /^Remove Dark Magician/ })
+      const row = remove.closest('li')!
+      const phone = platform === 'phone'
+      // Named by the width they give way at: a page-sm is under 568 px, a page-lg 824 or more.
+      const at = phone ? 'not-page-lg' : 'page-sm'
+      expect(row).toHaveClass(`${at}:flex-wrap`)
+      expect(within(row).getAllByRole('button')[0]).toHaveClass(`${at}:basis-full`)
+      // The remove button wraps with the stepper, not alone. Elsewhere the two are no box.
+      const mine = screen.getByRole('group', { name: /^Copies wanted/ }).parentElement!
+      expect(mine).toContainElement(remove)
+      expect(mine.classList.contains('contents')).toBe(!phone)
+    }
+  )
+
   it('marks a want as owned, and how far along a target is', async () => {
     page({
       wishlist: { list: async () => [item(1, { owned: 1 }), item(2, { quantity: 3, owned: 1 })] }

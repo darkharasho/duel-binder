@@ -114,7 +114,6 @@ export function SetsPage({
   // The page remounts on a game switch (PageSwitch), so the types are read for the game shown.
   const { game } = useGame()
   const [types, setTypes] = useState<SetType[]>(() => readTypes(game))
-  const panel = useFilterPanel()
   const [upcomingOpen, setUpcomingOpenState] = useState(readUpcomingOpen)
   const [q, setQ] = useState('')
   // Collapsing the banner while a search forces it open lasts until the search changes.
@@ -123,6 +122,7 @@ export function SetsPage({
   const [openSet, setOpenSetState] = useState<{ setName: string; language: Language } | null>(
     initialSet ?? null
   )
+  const panel = useFilterPanel(openSet === null)
   const main = useMainScroll()
   // Where the list was scrolled when a set was opened, restored on the way back.
   const listScroll = useRef<number | null>(null)
@@ -137,10 +137,16 @@ export function SetsPage({
     (setName: string, language: Language): void => setOpenSet({ setName, language }),
     [setOpenSet]
   )
+  // The set last scrolled to its top. The effect runs again as Scan closes over it (twice, in
+  // development), and that keeps its place.
+  const topped = useRef<typeof openSet>(null)
   useLayoutEffect(() => {
     if (!main) return
-    if (openSet) main.set(0)
-    else if (listScroll.current !== null) {
+    const same = topped.current === openSet
+    topped.current = openSet
+    if (openSet) {
+      if (!same) main.set(0)
+    } else if (listScroll.current !== null) {
       main.set(listScroll.current)
       listScroll.current = null
     }
@@ -255,7 +261,7 @@ export function SetsPage({
       )}
       <div hidden={openSet !== null}>
         <div className="flex items-start">
-          <div className="min-w-0 flex-1 space-y-4 p-8 max-md:p-4">
+          <div className="min-w-0 flex-1 space-y-4 p-8 page-sm:p-4">
             <PageHeader
               title="Sets"
               stats={

@@ -4,9 +4,11 @@ import type { BinderCard, BinderDetail, BinderSummary, CardRow, WishlistItem } f
 import { BindersPage } from '@/features/binders/BindersPage'
 import { BinderView } from '@/features/binders/BinderView'
 import { binderColour } from '@/features/binders/binderColour'
+import { GameProvider } from '@/lib/game'
+import { PhoneFrameContext } from '@/lib/phoneFrame'
 import { resetArtPrefetch } from '@/lib/artPrefetch'
 import { createMockApi, renderWithProviders } from './mockApi'
-import { handleBack, useBackHandler } from '../../src/phone/backButton'
+import { closeOpenInPage, handleBack, useBackHandler } from '../../src/phone/backButton'
 
 const summary = (over: Partial<BinderSummary> = {}): BinderSummary => ({
   uid: 'b1',
@@ -45,6 +47,50 @@ const detail = (over: Partial<BinderDetail> = {}): BinderDetail => ({
 
 afterEach(() => {
   window.api = undefined as never
+})
+
+describe('an open binder in the rail frame', () => {
+  it("has the game pill beside Back, under the binder's name", async () => {
+    const view = (frame: 'rail' | 'tabs'): React.JSX.Element => (
+      <GameProvider>
+        <PhoneFrameContext.Provider value={frame}>
+          <BinderView detail={detail()} titleBar back={<button>Binders</button>} />
+        </PhoneFrameContext.Provider>
+      </GameProvider>
+    )
+    const { rerender } = renderWithProviders(view('rail'), {
+      api: createMockApi({
+        window: { platform: 'phone' },
+        games: { available: async () => ['ygo', 'pkm'], active: async () => 'ygo' }
+      })
+    })
+    const pill = await screen.findByRole('button', { name: /^Switch game/ })
+    const name = screen.getByRole('heading', { name: 'Blue-Eyes' })
+    expect(name).toHaveClass('order-first', 'basis-full', 'truncate')
+    expect(pill.parentElement).toBe(name.parentElement)
+    expect(name.parentElement).toContainElement(screen.getByRole('button', { name: 'Binders' }))
+    rerender(view('tabs'))
+    expect(name).toBeInTheDocument()
+    expect(name).not.toHaveClass('order-first')
+    expect(screen.queryByRole('button', { name: /^Switch game/ })).not.toBeInTheDocument()
+  })
+})
+
+describe("an open binder's rules", () => {
+  it.each(['phone', 'web'] as const)(
+    'have a line to themselves beside the phone sidebar (%s)',
+    async (platform) => {
+      renderWithProviders(<BinderView detail={detail()} />, {
+        api: createMockApi({ window: { platform } })
+      })
+      const name = await screen.findByRole('heading', { name: 'Blue-Eyes' })
+      const rules = name.parentElement!.querySelector('.order-last')!
+      expect(rules).toHaveClass('w-full')
+      // Back beside the name from this width of page: 824 px, or 568.
+      expect(rules.classList.contains('page-lg:order-none')).toBe(platform === 'phone')
+      expect(rules.classList.contains('not-page-sm:order-none')).toBe(platform === 'web')
+    }
+  )
 })
 
 describe('the binders page', () => {
@@ -116,6 +162,28 @@ describe('the binders page', () => {
     expect(home).not.toHaveBeenCalled()
     act(() => void handleBack())
     expect(home).toHaveBeenCalledTimes(1)
+  })
+
+  it("Android's back closes the form as Cancel does, for the list or the open binder", async () => {
+    const home = vi.fn()
+    renderHook(() => useBackHandler(true, home))
+    const api = createMockApi({
+      binders: { list: vi.fn(async () => [summary()]), get: vi.fn(async () => detail()) }
+    })
+    renderWithProviders(<BindersPage />, { api })
+    await userEvent.click(await screen.findByRole('button', { name: 'New binder' }))
+    expect(screen.getByRole('heading', { name: 'New binder' })).toBeInTheDocument()
+    // The lit tab still finds nothing to close, and only scrolls.
+    expect(closeOpenInPage()).toBe(false)
+    act(() => void handleBack())
+    await userEvent.click(await screen.findByRole('button', { name: /^Blue-Eyes/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('heading', { name: 'Edit binder' })).toBeInTheDocument()
+    act(() => void handleBack())
+    expect(await screen.findByRole('heading', { name: 'Blue-Eyes' })).toBeInTheDocument()
+    act(() => void handleBack())
+    expect(await screen.findByRole('button', { name: 'New binder' })).toBeInTheDocument()
+    expect(home).not.toHaveBeenCalled()
   })
 })
 

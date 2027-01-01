@@ -11,10 +11,11 @@ import type { DeckCard, DeckDetail, DeckEntry, DeckFields } from '@shared/decks/
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { api, queryKeys } from '@/lib/api'
-import { useBackHandler } from '@/lib/backStack'
+import { useOpenInPage } from '@/lib/backStack'
 import { errorMessage } from '@/lib/errorMessage'
 import { formatUsd } from '@/lib/format'
-import { isPhone } from '@/lib/platform'
+import { useCompactLayout } from '@/lib/phoneFrame'
+import { usePageWide } from '@/lib/usePageWide'
 import { cn } from '@/lib/utils'
 import { DeckAdder, type AdderTab } from './DeckAdder'
 import {
@@ -39,8 +40,8 @@ import { localToday, useRulesPack } from './useRulesPack'
 const SAVE_MS = 600
 const HIGHLIGHT_MS = 3000
 const VIEW_KEY = 'decks.view'
-/** From here up the adder sits beside the deck; below, it's a bottom sheet (as the filter panel). */
-const WIDE = '(min-width: 1024px)'
+/** From this window width up the adder sits beside the deck; below, a bottom sheet (as the filter panel). */
+const WIDE = 1024
 
 type DeckView = 'grid' | 'list'
 function readView(): DeckView {
@@ -70,7 +71,7 @@ export function DeckPage({
   onBack: () => void
   friendId?: number
 }): React.JSX.Element {
-  useBackHandler(true, onBack)
+  useOpenInPage(onBack)
   const qc = useQueryClient()
   const readOnly = friendId !== undefined
   const q = useQuery({
@@ -251,7 +252,8 @@ export function DeckPage({
     setAdded((a) => ({ ...a, [card.id]: card }))
     editCards((c) => addEntry(c, card.id, section))
   }
-  const phone = isPhone()
+  const compact = useCompactLayout()
+  const wide = usePageWide(WIDE) && !compact
 
   const [view, setView] = useState<DeckView>(readView)
   const pickView = (v: DeckView): void => {
@@ -332,9 +334,8 @@ export function DeckPage({
   }, [fields, facts, game, commanders])
   const missingCopies = cost ? cost.missing.reduce((n, m) => n + m.copies, 0) : 0
 
-  const wide = (): boolean => !phone && (window.matchMedia?.(WIDE).matches ?? true)
   const openMissing = (): void => {
-    if (editable && wide()) setTab('missing')
+    if (editable && wide) setTab('missing')
     else setSheet('missing')
   }
   const openProblems = (): void => {
@@ -379,8 +380,8 @@ export function DeckPage({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 p-8 max-md:p-4',
-        phone ? 'pb-6' : 'lg:h-full lg:min-h-0 lg:pb-5'
+        'flex flex-col gap-3 p-8 page-sm:p-4',
+        compact ? 'pb-6' : 'page-lg:h-full page-lg:min-h-0 page-lg:pb-5'
       )}
     >
       {q.isError || q.isPending || !fields || !format ? (
@@ -458,17 +459,20 @@ export function DeckPage({
             onMissing={openMissing}
           />
           <div className="flex min-h-0 flex-1 gap-4">
-            {editable && !phone && (
+            {editable && !compact && (
               <aside
                 aria-label="Add cards"
-                className={cn(pane, 'flex w-80 shrink-0 flex-col p-3 max-lg:hidden')}
+                className={cn(pane, 'flex w-80 shrink-0 flex-col p-3 not-page-lg:hidden')}
               >
                 {adder('flex-1')}
               </aside>
             )}
             <div className={cn(pane, 'flex min-w-0 flex-1 flex-col')}>
               <div
-                className={cn('flex-1 space-y-4 p-3', !phone && 'lg:min-h-0 lg:overflow-y-auto')}
+                className={cn(
+                  'flex-1 space-y-4 p-3',
+                  !compact && 'page-lg:min-h-0 page-lg:overflow-y-auto'
+                )}
               >
                 <div ref={problemsRef}>
                   <ProblemsBar
@@ -487,7 +491,7 @@ export function DeckPage({
                     cover={fields.cover}
                     highlight={highlight}
                     flagged={flagged}
-                    phone={phone}
+                    compact={compact}
                     actions={actions}
                     onDropCard={editable ? addCard : undefined}
                   />
@@ -563,7 +567,7 @@ export function DeckPage({
             <div
               className={cn(
                 'pointer-events-none sticky bottom-4 z-30 flex justify-end',
-                !phone && 'lg:hidden'
+                !compact && 'page-lg:hidden'
               )}
             >
               <Button

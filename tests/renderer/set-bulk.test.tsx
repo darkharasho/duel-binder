@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type { Mock } from 'vitest'
@@ -8,6 +8,7 @@ import type { ChecklistCard, SetSummary } from '@shared/types'
 import { SetChecklist } from '@/features/sets/SetChecklist'
 import { SetsPage } from '@/features/sets/SetsPage'
 import { queryKeys } from '@/lib/api'
+import { PageAreaContext } from '@/lib/usePageWide'
 import { createMockApi, renderWithProviders } from './mockApi'
 import { detailOf, metalRaidersChecklist, PRINTING } from './setFixtures'
 
@@ -57,7 +58,9 @@ function createAdjust(): {
 
 function setup(
   language: Language = 'en',
-  onBack: () => void = () => {}
+  onBack: () => void = () => {},
+  platform: string = 'linux',
+  area: HTMLElement | null = null
 ): ReturnType<typeof createAdjust> & {
   checklist: ReturnType<typeof vi.fn>
   invalidate: ReturnType<typeof vi.spyOn>
@@ -66,18 +69,21 @@ function setup(
   const adj = createAdjust()
   const checklist = vi.fn(async () => metalRaidersChecklist)
   const api = createMockApi({
+    window: { platform },
     sets: { checklist, adjust: adj.adjust },
     cards: { get: async (id: number) => detailOf(id) }
   })
   const { client } = renderWithProviders(
-    <SetChecklist
-      setName="Metal Raiders"
-      language={language}
-      mode="cards"
-      onModeChange={() => {}}
-      onBack={onBack}
-      onAddMissing={() => {}}
-    />,
+    <PageAreaContext.Provider value={area}>
+      <SetChecklist
+        setName="Metal Raiders"
+        language={language}
+        mode="cards"
+        onModeChange={() => {}}
+        onBack={onBack}
+        onAddMissing={() => {}}
+      />
+    </PageAreaContext.Provider>,
     { api }
   )
   const invalidate = vi.spyOn(client, 'invalidateQueries')
@@ -94,6 +100,102 @@ const bulkBox = (): HTMLElement =>
   screen.getByRole('searchbox', { name: 'Type a card number or name' })
 
 describe('SetChecklist bulk mode', () => {
+  it('in the phone app small tiles sit under the search, with finger-sized steppers', async () => {
+    setup('en', undefined, 'phone')
+    await userEvent.click(await screen.findByRole('button', { name: 'More tools' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk add' }))
+    const tile = row('Gamma Trap Rare')
+    const grid = tile.closest('ul')!
+    // Two across a folded Duo or a 393 px phone, whatever the text size.
+    expect(grid).toHaveClass('grid-cols-[repeat(auto-fill,minmax(130px,1fr))]')
+    for (const name of ['Add one Gamma Trap Rare', 'Remove one Gamma Trap Rare'])
+      expect(within(tile).getByRole('button', { name })).toHaveClass('touch-target')
+    // The side column waits for a page wide enough for it, and stays below the pinned header.
+    const column = bulkBox().closest('[data-keep-place="off"]')!
+    expect(column).toHaveClass('page-lg:sticky', 'page-lg:top-28', 'page-lg:w-72')
+    expect(column.className).not.toContain('not-page-sm')
+    expect(column.parentElement!.className).not.toContain('not-page-sm')
+    await userEvent.click(within(tile).getByRole('button', { name: 'Add one Gamma Trap Rare' }))
+    expect(screen.getByRole('button', { name: 'Undo Gamma Trap Rare' })).toHaveClass('touch-target')
+  })
+
+  /** A page area `width` px wide. */
+  const areaOf = (width: number): HTMLElement => {
+    const area = document.createElement('div')
+    area.getBoundingClientRect = () => ({ width }) as DOMRect
+    return area
+  }
+  const addTwo = async (): Promise<void> => {
+    await userEvent.click(await screen.findByRole('button', { name: 'More tools' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk add' }))
+    for (const name of ['Gamma Trap Rare', 'Beta Knight Common'])
+      await userEvent.click(screen.getByRole('button', { name: `Add one ${name}` }))
+  }
+
+  it('above the tiles only the newest add shows, in a slot there from the start', async () => {
+    setup('en', undefined, 'phone', areaOf(823))
+    await userEvent.click(await screen.findByRole('button', { name: 'More tools' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk add' }))
+    const column = bulkBox().closest('[data-keep-place="off"]')!
+    const slot = column.querySelector('[data-newest-add]')!
+    expect(slot).toHaveClass('h-14')
+    const above = column.childElementCount
+    for (const name of ['Gamma Trap Rare', 'Beta Knight Common']) {
+      await userEvent.click(screen.getByRole('button', { name: `Add one ${name}` }))
+      // One row in the same slot, however many were added, so the tiles stay under the finger.
+      expect(column.childElementCount).toBe(above)
+      expect(column.querySelector('[data-newest-add]')).toBe(slot)
+      const list = within(slot as HTMLElement).getByRole('list', { name: 'Just added' })
+      expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+      expect(within(list).getByRole('button', { name: `Undo ${name}` })).toBeInTheDocument()
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Undo Beta Knight Common' }))
+    expect(screen.getByRole('button', { name: 'Undo Gamma Trap Rare' })).toBeInTheDocument()
+  })
+
+  it('beside the tiles every add shows', async () => {
+    setup('en', undefined, 'phone', areaOf(824))
+    await addTwo()
+    expect(document.querySelector('[data-newest-add]')).toBeNull()
+    expect(
+      within(screen.getByRole('list', { name: 'Just added' })).getAllByRole('listitem')
+    ).toHaveLength(2)
+  })
+
+  it('says tap in the phone app, and click on the desktop and the web', async () => {
+    setup('en', undefined, 'phone')
+    await userEvent.click(await screen.findByRole('button', { name: 'More tools' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk add' }))
+    expect(screen.getByText('Changes save as you tap.')).toBeInTheDocument()
+    cleanup()
+    setup('en', undefined, 'web')
+    await enterBulk()
+    expect(screen.getByText('Changes save as you click.')).toBeInTheDocument()
+  })
+
+  it('the code picker is finger-sized in the phone app', async () => {
+    setup('en', undefined, 'phone')
+    await addTwo()
+    expect(
+      screen.getByRole('combobox', { name: 'Set code for Alpha Dragon Ultra Rare' })
+    ).toHaveClass('data-[size=sm]:h-[44px]')
+  })
+
+  it('on the desktop big tiles sit beside the search', async () => {
+    setup()
+    await enterBulk()
+    const tile = row('Gamma Trap Rare')
+    expect(tile.closest('ul')).toHaveClass('grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]')
+    expect(within(tile).getByRole('button', { name: 'Add one Gamma Trap Rare' })).not.toHaveClass(
+      'touch-target'
+    )
+    expect(bulkBox().closest('[data-keep-place="off"]')).toHaveClass(
+      'not-page-sm:sticky',
+      'not-page-sm:top-4',
+      'not-page-sm:w-72'
+    )
+  })
+
   it('Bulk add shows a stepper per rarity with the default code selected', async () => {
     setup()
     await enterBulk()
@@ -421,6 +523,9 @@ describe('SetChecklist bulk mode', () => {
     expect(adjust).toHaveBeenCalledWith('Metal Raiders', 'en', PRINTING.beta, 1)
     expect(bulkBox()).toHaveValue('')
     const list = screen.getByRole('list', { name: 'Just added' })
+    // It stays beside the tiles, so a fold keeps a tile's place and not its.
+    expect(list.closest('[data-keep-place="off"]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-keep-place="off"] ul')).toHaveLength(1)
     expect(
       within(list).getByRole('button', { name: 'Undo Beta Knight Common' })
     ).toBeInTheDocument()

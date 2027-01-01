@@ -33,6 +33,7 @@ import {
   TILE_NAME
 } from '@/components/tileLayout'
 import { useArtWash } from '@/components/artWashContext'
+import { GamePill } from '@/components/GameSwitch'
 import { LanguageTag } from '@/components/LanguageTag'
 import { PageHeader } from '@/components/PageHeader'
 import { listNav } from '@/components/panelNav'
@@ -55,13 +56,14 @@ import { UnderlineTabs } from '@/components/UnderlineTabs'
 import { CardPanel, type CardPanelSeed } from '@/features/card/CardPanel'
 import { usePrefetchNeighbours } from '@/features/card/usePrefetchNeighbours'
 import { api, invalidateAfterEdit, queryKeys } from '@/lib/api'
-import { useBackHandler } from '@/lib/backStack'
+import { useOpenInPage } from '@/lib/backStack'
 import { useFavourites } from '@/lib/favourites'
 import { useWishlist } from '@/lib/wishlist'
 import { RarityWishHeart } from '@/components/RarityWishHeart'
 import type { ActiveChip } from '@/lib/filters'
 import { byGame } from '@shared/games'
 import { useGame } from '@/lib/game'
+import { useCompactLayout, useRailFrame } from '@/lib/phoneFrame'
 import { isPhone, isWeb } from '@/lib/platform'
 import { createSerialQueue } from '@/lib/serialQueue'
 import { useFilterPanel } from '@/lib/useFilterPanel'
@@ -135,7 +137,7 @@ function BackButton({ onBack }: { onBack: () => void }): React.JSX.Element {
 
 /** Esc, the mouse's back button and Android's back leave the set, unless a dialog or panel is open. */
 function useBackShortcuts(onBack: () => void): void {
-  useBackHandler(true, onBack)
+  useOpenInPage(onBack)
   const latest = useRef(onBack)
   useEffect(() => {
     latest.current = onBack
@@ -183,7 +185,6 @@ export function SetChecklist({
   friendHeader
 }: SetChecklistProps): React.JSX.Element {
   const { game } = useGame()
-  const panel = useFilterPanel()
   const [filter, setFilter] = useState<TileFilter>('all')
   const [q, setQ] = useState('')
   const [pickedRarities, setPickedRarities] = useState<string[]>([])
@@ -208,6 +209,11 @@ export function SetChecklist({
     [wishlist.data]
   )
   const [bulk, setBulk] = useState(false)
+  const panel = useFilterPanel(!bulk)
+  // The phone's compact layout has the count mode and bulk add in a "⋯" menu, to fit the width.
+  const compact = useCompactLayout()
+  const rail = useRailFrame()
+  const touch = isPhone() ? 'touch-target' : undefined
   // Card ids shown in bulk mode, frozen so saves never re-filter a card away mid-click.
   const [frozen, setFrozen] = useState<{
     filter: TileFilter
@@ -232,7 +238,10 @@ export function SetChecklist({
   const data = checklist.data
   // An OCG set's unpriced printings: the portal prices them and they show after the next sync.
   useRequestPrices(useMemo(() => (friend ? [] : checklistUnpriced(data)), [friend, data]))
-  const washCards = useMemo(() => data?.cards.filter((c) => c.imageId > 0).map((c) => ({ imageId: c.imageId })), [data])
+  const washCards = useMemo(
+    () => data?.cards.filter((c) => c.imageId > 0).map((c) => ({ imageId: c.imageId })),
+    [data]
+  )
   useArtWash(washCards ?? null)
   const tiles = useMemo(
     () =>
@@ -369,7 +378,7 @@ export function SetChecklist({
 
   if (data === null) {
     return (
-      <div className="space-y-4 p-8 max-md:p-4">
+      <div className="space-y-4 p-8 page-sm:p-4">
         <BackButton onBack={onBack} />
         <p className="py-16 text-center text-lg font-medium">
           This set is no longer in the card data
@@ -379,7 +388,7 @@ export function SetChecklist({
   }
   if (!data) {
     return (
-      <div className="space-y-4 p-8 max-md:p-4">
+      <div className="space-y-4 p-8 page-sm:p-4">
         <BackButton onBack={onBack} />
         {checklist.isPending && <CardGridSkeleton label="Loading the set" count={18} />}
       </div>
@@ -412,8 +421,6 @@ export function SetChecklist({
         }))
       ]
     : []
-  // On the phone the count mode and bulk add move into a "⋯" menu to fit the width.
-  const phone = isPhone()
   const toggleBulk = (): void => {
     setBulk(!bulk)
     setFrozen(null)
@@ -444,12 +451,18 @@ export function SetChecklist({
   return (
     <TooltipProvider>
       <div className="flex items-start">
-        <div className="min-w-0 flex-1 space-y-4 p-8 max-md:p-4">
-          <PageHeader>
+        <div className="min-w-0 flex-1 space-y-4 p-8 page-sm:p-4">
+          <PageHeader pill={false}>
             {friend && friendHeader}
             <div className="flex flex-wrap items-center gap-2">
               <BackButton onBack={onBack} />
-              <Title className="flex min-w-0 items-center gap-2 text-xl font-semibold">
+              {/* In the rail frame the name has a line to itself, over All sets and the game. */}
+              <Title
+                className={cn(
+                  'flex min-w-0 items-center gap-2 text-xl font-semibold',
+                  rail && 'order-first basis-full'
+                )}
+              >
                 <span className="truncate">
                   {englishSetName(data.set.setName, data.set.setCode)}
                 </span>
@@ -460,23 +473,31 @@ export function SetChecklist({
                   </span>
                 )}
               </Title>
+              {rail && <GamePill />}
             </div>
             <div className="flex flex-wrap items-end gap-3 border-b border-white/[0.08]">
               <UnderlineTabs label="Show" value={filter} options={FILTERS} onChange={setFilter} />
-              <div className="ml-auto flex flex-wrap items-center gap-3 pb-2 max-md:gap-2">
+              <div className="ml-auto flex flex-wrap items-center gap-3 pb-2 page-sm:gap-2">
                 {bulk && (
-                  <span className="text-sm text-muted-foreground">Changes save as you click.</span>
+                  <span className="text-sm text-muted-foreground">
+                    Changes save as you {isPhone() ? 'tap' : 'click'}.
+                  </span>
                 )}
-                {(!phone || bulk) && !friend && (
-                  <Button variant={bulk ? 'default' : 'outline'} size="sm" onClick={toggleBulk}>
+                {(!compact || bulk) && !friend && (
+                  <Button
+                    variant={bulk ? 'default' : 'outline'}
+                    size="sm"
+                    className={touch}
+                    onClick={toggleBulk}
+                  >
                     {bulk ? 'Done' : 'Bulk add'}
                   </Button>
                 )}
                 {/* Kind A: Pokémon-only; 'op' has no placeholder cards. */}
-                {!phone && !friend && !isWeb() && game === 'pkm' && (
+                {!compact && !friend && !isWeb() && game === 'pkm' && (
                   <PlaceholdersButton set={data.set} cards={data.cards} />
                 )}
-                {phone && (
+                {compact && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" size="icon-sm" aria-label="More tools">
@@ -525,6 +546,7 @@ export function SetChecklist({
               onToggleFilters={canFilter ? () => panel.setOpen(!panel.open) : undefined}
               sort={
                 <SortControl
+                  crowded={!compact && !bulk}
                   options={sorts}
                   value={sort.by}
                   dir={sort.dir}
@@ -532,7 +554,7 @@ export function SetChecklist({
                 />
               }
               toggle={
-                !phone && (
+                !compact && (
                   <ToggleGroup
                     type="single"
                     variant="outline"
@@ -542,11 +564,11 @@ export function SetChecklist({
                     }}
                   >
                     {/* Short words when the side panel leaves the bar narrow. */}
-                    <ToggleGroupItem value="cards" aria-label="Each card once">
+                    <ToggleGroupItem value="cards" aria-label="Each card once" className={touch}>
                       <span className="@max-[50rem]:hidden">Each card once</span>
                       <span className="@[50rem]:hidden">Cards</span>
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="rarities" aria-label="Every rarity">
+                    <ToggleGroupItem value="rarities" aria-label="Every rarity" className={touch}>
                       <span className="@max-[50rem]:hidden">Every rarity</span>
                       <span className="@[50rem]:hidden">Rarities</span>
                     </ToggleGroupItem>
@@ -600,7 +622,7 @@ export function SetChecklist({
           ) : (
             <ul
               ref={tilesEndRef}
-              className="grid grid-cols-[repeat(auto-fill,minmax(calc(7.5rem*var(--card-scale,1)),1fr))] gap-3 max-md:grid-cols-3 max-md:gap-1.5"
+              className="grid grid-cols-[repeat(auto-fill,minmax(calc(7.5rem*var(--card-scale,1)),1fr))] gap-3 page-sm:grid-cols-3 page-sm:gap-1.5"
             >
               {shownTiles.map((t) => {
                 const owned = t.owned > 0

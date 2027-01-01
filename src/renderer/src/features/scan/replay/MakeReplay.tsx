@@ -147,7 +147,7 @@ export function MakeReplay({
   )
 
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex flex-wrap items-center justify-end gap-2">
       {variant === 'phone' ? (
         <button type="button" className={PHONE_CONTROL} disabled={empty || saving} onClick={start}>
           Make replay
